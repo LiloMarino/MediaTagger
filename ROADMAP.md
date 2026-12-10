@@ -21,7 +21,6 @@
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
-| [**F5**](#f5) | Feature | Inventário com cache retomável | M2 | — | Médio | Bom | ⏳ |
 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | M2 | — | Médio | Bom | ⏳ |
 | [**F7**](#f7) | Feature | Classificação em lote | M2 | — | Baixo | Excelente | ⏳ |
 | [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | M2 | — | Médio | Bom | ⏳ |
@@ -41,7 +40,7 @@
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (13 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (14 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +57,7 @@
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
 | [**F4**](#f4) | Feature | Avaliação: o quanto confiar no modelo | M1 | — | — | — | ✅ |
+| [**F5**](#f5) | Feature | Inventário com cache retomável | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -69,7 +69,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F5**](#f5) | Feature | Inventário com cache retomável | M2 · 1º | 14 | Médio | Bom | ⏳ |
+| [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | M2 · 2º | 13 | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 7 | Baixo | Excelente | ⏳ |
 
 ---
@@ -97,11 +97,11 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 0/11 concluídos
+> **Progresso:** 1/11 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F5**](#f5) | Feature | Inventário com cache retomável | [F1](#f1) | ⏳ Pendente |
+| 1 | [**F5**](#f5) | Feature | Inventário com cache retomável | — | ✅ Concluído |
 | 2 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | [F2](#f2), [F5](#f5) | ⏳ Pendente |
 | 3 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | [F6](#f6) | ⏳ Pendente |
 | 4 | [**F7**](#f7) | Feature | Classificação em lote | [F3](#f3), [F5](#f5), [F6](#f6) | ⏳ Pendente |
@@ -153,7 +153,6 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F5** | Feature | Inventário com cache retomável | N1 | D6, D7 | M2 | [F1](#f1) | Médio | Baixo | Alto | Bom |
 | **F6** | Feature | Duplicatas, exatas e perceptuais | N1, N2 | — | M2 | [F2](#f2), [F5](#f5) | Médio | Médio | Médio | Bom |
 | **F7** | Feature | Classificação em lote | N1 | D7 | M2 | [F3](#f3), [F5](#f5), [F6](#f6) | Baixo | Baixo | Alto | Excelente |
 | **F8** | Feature | Eventos pelo tempo, com nome sugerido | N1 | D5 | M2 | [F7](#f7) | Médio | Médio | Médio | Bom |
@@ -166,9 +165,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 | [F6](#f6) | Médio | Baixo | Alto | Excelente |
-
-<a id="f5"></a>
-**F5 — Inventário com cache retomável.** Na tela Entrada, o inventário percorre a pasta de entrada em segundo plano (D7) e registra cada mídia num SQLite no estado: caminho, tamanho, mtime, SHA-256, tipo (foto, vídeo, outro), data e miniatura. A data vem do EXIF (`DateTimeOriginal`), depois do nome do arquivo (os padrões de câmera de celular, como `IMG_20240131_153000.jpg`), depois do mtime, e o registro guarda de onde ela veio. A miniatura (lado maior de 320 px, em WebP) nasce aqui, para a revisão abrir rápido (D6). Arquivo já registrado com o mesmo tamanho e mtime é pulado, então parar e rodar de novo continua de onde parou. A tela inicial passa a mostrar quantas mídias há em cada etapa (inventariadas, classificadas, revisadas, gravadas e na Biblioteca). Gatilho: abre o M2, depois do portão do M1.
 
 <a id="f6"></a>
 **F6 — Duplicatas.** Acha mídia repetida dentro da entrada e contra a Biblioteca. A mesma foto costuma chegar com bytes diferentes: o programa que catalogou a cópia da Biblioteca pode ter regravado os metadados dentro do arquivo, e aí o SHA-256 do arquivo não bate, mesmo com a imagem idêntica. Por isso a comparação exata é pelo conteúdo: na foto, o SHA-256 dos pixels decodificados, já na orientação do EXIF (Pillow); no vídeo, o hash dos pacotes de cada stream, sem o contêiner (`ffmpeg -i <vídeo> -map 0 -c copy -f streamhash -`). A perceptual pega o mesmo conteúdo recomprimido ou redimensionado, como a foto que voltou de um aplicativo de mensagem: pHash pelo pacote `imagehash`, comparado pela distância de Hamming (quantos dos 64 bits dos dois hashes diferem: 0 é a mesma imagem) até um limite calibrado em pares conhecidos. Os hashes da Biblioteca são calculados uma vez, a partir da ligação item ↔ arquivo da F2, e ficam no cache. O resultado é uma marca no item ("duplicata de …", com o caminho do original e o tipo, exata ou perceptual), que a F22 mostra lado a lado e leva para a pasta de duplicatas antes da classificação, sem apagar nada. **Aceite:** num par sintético com a mesma imagem e metadados diferentes dentro do arquivo, a F6 marca duplicata exata. Gatilho: depois da F5.
@@ -255,6 +251,7 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 | **F2** | Feature | Leitor do banco do digiKam | N1 | D2, D4 | M1 |
 | **F3** | Feature | Classificar uma mídia | N1 | D4, D8 | M1 |
 | **F4** | Feature | Avaliação: o quanto confiar no modelo | N1 | D8, D7 | M1 |
+| **F5** | Feature | Inventário com cache retomável | N1 | D6, D7 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -267,6 +264,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f4"></a>
 **F4 — Avaliação: o quanto confiar no modelo.** Na tela Avaliação, a pessoa escolhe o tamanho da amostra (200 por padrão) e dispara a rodada. É o primeiro trabalho longo do app, e o executor de segundo plano da D7 nasce aqui (um trabalho por vez, progresso na tela, botão de parar, retomada e confirmação ao fechar a janela com um trabalho em andamento), para o inventário e a classificação reaproveitarem. A rodada sorteia uma amostra estratificada das fotos da Biblioteca que já têm tag (algumas de cada tag, para as raras não sumirem), roda a F3 em cada uma sem mostrar as tags verdadeiras e compara. O relatório fala em palavras e sempre com o tamanho da amostra: por tag, "das 10 fotos que têm X, o modelo disse X em 9" e "das 12 vezes que o modelo disse X, 9 estavam certas"; no geral, quantas fotos saíram com todas as tags certas, quantas com alguma errada e quantas caíram em "nenhuma destas"; e o tempo médio por foto, com a projeção de horas para a pasta de entrada atual. Cada rodada fica guardada com o modelo e o prompt usados, e a tela põe duas lado a lado: é com ela que cada pessoa escolhe o modelo que serve na própria máquina (D8). Gatilho: com a F3 pronta e um modelo de visão carregado no servidor.
+
+<a id="f5"></a>
+**F5 — Inventário com cache retomável.** Na tela Entrada, o inventário percorre a pasta de entrada em segundo plano (D7) e registra cada mídia num SQLite no estado: caminho, tamanho, mtime, SHA-256, tipo (foto, vídeo, outro), data e miniatura. A data vem do EXIF (`DateTimeOriginal`), depois do nome do arquivo (os padrões de câmera de celular, como `IMG_20240131_153000.jpg`), depois do mtime, e o registro guarda de onde ela veio. A miniatura (lado maior de 320 px, em WebP) nasce aqui, para a revisão abrir rápido (D6). Arquivo já registrado com o mesmo tamanho e mtime é pulado, então parar e rodar de novo continua de onde parou. A tela inicial passa a mostrar quantas mídias há em cada etapa (inventariadas, classificadas, revisadas, gravadas e na Biblioteca). Gatilho: abre o M2, depois do portão do M1.
 
 ---
 
