@@ -1,16 +1,34 @@
 import { Navigate, Route, Routes } from 'react-router'
 
 import { useConfig } from '@/api/config'
+import { useQuickDiagnostics } from '@/api/diagnostics'
 import { AppLayout } from '@/components/AppLayout'
+import { Spinner } from '@/components/ui/spinner'
 import { ConfigPage } from '@/pages/config/ConfigPage'
 import { DiagnosticsPage } from '@/pages/diagnostics/DiagnosticsPage'
+import { ComparePage } from '@/pages/evaluation/ComparePage'
+import { EvaluationPage } from '@/pages/evaluation/EvaluationPage'
+import { RunReportPage } from '@/pages/evaluation/RunReportPage'
 import { TestPage } from '@/pages/test/TestPage'
 
-// Sem config.toml o app abre na Configuração; com ele, no Diagnóstico.
+// Sem config.toml o app abre na Configuração; com alguma checagem em erro, no Diagnóstico;
+// senão, na Avaliação.
 function StartRedirect() {
-  const { data } = useConfig()
-  if (!data) return null
-  return <Navigate to={data.saved ? '/diagnostics' : '/config'} replace />
+  const { data: config } = useConfig()
+  const { data: diagnostics, error } = useQuickDiagnostics(config?.saved === true)
+
+  if (!config) return null
+  if (!config.saved) return <Navigate to="/config" replace />
+  if (error || diagnostics?.has_errors) return <Navigate to="/diagnostics" replace />
+  if (!diagnostics) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner />
+        Verificando o ambiente.
+      </p>
+    )
+  }
+  return <Navigate to="/evaluation" replace />
 }
 
 export default function App() {
@@ -21,6 +39,9 @@ export default function App() {
         <Route path="config" element={<ConfigPage />} />
         <Route path="diagnostics" element={<DiagnosticsPage />} />
         <Route path="test" element={<TestPage />} />
+        <Route path="evaluation" element={<EvaluationPage />} />
+        <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
+        <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

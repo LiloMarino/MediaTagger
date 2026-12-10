@@ -13,12 +13,18 @@ import uvicorn
 from fastapi import FastAPI
 
 from .config import state_dir
+from .jobs import JobRunner
 from .server import create_app
 
 WINDOW_TITLE = "MediaTagger"
 WINDOW_SIZE = (1280, 820)
 READY_TIMEOUT_SECONDS = 15.0
 STOP_TIMEOUT_SECONDS = 5.0
+CLOSE_DIALOG_TITLE = "Fechar o MediaTagger?"
+CLOSE_DIALOG_MESSAGE = (
+    "Há um trabalho em andamento. Ao fechar, ele para depois da foto em curso "
+    "e pode ser retomado depois. Fechar mesmo?"
+)
 
 
 class WindowToolkit(Protocol):
@@ -81,13 +87,32 @@ def load_window_toolkit() -> WindowToolkit | None:
         return None
 
 
-def open_window(url: str, toolkit: WindowToolkit | None) -> bool:
+def guard_closing(window: Any, jobs: JobRunner) -> None:
+    """Fechar a janela com um trabalho rodando pede confirmação. Confirmado, a parada é pedida e a
+    janela fecha; recusado, o handler devolve `False` e a janela continua aberta."""
+
+    def on_closing() -> bool:
+        if not jobs.is_running():
+            return True
+        if not window.create_confirmation_dialog(CLOSE_DIALOG_TITLE, CLOSE_DIALOG_MESSAGE):
+            return False
+        jobs.request_stop()
+        return True
+
+    window.events.closing += on_closing
+
+
+def open_window(url: str, toolkit: WindowToolkit | None, jobs: JobRunner | None = None) -> bool:
     """Abre a janela com o WebView2 e só volta quando ela fecha. `False` quando não deu para
     abrir a janela."""
     if toolkit is None:
         return False
     try:
-        toolkit.create_window(WINDOW_TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1])
+        window = toolkit.create_window(
+            WINDOW_TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1]
+        )
+        if jobs is not None:
+            guard_closing(window, jobs)
         toolkit.start(gui="edgechromium")
     except Exception:
         return False
@@ -109,11 +134,13 @@ def run(
     navegador padrão abre a mesma URL e o servidor segue vivo até o processo ser interrompido."""
     state_dir()
     sock = bind_free_port()
-    server = LocalServer(create_app(sock.getsockname()[1]), sock)
+    app = create_app(sock.getsockname()[1])
+    server = LocalServer(app, sock)
     server.start()
     try:
         wait_until_ready(server.url)
-        if not open_window(server.url, toolkit if toolkit is not None else load_window_toolkit()):
+        window_toolkit = toolkit if toolkit is not None else load_window_toolkit()
+        if not open_window(server.url, window_toolkit, app.state.jobs):
             open_browser(server.url)
             wait()
     finally:

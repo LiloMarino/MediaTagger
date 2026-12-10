@@ -172,6 +172,29 @@ def test_diagnostics_route(make_client) -> None:
     assert {check["status"] for check in body["checks"]} <= {"ok", "warning", "error"}
 
 
+def test_quick_diagnostics_skips_the_image_probe(make_client) -> None:
+    posts: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            posts.append(request)
+            return httpx.Response(
+                200, json={"choices": [{"message": {"content": '{"color": "red"}'}}]}
+            )
+        return httpx.Response(200, json={"data": [{"id": "um-modelo"}]})
+
+    config.save_config(config.AppConfig(model=config.ModelConfig(name="um-modelo")))
+    client = make_client(handler)
+    quick = client.get("/api/diagnostics/quick").json()
+    assert posts == []
+    assert "model_response" not in {check["id"] for check in quick["checks"]}
+    assert "model_server" in {check["id"] for check in quick["checks"]}
+
+    full = client.get("/api/diagnostics").json()
+    assert "model_response" in {check["id"] for check in full["checks"]}
+    assert len(posts) == 1
+
+
 def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
     document = client.get("/openapi.json").json()
     operation_ids = {
@@ -185,8 +208,15 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "put_config",
         "get_models",
         "get_diagnostics",
+        "get_quick_diagnostics",
+        "get_current_job",
+        "stop_job",
         "browse_path",
         "classify_test_photo",
+        "start_evaluation_run",
+        "list_evaluation_runs",
+        "get_evaluation_report",
+        "resume_evaluation_run",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

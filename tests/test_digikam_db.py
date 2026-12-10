@@ -206,6 +206,24 @@ def test_a_node_with_person_and_non_person_children_stays(tagged_database: Path)
     assert "Misto/Eva" not in paths
 
 
+def test_person_tags_are_the_people_and_the_node_that_has_only_people_below(
+    tagged_database: Path,
+) -> None:
+    paths = {tag.path for tag in library_of(tagged_database).person_tags}
+
+    assert paths == {
+        "Pessoas",
+        "Pessoas/Ana",
+        "Pessoas/Bia",
+        "Pessoas/Cris",
+        "Pessoas/Dani",
+        "Misto/Eva",
+        "Grupo",
+        "Grupo/Subgrupo",
+        "Grupo/Subgrupo/Fulano",
+    }
+
+
 # --- itens e raízes -------------------------------------------------------------------------
 
 

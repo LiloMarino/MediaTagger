@@ -7,6 +7,7 @@ const SCREENS = [
   { to: '/config', label: 'Configuração' },
   { to: '/diagnostics', label: 'Diagnóstico' },
   { to: '/test', label: 'Testar' },
+  { to: '/evaluation', label: 'Avaliação' },
 ]
 
 export function AppLayout() {

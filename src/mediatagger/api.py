@@ -13,9 +13,11 @@ from . import llm
 from .browse import BrowseError, BrowseKind, BrowseListing, list_directory
 from .config import DEFAULT_PROMPT, AppConfig, ConfigError
 from .diagnostics import DiagnosticsReport, run_diagnostics
-from .digikam.db import read_library
+from .digikam.db import DigikamLibrary, read_library
 from .digikamrc import read_database_file
+from .jobs import JobInfo, JobRunner
 from .media import MediaError, jpeg_data_url, prepare_image
+from .state import StateDatabase
 
 # O operation_id é o nome da função: ele vira o nome estável no schema.d.ts.
 router = APIRouter(prefix="/api", generate_unique_id_function=lambda route: route.name)
@@ -50,6 +52,41 @@ class ClassifyTestResponse(BaseModel):
 
 def get_transport(request: Request) -> httpx.BaseTransport | None:
     return request.app.state.transport
+
+
+def get_jobs(request: Request) -> JobRunner:
+    return request.app.state.jobs
+
+
+def get_database(request: Request) -> StateDatabase:
+    return request.app.state.database
+
+
+def load_config_or_400() -> AppConfig:
+    try:
+        return config_store.load_config()
+    except ConfigError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def load_runnable_config() -> AppConfig:
+    """A configuração com o que uma chamada ao modelo precisa; 400 com o que falta."""
+    config = load_config_or_400()
+    if not config.model.name.strip():
+        raise HTTPException(status_code=400, detail="Escolha o modelo na Configuração.")
+    if not config.digikam.database.strip():
+        raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
+    return config
+
+
+def read_library_or_400(config: AppConfig, *, with_items: bool) -> DigikamLibrary:
+    """O snapshot novo do banco do digiKam, de onde uma tag criada agora também entra."""
+    try:
+        return read_library(Path(config.digikam.database), with_items=with_items)
+    except (sqlite3.Error, OSError) as error:
+        raise HTTPException(
+            status_code=400, detail=f"Não foi possível ler o banco do digiKam: {error}."
+        ) from error
 
 
 @router.get("/health")
@@ -115,6 +152,29 @@ def get_diagnostics(
     return run_diagnostics(transport)
 
 
+@router.get("/diagnostics/quick")
+def get_quick_diagnostics(
+    transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)],
+) -> DiagnosticsReport:
+    """O diagnóstico sem a prova da imagem no modelo, que pode levar até 120 s: serve à decisão
+    da tela de abertura."""
+    return run_diagnostics(transport, probe_model=False)
+
+
+@router.get("/jobs/current")
+def get_current_job(jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobInfo | None:
+    """O trabalho em andamento, ou `None`."""
+    job = jobs.current()
+    return None if job is None else JobInfo.model_validate(job)
+
+
+@router.post("/jobs/stop")
+def stop_job(jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobInfo | None:
+    """Pede a parada do trabalho em andamento, que termina depois da foto em curso."""
+    jobs.request_stop()
+    return get_current_job(jobs)
+
+
 @router.get("/browse")
 def browse_path(
     path: str = "", kind: BrowseKind = "folder", extension: str | None = None
@@ -130,22 +190,8 @@ def classify_test_photo(
     file: UploadFile, transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)]
 ) -> ClassifyTestResponse:
     """Classifica a foto enviada com a configuração atual e a árvore de tags de agora."""
-    try:
-        config = config_store.load_config()
-    except ConfigError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-    if not config.model.name.strip():
-        raise HTTPException(status_code=400, detail="Escolha o modelo na Configuração.")
-    if not config.digikam.database.strip():
-        raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
-
-    # O snapshot novo faz uma tag criada agora no digiKam entrar na lista.
-    try:
-        library = read_library(Path(config.digikam.database), with_items=False)
-    except (sqlite3.Error, OSError) as error:
-        raise HTTPException(
-            status_code=400, detail=f"Não foi possível ler o banco do digiKam: {error}."
-        ) from error
+    config = load_runnable_config()
+    library = read_library_or_400(config, with_items=False)
     try:
         image_jpeg = prepare_image(file.file, config.model.max_side)
     except MediaError as error:

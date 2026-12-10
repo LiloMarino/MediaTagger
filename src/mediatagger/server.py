@@ -1,7 +1,8 @@
 """Fábrica do app FastAPI: API sob `/api`, build do frontend e a guarda do Host e do Origin."""
 
 import os
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
@@ -9,6 +10,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
+from .evaluation.routes import router as evaluation_router
+from .jobs import JobRunner
+from .state import StateDatabase
 
 STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -47,13 +51,31 @@ def create_app(
     allowed_hosts = {f"{host}:{port}" for host in LOCAL_HOSTS}
     allowed_origins = _allowed_origins(port, dev)
 
+    database = StateDatabase()
+    jobs = JobRunner(database)
+
+    # O banco do estado abre com o servidor, no app e no modo dev: as migrations rodam e o
+    # trabalho que estava `running` quando o app morreu vira `interrupted`.
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        database.open()
+        jobs.mark_interrupted()
+        try:
+            yield
+        finally:
+            jobs.shutdown()
+            database.close()
+
     app = FastAPI(
         title="MediaTagger",
         docs_url=None,
         redoc_url=None,
         separate_input_output_schemas=False,
+        lifespan=lifespan,
     )
     app.state.transport = transport
+    app.state.database = database
+    app.state.jobs = jobs
 
     # Todo pedido passa por esta guarda antes de qualquer rota: o Host barra o DNS rebinding e
     # o Origin, nos pedidos que mudam algo, barra o site que age em nome de quem usa o app.
@@ -70,6 +92,7 @@ def create_app(
         return await call_next(request)
 
     app.include_router(router)
+    app.include_router(evaluation_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:

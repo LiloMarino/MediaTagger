@@ -263,7 +263,10 @@ def check_digikamrc() -> DiagnosticCheck:
     return _ok("digikamrc", title, "O digiKam lê os sidecars no formato nome.ext.xmp.")
 
 
-def run_diagnostics(transport: httpx.BaseTransport | None = None) -> DiagnosticsReport:
+def run_diagnostics(
+    transport: httpx.BaseTransport | None = None, *, probe_model: bool = True
+) -> DiagnosticsReport:
+    """Todas as checagens. Sem `probe_model`, só a prova da imagem no modelo fica de fora."""
     config_problem = None
     try:
         config = load_config()
@@ -273,7 +276,7 @@ def run_diagnostics(transport: httpx.BaseTransport | None = None) -> Diagnostics
     checks: list[Callable[[], DiagnosticCheck]] = [
         lambda: check_config(config, config_problem),
         lambda: check_model_server(config, transport),
-        lambda: check_model_response(config, transport),
+        *([lambda: check_model_response(config, transport)] if probe_model else []),
         lambda: check_executable(
             "exiftool", "ExifTool", "Instale o ExifTool (exiftool.org) e ponha-o no PATH."
         ),

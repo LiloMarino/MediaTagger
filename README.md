@@ -4,7 +4,7 @@ App local para Windows que rotula foto e vídeo com um modelo de visão rodando 
 
 O modelo roda num servidor local, como o [LM Studio](https://lmstudio.ai/) ou o [Ollama](https://ollama.com/), então nenhuma foto sai do computador. As tags vão para sidecars XMP, que o digiKam lê, e a mídia original nunca é editada. O porquê de cada escolha está em [`DECISIONS.md`](DECISIONS.md); o que falta fazer, em [`ROADMAP.md`](ROADMAP.md).
 
-> **Estado hoje:** o M1 está em construção. Ele mede o quanto o modelo acerta as tags de um acervo que já está rotulado, antes de qualquer arquivo ser tocado.
+> **Estado hoje:** o M1 está pronto: a Avaliação mede o quanto o modelo acerta as tags nas fotos do acervo que já está rotulado, antes de qualquer arquivo ser tocado. O M2 vem a seguir.
 
 ## Para quem é
 

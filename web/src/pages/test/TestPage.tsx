@@ -1,23 +1,12 @@
-import { Link } from 'react-router'
-
 import { useClassifyTestPhoto } from '@/api/classify'
-import { useConfig } from '@/api/config'
+import { ModelInUseCard } from '@/pages/ModelInUseCard'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 
 import { ClassificationResult } from './ClassificationResult'
 import { PhotoDropZone } from './PhotoDropZone'
 
 export function TestPage() {
-  const { data: config } = useConfig()
   const classify = useClassifyTestPhoto()
 
   return (
@@ -31,21 +20,7 @@ export function TestPage() {
       </div>
 
       {/* Modelo e prompt em uso */}
-      {config && (
-        <Card size="sm">
-          <CardHeader>
-            <CardTitle>Modelo: {config.config.model.name || 'nenhum'}</CardTitle>
-            <CardDescription className="line-clamp-2">
-              Prompt: {config.config.model.prompt}
-            </CardDescription>
-            <CardAction>
-              <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-                Mudar na Configuração
-              </Button>
-            </CardAction>
-          </CardHeader>
-        </Card>
-      )}
+      <ModelInUseCard />
 
       {/* Foto */}
       <PhotoDropZone disabled={classify.isPending} onPhoto={(file) => classify.mutate(file)} />

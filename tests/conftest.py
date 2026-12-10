@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import httpx
@@ -23,16 +24,22 @@ def app_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def make_client() -> ClientFactory:
-    def factory(
-        handler: Handler | None = None, *, dev: bool | None = None, static_dir: Path | None = None
-    ) -> TestClient:
-        transport = httpx.MockTransport(handler) if handler else None
-        extra = {"static_dir": static_dir} if static_dir else {}
-        app = create_app(PORT, dev=dev, transport=transport, **extra)
-        return TestClient(app, base_url=BASE_URL)
+def make_client() -> Iterator[ClientFactory]:
+    # O cliente entra como contexto: o lifespan abre o banco do estado e, ao sair, para o trabalho.
+    with ExitStack() as stack:
 
-    return factory
+        def factory(
+            handler: Handler | None = None,
+            *,
+            dev: bool | None = None,
+            static_dir: Path | None = None,
+        ) -> TestClient:
+            transport = httpx.MockTransport(handler) if handler else None
+            extra = {"static_dir": static_dir} if static_dir else {}
+            app = create_app(PORT, dev=dev, transport=transport, **extra)
+            return stack.enter_context(TestClient(app, base_url=BASE_URL))
+
+        yield factory
 
 
 @pytest.fixture

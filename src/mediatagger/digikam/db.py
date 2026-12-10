@@ -70,6 +70,8 @@ class DigikamLibrary:
     tags: tuple[Tag, ...]
     # A lista fechada da D4: a árvore sem o ramo interno e sem as pessoas.
     suggestible_tags: tuple[Tag, ...]
+    # As tags de pessoa e o nó que só tem pessoas embaixo: o que separa "só pessoas" de "sem tag".
+    person_tags: tuple[Tag, ...]
     roots: tuple[AlbumRoot, ...]
     # Vazio quando a leitura pede só o catálogo (`with_items=False`).
     items: tuple[MediaItem, ...]
@@ -153,8 +155,11 @@ def _tag_ids_with(connection: sqlite3.Connection, properties: tuple[str, ...]) -
     return {row[0] for row in rows}
 
 
-def suggestible_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
-    """A árvore sem o ramo interno e sem as pessoas, e sem o nó que só tem pessoas embaixo."""
+def _excluded_and_person_ids(
+    connection: sqlite3.Connection, tags: tuple[Tag, ...]
+) -> tuple[set[int], set[int]]:
+    """Os ids fora da lista sugerível e, à parte, os de pessoa: a tag de pessoa e o nó que só tem
+    pessoas embaixo."""
     children: dict[int, list[int]] = {}
     for tag in tags:
         children.setdefault(tag.pid, []).append(tag.id)
@@ -169,6 +174,7 @@ def suggestible_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> t
             pending.extend(children.get(tag_id, []))
 
     excluded: dict[int, bool] = {}
+    person_like: dict[int, bool] = {}
 
     def is_excluded(tag_id: int, trail: frozenset[int] = frozenset()) -> bool:
         if tag_id in excluded:
@@ -183,7 +189,34 @@ def suggestible_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> t
         excluded[tag_id] = result
         return result
 
-    return tuple(tag for tag in tags if not is_excluded(tag.id))
+    def is_person(tag_id: int, trail: frozenset[int] = frozenset()) -> bool:
+        if tag_id in person_like:
+            return person_like[tag_id]
+        if tag_id in persons:
+            result = True
+        elif tag_id in internal:
+            result = False
+        else:
+            below = [child for child in children.get(tag_id, []) if child not in trail]
+            result = bool(below) and all(is_person(child, trail | {tag_id}) for child in below)
+        person_like[tag_id] = result
+        return result
+
+    excluded_ids = {tag.id for tag in tags if is_excluded(tag.id)}
+    person_ids = {tag.id for tag in tags if is_person(tag.id)}
+    return excluded_ids, person_ids
+
+
+def suggestible_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
+    """A árvore sem o ramo interno e sem as pessoas, e sem o nó que só tem pessoas embaixo."""
+    excluded_ids, _ = _excluded_and_person_ids(connection, tags)
+    return tuple(tag for tag in tags if tag.id not in excluded_ids)
+
+
+def person_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
+    """As tags de pessoa e o nó que só tem pessoas embaixo."""
+    _, person_ids = _excluded_and_person_ids(connection, tags)
+    return tuple(tag for tag in tags if tag.id in person_ids)
 
 
 def _volume_path(identifier: str, drives: DriveSerials) -> Path | None:
@@ -277,4 +310,7 @@ def read_library(
             roots = read_roots(connection, drives)
             items = read_items(connection, roots, tags) if with_items else ()
             suggestible = suggestible_tags(connection, tags)
-    return DigikamLibrary(version, tags, suggestible, roots, items, _warnings(version, roots))
+            people = person_tags(connection, tags)
+    return DigikamLibrary(
+        version, tags, suggestible, people, roots, items, _warnings(version, roots)
+    )

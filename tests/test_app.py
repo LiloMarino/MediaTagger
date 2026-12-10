@@ -1,10 +1,47 @@
 import socket
+import threading
+from collections.abc import Callable
 from typing import Any
 
 import httpx
 import pytest
 
 from mediatagger import app as app_module
+from mediatagger.jobs import JobContext, JobRunner
+from mediatagger.state import StateDatabase
+
+
+class FakeEvent:
+    """O evento do pywebview: `+=` registra o handler."""
+
+    def __init__(self) -> None:
+        self.handlers: list[Callable[[], bool | None]] = []
+
+    def __iadd__(self, handler: Callable[[], bool | None]) -> "FakeEvent":
+        self.handlers.append(handler)
+        return self
+
+    def fire(self) -> bool:
+        """Dispara o evento; um handler que devolve `False` cancela, como no pywebview."""
+        return all(handler() is not False for handler in self.handlers)
+
+
+class FakeEvents:
+    def __init__(self) -> None:
+        self.closing = FakeEvent()
+
+
+class FakeWindow:
+    """A janela dos testes: guarda o evento `closing` e responde ao diálogo de confirmação."""
+
+    def __init__(self, confirm_answer: bool = True) -> None:
+        self.events = FakeEvents()
+        self.confirm_answer = confirm_answer
+        self.dialogs: list[tuple[str, str]] = []
+
+    def create_confirmation_dialog(self, title: str, message: str) -> bool:
+        self.dialogs.append((title, message))
+        return self.confirm_answer
 
 
 class FakeToolkit:
@@ -13,11 +50,13 @@ class FakeToolkit:
     def __init__(self, fail_on_start: bool = False) -> None:
         self.fail_on_start = fail_on_start
         self.windows: list[tuple[str, str, dict[str, Any]]] = []
+        self.window = FakeWindow()
         self.started_with: dict[str, Any] | None = None
         self.server_answered_during_window: bool | None = None
 
-    def create_window(self, title: str, url: str, **options: Any) -> None:
+    def create_window(self, title: str, url: str, **options: Any) -> FakeWindow:
         self.windows.append((title, url, options))
+        return self.window
 
     def start(self, **options: Any) -> None:
         self.started_with = options
@@ -82,9 +121,11 @@ def test_without_pywebview_the_browser_opens(monkeypatch: pytest.MonkeyPatch) ->
     assert len(opened_in_browser) == 1
 
 
-def test_state_folder_is_created_on_start(app_dirs) -> None:
+def test_state_folder_and_database_are_created_on_start(app_dirs) -> None:
     app_module.run(toolkit=FakeToolkit(), open_browser=lambda url: None, wait=lambda: None)
-    assert (app_dirs / "localappdata" / "mediatagger").is_dir()
+    state = app_dirs / "localappdata" / "mediatagger"
+    assert state.is_dir()
+    assert (state / "state.sqlite").is_file()
 
 
 def test_wait_until_ready_gives_up(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -95,3 +136,81 @@ def test_wait_until_ready_gives_up(monkeypatch: pytest.MonkeyPatch) -> None:
             app_module.wait_until_ready(url, timeout=0.3)
     finally:
         sock.close()
+
+
+# --- fechar a janela com um trabalho rodando ------------------------------------------------
+
+
+class RunningJob:
+    """Um trabalho que só termina quando o teste libera."""
+
+    def __init__(self) -> None:
+        self.database = StateDatabase()
+        self.database.open()
+        self.jobs = JobRunner(self.database)
+        self.release = threading.Event()
+        self.started = threading.Event()
+        self.stop_seen = False
+
+    def start(self) -> None:
+        def work(context: JobContext) -> None:
+            self.started.set()
+            self.release.wait(5)
+            self.stop_seen = context.stop_requested
+
+        self.jobs.start("evaluation", 1, done=0, total=10, work=work)
+        assert self.started.wait(5)
+
+    def finish(self) -> None:
+        self.release.set()
+        self.jobs.wait(5)
+        self.database.close()
+
+
+@pytest.fixture
+def running_job():
+    job = RunningJob()
+    yield job
+    job.finish()
+
+
+def test_closing_without_a_running_job_asks_nothing(app_dirs) -> None:
+    database = StateDatabase()
+    database.open()
+    window = FakeWindow()
+    app_module.guard_closing(window, JobRunner(database))
+
+    assert window.events.closing.fire() is True
+    assert window.dialogs == []
+    database.close()
+
+
+def test_closing_with_a_running_job_asks_and_confirming_requests_the_stop(running_job) -> None:
+    running_job.start()
+    window = FakeWindow(confirm_answer=True)
+    app_module.guard_closing(window, running_job.jobs)
+
+    assert window.events.closing.fire() is True
+
+    assert len(window.dialogs) == 1
+    running_job.finish()
+    assert running_job.stop_seen is True
+
+
+def test_declining_keeps_the_window_open_and_the_job_running(running_job) -> None:
+    running_job.start()
+    window = FakeWindow(confirm_answer=False)
+    app_module.guard_closing(window, running_job.jobs)
+
+    assert window.events.closing.fire() is False
+
+    assert running_job.jobs.is_running()
+    running_job.finish()
+    assert running_job.stop_seen is False
+
+
+def test_the_window_opened_by_the_app_is_guarded(app_dirs) -> None:
+    toolkit = FakeToolkit()
+    app_module.run(toolkit=toolkit, open_browser=lambda url: None, wait=lambda: None)
+
+    assert len(toolkit.window.events.closing.handlers) == 1

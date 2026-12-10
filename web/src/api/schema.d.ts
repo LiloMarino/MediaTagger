@@ -73,6 +73,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/diagnostics/quick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Quick Diagnostics
+         * @description O diagnóstico sem a prova da imagem no modelo, que pode levar até 120 s: serve à decisão
+         *     da tela de abertura.
+         */
+        get: operations["get_quick_diagnostics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Current Job
+         * @description O trabalho em andamento, ou `None`.
+         */
+        get: operations["get_current_job"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Job
+         * @description Pede a parada do trabalho em andamento, que termina depois da foto em curso.
+         */
+        post: operations["stop_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/browse": {
         parameters: {
             query?: never;
@@ -104,6 +165,67 @@ export interface paths {
          * @description Classifica a foto enviada com a configuração atual e a árvore de tags de agora.
          */
         post: operations["classify_test_photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Evaluation Runs */
+        get: operations["list_evaluation_runs"];
+        put?: never;
+        /**
+         * Start Evaluation Run
+         * @description Sorteia a amostra de agora, guarda a rodada e começa a rodá-la em segundo plano.
+         */
+        post: operations["start_evaluation_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluation Report
+         * @description O relatório calculado das linhas de agora: uma rodada em andamento mostra o parcial.
+         */
+        get: operations["get_evaluation_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/runs/{run_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume Evaluation Run
+         * @description Continua a rodada só com o que falta, com o modelo e o prompt que ela guardou.
+         */
+        post: operations["resume_evaluation_run"];
         delete?: never;
         options?: never;
         head?: never;
@@ -214,6 +336,38 @@ export interface components {
             /** Raw Text */
             raw_text: string | null;
         };
+        /** FailureReason */
+        FailureReason: {
+            /** Reason */
+            reason: string;
+            /** Count */
+            count: number;
+        };
+        /** Failures */
+        Failures: {
+            /** Processed */
+            processed: number;
+            /** Failed */
+            failed: number;
+            /** Reasons */
+            reasons: components["schemas"]["FailureReason"][];
+        };
+        /**
+         * Groups
+         * @description Os quatro grupos do grupo principal: cada foto com resposta válida cai em exatamente um.
+         */
+        Groups: {
+            /** Total */
+            total: number;
+            /** Wrong Tag */
+            wrong_tag: number;
+            /** None Of These */
+            none_of_these: number;
+            /** Incomplete */
+            incomplete: number;
+            /** Correct */
+            correct: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -223,6 +377,43 @@ export interface components {
         HealthResponse: {
             /** Status */
             status: string;
+        };
+        /** InventedTag */
+        InventedTag: {
+            /** Tag */
+            tag: string;
+            /** Count */
+            count: number;
+        };
+        /** JobInfo */
+        JobInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "evaluation";
+            /** Subject Id */
+            subject_id: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "stopped" | "interrupted" | "done" | "failed";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
         };
         /** ModelConfig */
         ModelConfig: {
@@ -272,6 +463,82 @@ export interface components {
              */
             library: string;
         };
+        /**
+         * PeopleOnly
+         * @description Fotos sem tag fora de pessoa: o certo é o modelo dizer "nenhuma destas".
+         */
+        PeopleOnly: {
+            /** Total */
+            total: number;
+            /** None Of These */
+            none_of_these: number;
+            /** Invented */
+            invented: components["schemas"]["InventedTag"][];
+        };
+        /** Report */
+        Report: {
+            groups: components["schemas"]["Groups"];
+            /** Tags */
+            tags: components["schemas"]["TagStat"][];
+            people_only: components["schemas"]["PeopleOnly"];
+            failures: components["schemas"]["Failures"];
+            timing: components["schemas"]["Timing"];
+            /** Missing */
+            missing: number;
+            /** Pending */
+            pending: number;
+        };
+        /**
+         * RunInfo
+         * @description Uma rodada em uma linha: o que a explica e o resultado em poucos números.
+         */
+        RunInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Base Url */
+            base_url: string;
+            /** Model */
+            model: string;
+            /** Prompt */
+            prompt: string;
+            /** Max Side */
+            max_side: number;
+            /** Requested Size */
+            requested_size: number;
+            /** Seed */
+            seed: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "stopped" | "interrupted" | "done" | "failed";
+            /** Processed */
+            processed: number;
+            /** Total */
+            total: number;
+            /** Correct */
+            correct: number;
+            /** Counted */
+            counted: number;
+        };
+        /** RunReport */
+        RunReport: {
+            run: components["schemas"]["RunInfo"];
+            report: components["schemas"]["Report"];
+        };
+        /** StartRunRequest */
+        StartRunRequest: {
+            /**
+             * Sample Size
+             * @default 200
+             */
+            sample_size: number;
+        };
         /** Suggestion */
         Suggestion: {
             /**
@@ -283,6 +550,28 @@ export interface components {
             tags: string[];
             /** Description */
             description: string;
+        };
+        /** TagStat */
+        TagStat: {
+            /** Tag */
+            tag: string;
+            /** With Tag */
+            with_tag: number;
+            /** Said */
+            said: number;
+            /** Hits */
+            hits: number;
+        };
+        /** Timing */
+        Timing: {
+            /** Answered */
+            answered: number;
+            /** Mean Seconds */
+            mean_seconds: number | null;
+            /** Inbox Photos */
+            inbox_photos: number | null;
+            /** Projected Hours */
+            projected_hours: number | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -430,6 +719,66 @@ export interface operations {
             };
         };
     };
+    get_quick_diagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagnosticsReport"];
+                };
+            };
+        };
+    };
+    get_current_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"] | null;
+                };
+            };
+        };
+    };
+    stop_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"] | null;
+                };
+            };
+        };
+    };
     browse_path: {
         parameters: {
             query?: {
@@ -483,6 +832,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassifyTestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_evaluation_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"][];
+                };
+            };
+        };
+    };
+    start_evaluation_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_evaluation_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_evaluation_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunInfo"];
                 };
             };
             /** @description Validation Error */

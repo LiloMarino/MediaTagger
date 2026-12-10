@@ -14,3 +14,14 @@ export function useDiagnostics() {
     staleTime: Infinity,
   })
 }
+
+// A checagem rápida decide a tela de abertura: é o diagnóstico sem a prova da imagem no modelo,
+// que pode levar até 120 s e só roda na tela Diagnóstico.
+export function useQuickDiagnostics(enabled: boolean) {
+  return useQuery({
+    queryKey: ['diagnostics', 'quick'],
+    queryFn: () => apiFetch<DiagnosticsReport>('/diagnostics/quick'),
+    enabled,
+    gcTime: 0,
+  })
+}
