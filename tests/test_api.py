@@ -1,0 +1,137 @@
+from pathlib import Path
+
+import httpx
+
+from helpers import ORIGIN, write_digikamrc
+from mediatagger import config
+
+
+def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_dirs: Path) -> None:
+    write_digikamrc(app_dirs / "localappdata", db_folder="C:/Fotos/Banco/")
+
+    body = client.get("/api/config").json()
+
+    assert body["saved"] is False
+    assert body["config"]["digikam"]["database"] == "C:/Fotos/Banco/digikam4.db"
+    assert body["config"]["model"]["base_url"] == "http://localhost:1234/v1"
+    assert not config.config_exists()
+
+
+def test_get_config_first_time_without_digikamrc_has_an_empty_database(client) -> None:
+    body = client.get("/api/config").json()
+    assert body["saved"] is False
+    assert body["config"]["digikam"]["database"] == ""
+
+
+def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
+    write_digikamrc(app_dirs / "localappdata")
+    payload = {
+        "digikam": {"database": "C:/Fotos/Outro/digikam4.db"},
+        "paths": {"inbox": "C:/Fotos/Entrada", "library": "C:/Fotos/Biblioteca"},
+        "model": {"base_url": "http://localhost:11434/v1", "name": "um-modelo"},
+    }
+
+    assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
+
+    body = client.get("/api/config").json()
+    assert body == {"config": payload, "saved": True}
+    assert config.load_config().model.name == "um-modelo"
+
+
+def test_get_config_with_an_unreadable_file_behaves_like_the_first_time(client) -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text("[", encoding="utf-8")
+    assert client.get("/api/config").json()["saved"] is False
+
+
+def test_models_route_asks_the_backend_to_call_the_server(make_client) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert str(request.url) == "http://modelo.test/v1/models"
+        return httpx.Response(200, json={"data": [{"id": "a"}, {"id": "b"}]})
+
+    body = (
+        make_client(handler).get("/api/models", params={"base_url": "http://modelo.test/v1"}).json()
+    )
+    assert body == {"models": ["a", "b"], "error": None}
+
+
+def test_models_route_says_when_the_server_does_not_answer(make_client) -> None:
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("recusado", request=request)
+
+    body = (
+        make_client(refuse).get("/api/models", params={"base_url": "http://modelo.test/v1"}).json()
+    )
+    assert body["models"] == []
+    assert body["error"]
+
+
+def test_diagnostics_route(make_client) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": [{"id": "um-modelo"}]})
+
+    body = make_client(handler).get("/api/diagnostics").json()
+    assert body["has_errors"] is True
+    assert {check["id"] for check in body["checks"]} >= {"config", "database", "digikamrc"}
+    assert {check["status"] for check in body["checks"]} <= {"ok", "warning", "error"}
+
+
+def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
+    document = client.get("/openapi.json").json()
+    operation_ids = {
+        operation["operationId"]
+        for path in document["paths"].values()
+        for operation in path.values()
+    }
+    assert operation_ids == {
+        "get_health",
+        "get_config",
+        "put_config",
+        "get_models",
+        "get_diagnostics",
+        "browse_path",
+    }
+    names = set(document["components"]["schemas"])
+    assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names
+    assert not any(name.endswith(("-Input", "-Output")) for name in names)
+
+
+# --- frontend -------------------------------------------------------------------------------
+
+
+def make_static(root: Path) -> Path:
+    static = root / "static"
+    (static / "assets").mkdir(parents=True)
+    (static / "index.html").write_text("<html>app</html>", encoding="utf-8")
+    (static / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    return static
+
+
+def test_serves_assets_and_falls_back_to_index_for_spa_paths(make_client, tmp_path: Path) -> None:
+    client = make_client(static_dir=make_static(tmp_path))
+
+    assert client.get("/").text == "<html>app</html>"
+    assert client.get("/assets/app.js").text == "console.log(1)"
+    assert client.get("/diagnostics").text == "<html>app</html>"
+
+
+def test_unknown_api_path_is_404_not_the_index(make_client, tmp_path: Path) -> None:
+    client = make_client(static_dir=make_static(tmp_path))
+    assert client.get("/api/nao-existe").status_code == 404
+    assert client.get("/api").status_code == 404
+
+
+def test_paths_outside_the_static_folder_are_not_served(make_client, tmp_path: Path) -> None:
+    static = make_static(tmp_path)
+    (tmp_path / "segredo.txt").write_text("segredo", encoding="utf-8")
+    response = make_client(static_dir=static).get("/..%2Fsegredo.txt")
+    assert "segredo" not in response.text
+
+
+def test_without_the_build_the_root_explains_how_to_generate_it(
+    make_client, tmp_path: Path
+) -> None:
+    response = make_client(static_dir=tmp_path / "vazio").get("/")
+    assert response.status_code == 200
+    assert "npm run build" in response.text

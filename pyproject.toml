@@ -1,0 +1,55 @@
+[project]
+name = "mediatagger"
+version = "0.1.0"
+description = "Rotula foto e vídeo com um modelo de visão local e leva a mídia, com as tags, para um acervo do digiKam."
+readme = "README.md"
+requires-python = ">=3.13"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "pydantic>=2.9",
+    "httpx>=0.27",
+    "pillow>=11.0",
+    "tomli-w>=1.1",
+    "pywebview>=5.3",
+]
+
+[project.scripts]
+mediatagger = "mediatagger.app:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "pyright>=1.1.390",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mediatagger"]
+artifacts = ["src/mediatagger/static"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests"]
+extraPaths = ["tests"]
+typeCheckingMode = "standard"
+pythonVersion = "3.13"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    # O TestClient do Starlette sugere trocar o httpx, que o app usa de propósito.
+    "ignore:Using .httpx. with .starlette.testclient",
+]

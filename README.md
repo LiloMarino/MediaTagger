@@ -4,7 +4,7 @@ App local para Windows que rotula foto e vídeo com um modelo de visão rodando 
 
 O modelo roda num servidor local, como o [LM Studio](https://lmstudio.ai/) ou o [Ollama](https://ollama.com/), então nenhuma foto sai do computador. As tags vão para sidecars XMP, que o digiKam lê, e a mídia original nunca é editada. O porquê de cada escolha está em [`DECISIONS.md`](DECISIONS.md); o que falta fazer, em [`ROADMAP.md`](ROADMAP.md).
 
-> **Estado hoje:** em planejamento, ainda sem código. O primeiro marco (M1) mede o quanto o modelo acerta as tags de um acervo que já está rotulado, antes de qualquer arquivo ser tocado.
+> **Estado hoje:** o M1 está em construção. Ele mede o quanto o modelo acerta as tags de um acervo que já está rotulado, antes de qualquer arquivo ser tocado.
 
 ## Para quem é
 
@@ -77,9 +77,26 @@ O endereço do servidor fica na configuração. O padrão de cada um: `http://lo
 
 Depende da máquina e do acervo. Um modelo maior tende a acertar mais, mas pede mais memória de vídeo e leva mais tempo por foto; um pequeno pode bastar para as suas tags. A tela de Avaliação responde com números do seu acervo: quantas fotos de cada tag o modelo acertou e quanto tempo levou por foto. Avaliando dois modelos, a tela põe os resultados lado a lado.
 
-## Como abrir (planejado)
+## Como abrir
 
 Pelo código, o comando `mediatagger` sobe o app em `127.0.0.1` e o abre numa janela própria. Um executável para Windows, publicado nos Releases, vai dispensar o Python e o terminal. Na primeira vez, o app passa pela Configuração e pelo Diagnóstico.
+
+```powershell
+uv sync                          # instala as dependências do Python
+cd web; npm install; npm run build; cd ..   # gera o frontend, que o pacote serve
+uv run mediatagger               # abre o app
+```
+
+### Desenvolvimento
+
+O servidor e o frontend sobem separados, e o frontend abre no navegador, sem janela:
+
+```powershell
+uv run python -m mediatagger.dev # o servidor, em modo dev, em 127.0.0.1:8765
+cd web; npm run dev              # o Vite, em http://localhost:5173, com proxy de /api para o servidor
+```
+
+Os tipos do frontend vêm do OpenAPI do servidor: depois de mudar uma rota ou um modelo da API, rode `npm run api` no `web/` e inclua o `src/api/schema.d.ts`.
 
 ## Configuração e estado
 

@@ -1,0 +1,37 @@
+import { NavLink, Outlet } from 'react-router'
+
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+
+const SCREENS = [
+  { to: '/config', label: 'Configuração' },
+  { to: '/diagnostics', label: 'Diagnóstico' },
+]
+
+export function AppLayout() {
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      {/* Menu das telas */}
+      <header className="border-b">
+        <nav className="mx-auto flex max-w-4xl items-center gap-1 px-4 py-2">
+          <span className="mr-4 font-heading text-base font-semibold">MediaTagger</span>
+          {SCREENS.map((screen) => (
+            <NavLink
+              key={screen.to}
+              to={screen.to}
+              className={({ isActive }) =>
+                cn(buttonVariants({ variant: isActive ? 'secondary' : 'ghost' }))
+              }
+            >
+              {screen.label}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+      {/* Tela atual */}
+      <main className="mx-auto max-w-4xl px-4 py-6">
+        <Outlet />
+      </main>
+    </div>
+  )
+}

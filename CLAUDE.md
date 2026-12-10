@@ -31,7 +31,7 @@ O app segue a D6 e a D7:
 
 ## Convenções
 
-- Python 3.13 com uv. Verificação: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check` e `uv run pyright`; no `web/`, o lint, a checagem de tipos e o build do frontend.
+- Python 3.13 com uv. Verificação: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check` e `uv run pyright`; no `web/`, `npm run lint`, `npm run typecheck`, `npm run build` e `npm run api:check`. Quem muda uma rota ou um modelo da API roda `npm run api` no `web/` e inclui o `src/api/schema.d.ts`.
 - Interface, documentos e comentários em pt-BR; nomes de arquivos, identificadores, rotas da API e chaves da configuração em inglês.
 - O frontend mora em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), conforme a D6, e o build entra no pacote Python e no executável.
 - `ROADMAP.md` é gerado pela skill feature-roadmap e muda só pelo script dela. `DECISIONS.md` é prosa livre; criar ou mudar uma `N#`/`D#` nele é espelhado no Glossário do `ROADMAP.md` na mesma mudança.
