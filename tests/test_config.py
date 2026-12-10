@@ -47,3 +47,21 @@ def test_state_dir_is_created_under_localappdata(app_dirs) -> None:
     folder = config.state_dir()
     assert folder == app_dirs / "localappdata" / "mediatagger"
     assert folder.is_dir()
+
+
+def test_a_config_toml_without_the_new_model_fields_gets_the_defaults() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text('[model]\nname = "um-modelo"\n', encoding="utf-8")
+
+    model = config.load_config().model
+
+    assert model.name == "um-modelo"
+    assert model.max_side == 768
+    assert model.timeout_seconds == 300
+    assert model.prompt == config.DEFAULT_PROMPT
+
+
+def test_the_default_prompt_asks_for_none_of_these() -> None:
+    assert "nenhuma destas" in config.DEFAULT_PROMPT
+    assert "1 a 3 tags" in config.DEFAULT_PROMPT

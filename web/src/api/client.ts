@@ -20,7 +20,8 @@ async function errorMessage(response: Response): Promise<string> {
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+    // O FormData define o próprio Content-Type, com o limite das partes.
+    headers: typeof init?.body === 'string' ? { 'Content-Type': 'application/json' } : undefined,
   })
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
   return response.json()

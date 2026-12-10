@@ -1,0 +1,58 @@
+import type { ClassifyTestResponse } from '@/api/classify'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+
+type ClassificationResultProps = {
+  result: ClassifyTestResponse
+}
+
+export function ClassificationResult({ result }: ClassificationResultProps) {
+  const { classification } = result
+  const { outcome } = classification
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4 sm:flex-row">
+        {/* A imagem que o modelo viu */}
+        <img
+          src={result.preview}
+          alt="A foto reduzida, como o modelo a viu"
+          className="max-h-80 w-fit max-w-full self-start rounded-lg border object-contain"
+        />
+
+        {/* Resposta do modelo */}
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          {outcome.kind === 'suggestion' ? (
+            <>
+              <ul className="flex flex-wrap gap-1.5">
+                {outcome.tags.map((tag) => (
+                  <li key={tag}>
+                    <Badge variant="secondary">{tag}</Badge>
+                  </li>
+                ))}
+              </ul>
+              {outcome.description && <p className="text-sm">{outcome.description}</p>}
+            </>
+          ) : (
+            <Alert variant="destructive">
+              <AlertTitle>A resposta não serve: {outcome.reason}</AlertTitle>
+              <AlertDescription>
+                {outcome.raw_text ? (
+                  <pre className="max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap">
+                    {outcome.raw_text}
+                  </pre>
+                ) : (
+                  'O servidor não devolveu texto.'
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+          <p className="text-sm text-muted-foreground">
+            {result.model} respondeu em {classification.seconds.toFixed(1)} s.
+          </p>
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

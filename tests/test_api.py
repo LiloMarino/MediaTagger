@@ -15,6 +15,9 @@ def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_
     assert body["saved"] is False
     assert body["config"]["digikam"]["database"] == "C:/Fotos/Banco/digikam4.db"
     assert body["config"]["model"]["base_url"] == "http://localhost:1234/v1"
+    assert body["config"]["model"]["max_side"] == 768
+    assert body["config"]["model"]["timeout_seconds"] == 300
+    assert body["config"]["model"]["prompt"] == body["default_prompt"]
     assert not config.config_exists()
 
 
@@ -29,13 +32,24 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
     payload = {
         "digikam": {"database": "C:/Fotos/Outro/digikam4.db"},
         "paths": {"inbox": "C:/Fotos/Entrada", "library": "C:/Fotos/Biblioteca"},
-        "model": {"base_url": "http://localhost:11434/v1", "name": "um-modelo"},
+        "model": {
+            "base_url": "http://localhost:11434/v1",
+            "name": "um-modelo",
+            "max_side": 512,
+            "prompt": "Escolha as tags.",
+            "timeout_seconds": 60,
+        },
     }
 
     assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
 
     body = client.get("/api/config").json()
-    assert body == {"config": payload, "saved": True, "library_options": []}
+    assert body == {
+        "config": payload,
+        "saved": True,
+        "library_options": [],
+        "default_prompt": config.DEFAULT_PROMPT,
+    }
     assert config.load_config().model.name == "um-modelo"
 
 
@@ -172,6 +186,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_models",
         "get_diagnostics",
         "browse_path",
+        "classify_test_photo",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

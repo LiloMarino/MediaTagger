@@ -1,9 +1,12 @@
 """Constantes e montadores de dados sintéticos dos testes."""
 
+import io
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
+
+from PIL import Image
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -127,3 +130,16 @@ def write_digikamrc(
     path = local_appdata / "digikamrc"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return path
+
+
+def image_bytes(
+    size: tuple[int, int] = (64, 48), *, fmt: str = "JPEG", orientation: int | None = None
+) -> bytes:
+    """Uma imagem sintética codificada em `fmt`, com a orientação do EXIF quando pedida."""
+    image = Image.new("RGB", size, (200, 40, 40))
+    exif = Image.Exif()
+    if orientation is not None:
+        exif[0x0112] = orientation
+    buffer = io.BytesIO()
+    image.save(buffer, format=fmt, exif=exif)
+    return buffer.getvalue()

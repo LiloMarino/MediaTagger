@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils'
 const SCREENS = [
   { to: '/config', label: 'Configuração' },
   { to: '/diagnostics', label: 'Diagnóstico' },
+  { to: '/test', label: 'Testar' },
 ]
 
 export function AppLayout() {

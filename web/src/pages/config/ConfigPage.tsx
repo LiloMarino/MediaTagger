@@ -33,7 +33,11 @@ export function ConfigPage() {
           </AlertDescription>
         </Alert>
       )}
-      <ConfigForm config={data.config} libraryOptions={data.library_options} />
+      <ConfigForm
+        config={data.config}
+        libraryOptions={data.library_options}
+        defaultPrompt={data.default_prompt}
+      />
     </div>
   )
 }

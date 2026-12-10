@@ -7,8 +7,19 @@ from pathlib import Path
 import tomli_w
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from .llm import NONE_OF_THESE
+
 APP_DIR_NAME = "mediatagger"
 DEFAULT_MODEL_URL = "http://localhost:1234/v1"
+DEFAULT_MAX_SIDE = 768
+# Um modelo grande rodando de madrugada pode levar minutos por foto.
+DEFAULT_TIMEOUT_SECONDS = 300
+DEFAULT_PROMPT = (
+    "Você rotula as fotos de um acervo pessoal. "
+    "Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. "
+    f'Se nenhuma tag da lista serve, responda só "{NONE_OF_THESE}". '
+    'No campo "descricao", escreva uma frase curta, em português, que descreve a foto.'
+)
 
 
 class ConfigError(Exception):
@@ -35,6 +46,11 @@ class PathsConfig(ConfigModel):
 class ModelConfig(ConfigModel):
     base_url: str = DEFAULT_MODEL_URL
     name: str = ""
+    # Lado maior da imagem que o modelo recebe, em pixels.
+    max_side: int = Field(default=DEFAULT_MAX_SIDE, ge=64, le=4096)
+    # A lista de tags vai na mensagem, montada pelo app; o prompt é só a instrução.
+    prompt: str = DEFAULT_PROMPT
+    timeout_seconds: int = Field(default=DEFAULT_TIMEOUT_SECONDS, ge=1)
 
 
 class AppConfig(ConfigModel):

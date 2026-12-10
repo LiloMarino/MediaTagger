@@ -90,6 +90,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/classify/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Classify Test Photo
+         * @description Classifica a foto enviada com a configuração atual e a árvore de tags de agora.
+         */
+        post: operations["classify_test_photo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -99,6 +119,14 @@ export interface components {
             digikam: components["schemas"]["DigikamConfig"];
             paths: components["schemas"]["PathsConfig"];
             model: components["schemas"]["ModelConfig"];
+        };
+        /** Body_classify_test_photo */
+        Body_classify_test_photo: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
         };
         /** BrowseEntry */
         BrowseEntry: {
@@ -118,6 +146,21 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["BrowseEntry"][];
         };
+        /** Classification */
+        Classification: {
+            /** Seconds */
+            seconds: number;
+            /** Outcome */
+            outcome: components["schemas"]["Suggestion"] | components["schemas"]["Failure"];
+        };
+        /** ClassifyTestResponse */
+        ClassifyTestResponse: {
+            /** Model */
+            model: string;
+            /** Preview */
+            preview: string;
+            classification: components["schemas"]["Classification"];
+        };
         /** ConfigResponse */
         ConfigResponse: {
             config: components["schemas"]["AppConfig"];
@@ -125,6 +168,8 @@ export interface components {
             saved: boolean;
             /** Library Options */
             library_options: string[];
+            /** Default Prompt */
+            default_prompt: string;
         };
         /** DiagnosticCheck */
         DiagnosticCheck: {
@@ -157,6 +202,18 @@ export interface components {
              */
             database: string;
         };
+        /** Failure */
+        Failure: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "failure";
+            /** Reason */
+            reason: string;
+            /** Raw Text */
+            raw_text: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -179,6 +236,21 @@ export interface components {
              * @default
              */
             name: string;
+            /**
+             * Max Side
+             * @default 768
+             */
+            max_side: number;
+            /**
+             * Prompt
+             * @default Você rotula as fotos de um acervo pessoal. Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. Se nenhuma tag da lista serve, responda só "nenhuma destas". No campo "descricao", escreva uma frase curta, em português, que descreve a foto.
+             */
+            prompt: string;
+            /**
+             * Timeout Seconds
+             * @default 300
+             */
+            timeout_seconds: number;
         };
         /** ModelsResponse */
         ModelsResponse: {
@@ -199,6 +271,18 @@ export interface components {
              * @default
              */
             library: string;
+        };
+        /** Suggestion */
+        Suggestion: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "suggestion";
+            /** Tags */
+            tags: string[];
+            /** Description */
+            description: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -366,6 +450,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrowseListing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    classify_test_photo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_classify_test_photo"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassifyTestResponse"];
                 };
             };
             /** @description Validation Error */
