@@ -21,7 +21,6 @@
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
-| [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | Alto | Bom | ⏳ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | Médio | Bom | ⏳ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | Médio | Excelente | ⏳ |
 | [**F4**](#f4) | Feature | Avaliação: o quanto confiar no modelo | M1 | — | Alto | Bom | ⏳ |
@@ -45,7 +44,7 @@
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (9 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (10 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +57,7 @@
 | **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
 | **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
+| [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 
 </details>
 
@@ -69,7 +69,8 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 · 1º | 19 | Alto | Bom | ⏳ |
+| [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 · 2º | 17 | Médio | Bom | ⏳ |
+| [**F5**](#f5) | Feature | Inventário com cache retomável | M2 · 1º | 14 | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 7 | Baixo | Excelente | ⏳ |
 
 ---
@@ -82,11 +83,11 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 0/4 concluídos
+> **Progresso:** 1/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | — | ⏳ Pendente |
+| 1 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | — | ✅ Concluído |
 | 2 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | [F1](#f1) | ⏳ Pendente |
 | 3 | [**F3**](#f3) | Feature | Classificar uma mídia | [F2](#f2) | ⏳ Pendente |
 | 4 | [**F4**](#f4) | Feature | Avaliação: o quanto confiar no modelo | [F2](#f2), [F3](#f3) | ⏳ Pendente |
@@ -153,7 +154,6 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F1** | Feature | Esqueleto do app, configuração e diagnóstico | N1 | D6, D7, D3, D8 | M1 | — | Alto | Médio | Alto | Bom |
 | **F2** | Feature | Leitor do banco do digiKam | N1 | D2, D4 | M1 | [F1](#f1) | Médio | Médio | Alto | Bom |
 | **F3** | Feature | Classificar uma mídia | N1 | D4, D8 | M1 | [F2](#f2) | Médio | Médio | Alto | Excelente |
 | **F4** | Feature | Avaliação: o quanto confiar no modelo | N1 | D8, D7 | M1 | [F2](#f2), [F3](#f3) | Alto | Médio | Alto | Bom |
@@ -170,9 +170,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 | [F6](#f6) | Médio | Baixo | Alto | Excelente |
-
-<a id="f1"></a>
-**F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
 
 <a id="f2"></a>
 **F2 — Leitor do banco do digiKam.** `digikam/db.py` abre o `digikam4.db` só para leitura e trabalha sobre um snapshot: a API de backup do SQLite copia o banco para o estado do MediaTagger, já com o que ainda está no WAL, e o original nunca é escrito (D2). Do snapshot saem tipos simples: a árvore de tags (tabela `Tags`, com o caminho `A/B/C` montado pelos `pid`), sem o ramo interno do digiKam e sem as tags de pessoa, que a `TagProperties` marca (D4); as tags de cada item (`ImageTags`); e os álbuns e as raízes da coleção (`Albums`, `AlbumRoots`), para ligar cada item ao arquivo no disco. Confere a versão do esquema (`DBVersion` na tabela `Settings`) e avisa quando ela não é a testada. Os testes criam um banco mínimo com o mesmo esquema. Gatilho: logo depois da F1.
@@ -265,7 +262,12 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 ## ✅ Concluído
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve | D# | Marco |
+| --- | --- | --- | --- | --- | --- |
+| **F1** | Feature | Esqueleto do app, configuração e diagnóstico | N1 | D6, D7, D3, D8 | M1 |
+
+<a id="f1"></a>
+**F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
 
 ---
 
