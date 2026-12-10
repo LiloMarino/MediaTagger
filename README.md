@@ -1,0 +1,91 @@
+# MediaTagger
+
+App local para Windows que rotula foto e vídeo com um modelo de visão rodando **na própria máquina** e leva a mídia, já com as tags, para um acervo do [digiKam](https://www.digikam.org/). O modelo sugere e você aprova na tela: nenhum arquivo muda antes disso.
+
+O modelo roda num servidor local, como o [LM Studio](https://lmstudio.ai/) ou o [Ollama](https://ollama.com/), então nenhuma foto sai do computador. As tags vão para sidecars XMP, que o digiKam lê, e a mídia original nunca é editada. O porquê de cada escolha está em [`DECISIONS.md`](DECISIONS.md); o que falta fazer, em [`ROADMAP.md`](ROADMAP.md).
+
+> **Estado hoje:** em planejamento, ainda sem código. O primeiro marco (M1) mede o quanto o modelo acerta as tags de um acervo que já está rotulado, antes de qualquer arquivo ser tocado.
+
+## Para quem é
+
+Para quem organiza as fotos no digiKam com uma árvore de tags e quer que a mídia nova chegue rotulada do mesmo jeito. O MediaTagger parte de um acervo que já tem tags: a árvore é a lista de onde o modelo escolhe, e as fotos já rotuladas medem o quanto ele acerta antes de você confiar nele.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    cel["Celular"] -->|sincroniza| ent["Pasta de entrada"]
+    hd["HD antigo"] -.->|mais tarde| inv
+    ent --> inv["Entrada<br/>data, hash, miniatura, duplicatas"]
+    inv --> cls["Classificação<br/>tags e eventos, no modelo local"]
+    cls --> rev["Revisão<br/>você aprova na grade"]
+    rev --> apl["Aplicar<br/>grava o sidecar XMP e move"]
+    apl --> bib[("Biblioteca, uma pasta por ano")]
+    apl -->|rejeitadas e duplicatas| out["Pastas próprias, fora da coleção"]
+    bib --> dk["digiKam importa as tags"]
+    dk --> ver["Conferir"]
+```
+
+Tudo acontece nas telas do app:
+
+1. **Entrada** registra a mídia da pasta de entrada: data, hash, miniatura e duplicatas, inclusive as que já estão na Biblioteca.
+2. **Classificação** pergunta ao modelo, mídia por mídia, quais tags da árvore do digiKam se aplicam, sempre com a saída "nenhuma destas", e depois agrupa as fotos em eventos pelo horário. O lote roda em segundo plano, aceita um horário para parar e retoma de onde parou.
+3. **Revisão** mostra uma grade por evento e por tag, para aprovar em lote, trocar tag ou rejeitar.
+4. **Aplicar** mostra a prévia do que vai mudar e, com a sua confirmação, grava o sidecar XMP de cada mídia aprovada, ainda na pasta de entrada, e depois move o sidecar e a mídia para a Biblioteca, na pasta do ano. Quando o digiKam acha a mídia, importa as tags do sidecar.
+5. **Conferir** olha no banco do digiKam se cada mídia chegou com as tags.
+
+Fora do fluxo, a **Avaliação** mede o modelo nas fotos que já têm tag, o **Histórico** desfaz uma execução inteira, e a **Configuração** e o **Diagnóstico** cuidam da primeira vez.
+
+## A integração com o digiKam
+
+O digiKam trata de jeitos diferentes a mídia que ele nunca viu e a que ele já conhece, e é isso que decide como o MediaTagger escreve:
+
+- **Mídia nova:** no primeiro scan, o digiKam lê o sidecar inteiro, tags inclusive. O MediaTagger entra por aqui: o sidecar é escrito antes de a mídia chegar na coleção, então não há conflito.
+- **Mídia já catalogada:** mudar o sidecar por fora não basta. O scan comum não relê as tags, e na próxima vez que o digiKam grava aquele sidecar, ele reescreve as tags a partir do banco: a tag escrita por fora se perde. Re-rotular o acervo antigo é uma questão em aberto (D11).
+- **O banco** (`digikam4.db`) é só lido, por um snapshot: a árvore de tags, as duplicatas e a conferência saem dele.
+
+Esse comportamento foi lido no código-fonte do digiKam. Um teste numa cópia do acervo (F12) o confirma antes de o MediaTagger gravar na Biblioteca de verdade.
+
+O digiKam precisa estar configurado para ler os sidecars no formato `nome.ext.xmp`, e o Diagnóstico confere isso. O formato exato do sidecar está na D3, em [`DECISIONS.md`](DECISIONS.md).
+
+## Regras
+
+- A mídia original nunca é editada nem renomeada.
+- Nenhum arquivo é apagado. Rejeitadas e duplicatas vão para pastas próprias.
+- Toda ação que muda arquivo mostra a prévia e só roda com a sua confirmação.
+- Toda mudança entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira.
+- O modelo só escolhe de uma lista fechada: a árvore de tags do digiKam, menos as pessoas, que ficam com o reconhecimento facial dele. Tag nova só nasce depois que você aprova.
+- O sidecar chega ao destino antes da mídia: se o digiKam escanear no meio da mudança, a mídia nunca aparece sem tag.
+- O app atende só a própria máquina (`127.0.0.1`), e a mídia não sai dela.
+
+## Requisitos
+
+| Peça | Para quê |
+|---|---|
+| Windows 10 ou 11 | o app abre numa janela com o WebView2, que já vem no sistema |
+| [uv](https://docs.astral.sh/uv/), que traz o Python 3.13 | rodar pelo código, até sair o executável |
+| [digiKam](https://www.digikam.org/) com uma árvore de tags em uso | o acervo, configurado para ler os sidecars XMP e, de preferência, gravar só neles |
+| Um servidor local de modelos com a API compatível com a da OpenAI: [LM Studio](https://lmstudio.ai/), [Ollama](https://ollama.com/) ou o `llama-server` do [llama.cpp](https://github.com/ggml-org/llama.cpp) | as sugestões de tag, com um modelo de visão carregado |
+| [ExifTool](https://exiftool.org/) | escrever os sidecars |
+| [FFmpeg](https://ffmpeg.org/) | os quadros dos vídeos |
+
+O endereço do servidor fica na configuração. O padrão de cada um: `http://localhost:1234/v1` no LM Studio, `http://localhost:11434/v1` no Ollama e `http://localhost:8080/v1` no `llama-server`.
+
+### Qual modelo usar
+
+Depende da máquina e do acervo. Um modelo maior tende a acertar mais, mas pede mais memória de vídeo e leva mais tempo por foto; um pequeno pode bastar para as suas tags. A tela de Avaliação responde com números do seu acervo: quantas fotos de cada tag o modelo acertou e quanto tempo levou por foto. Avaliando dois modelos, a tela põe os resultados lado a lado.
+
+## Como abrir (planejado)
+
+Pelo código, o comando `mediatagger` sobe o app em `127.0.0.1` e o abre numa janela própria. Um executável para Windows, publicado nos Releases, vai dispensar o Python e o terminal. Na primeira vez, o app passa pela Configuração e pelo Diagnóstico.
+
+## Configuração e estado
+
+| O quê | Onde |
+|---|---|
+| Configuração: o banco do digiKam, as pastas, o servidor e o modelo | `%APPDATA%\mediatagger\config.toml`, editada pela tela de Configuração |
+| Estado: o inventário, as respostas do modelo, o rascunho da revisão, o diário e as miniaturas | `%LOCALAPPDATA%\mediatagger\`. Apagar essa pasta perde o progresso, não a configuração. |
+
+## Licença
+
+[GPL-3.0](LICENSE).

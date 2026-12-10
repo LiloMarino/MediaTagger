@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Frontend
+web/node_modules/
+web/dist/
+
+# Ambiente local
+.env
+.claude/settings.local.json
+desktop.ini
+
+# Configuração e estado do MediaTagger: moram em %APPDATA% e %LOCALAPPDATA%
+config.toml
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+
+# Mídia e sidecars: o repositório guarda código e documentação.
+# Uma imagem de documentação entra com `git add -f`.
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[pP][nN][gG]
+*.[gG][iI][fF]
+*.[wW][eE][bB][pP]
+*.[hH][eE][iI][cC]
+*.[hH][eE][iI][fF]
+*.[dD][nN][gG]
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.3[gG][pP]
+*.[mM][kK][vV]
+*.[aA][vV][iI]
+*.[xX][mM][pP]
