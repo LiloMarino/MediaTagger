@@ -4,11 +4,11 @@ Companion: [ROADMAP.md](ROADMAP.md), o kanban dos itens (`F#`) e o plano dos mar
 
 Este documento guarda o porquê: as necessidades (`N#`), o que se quer poder fazer, ver ou saber, e as decisões transversais (`D#`), que valem para o projeto inteiro e condicionam itens. Criar ou mudar um `N#`/`D#` aqui é espelhado no Glossário do ROADMAP na mesma mudança.
 
-**Última mudança (2026-12-09):** criadas as necessidades e as decisões iniciais, a partir do levantamento do fluxo de mídia com o digiKam.
+**Última mudança (2026-12-10):** criada a N3, o uso sem o digiKam como fluxo alternativo, e o Contexto passou a dizer qual etapa do digiKam o MediaTagger assume.
 
 ## Contexto
 
-O MediaTagger organiza mídia pessoal (foto e vídeo) num acervo do [digiKam](https://www.digikam.org/). É um app local para Windows, aberto numa janela própria: um modelo de visão local sugere as tags; você revisa; o resultado vai para sidecars XMP, que o digiKam lê; e a mídia é movida para a Biblioteca. Nada sai do computador.
+O MediaTagger organiza mídia pessoal (foto e vídeo) num acervo do [digiKam](https://www.digikam.org/) e assume uma etapa dele, a das tags. O digiKam segue como o gerenciador do acervo: o reconhecimento de rostos, as buscas, as duplicatas de dentro da coleção e o resto ficam com ele. É um app local para Windows, aberto numa janela própria: um modelo de visão local sugere as tags; você revisa; o resultado vai para sidecars XMP, que o digiKam lê; e a mídia é movida para a Biblioteca. Nada sai do computador.
 
 O ponto de partida é um acervo que já existe:
 
@@ -25,6 +25,9 @@ Parar de rotular mídia por mídia: o que chega do celular entra na Biblioteca c
 
 **N2. Organizar o HD bagunçado**
 Achar a mídia no meio de anos de pastas misturadas, saber o que já está na Biblioteca e levar o resto para lá, datado e rotulado. Os documentos do mesmo HD vêm depois da mídia.
+
+**N3. Usar sem o digiKam**
+Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas por ano e rotulada depois de uma revisão rápida. O projeto é pensado para o fluxo com o digiKam, e este é o fluxo alternativo.
 
 ## Decisões
 

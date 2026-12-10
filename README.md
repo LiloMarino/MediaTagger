@@ -10,6 +10,8 @@ O modelo roda num servidor local, como o [LM Studio](https://lmstudio.ai/) ou o 
 
 Para quem organiza as fotos no digiKam com uma árvore de tags e quer que a mídia nova chegue rotulada do mesmo jeito. O MediaTagger parte de um acervo que já tem tags: a árvore é a lista de onde o modelo escolhe, e as fotos já rotuladas medem o quanto ele acerta antes de você confiar nele.
 
+O projeto é pensado para o fluxo com o digiKam: celular → MediaTagger → digiKam. O MediaTagger assume só a etapa das tags; o reconhecimento de rostos, as buscas e o resto da gestão do acervo continuam no digiKam. Um fluxo alternativo, para quem não usa o digiKam, está planejado (F21): a mídia vai para as pastas por ano com as tags no sidecar XMP.
+
 ## Como funciona
 
 ```mermaid
@@ -22,7 +24,7 @@ flowchart LR
     rev --> apl["Aplicar<br/>grava o sidecar XMP e move"]
     apl --> bib[("Biblioteca, uma pasta por ano")]
     apl -->|rejeitadas e duplicatas| out["Pastas próprias, fora da coleção"]
-    bib --> dk["digiKam importa as tags"]
+    bib --> dk["digiKam importa as tags<br/>e cuida dos rostos e do acervo"]
     dk --> ver["Conferir"]
 ```
 
