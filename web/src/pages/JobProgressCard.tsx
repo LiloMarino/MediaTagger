@@ -1,6 +1,7 @@
 import type { JobInfo } from '@/api/jobs'
 import { useStopJob } from '@/api/jobs'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -31,7 +32,7 @@ type JobProgressCardProps = {
   job: JobInfo
 }
 
-// O trabalho em curso: "37 de 200" e o botão que o para depois da unidade em andamento.
+// O trabalho em curso: a fase (nos trabalhos que a têm), "37 de 200" e o botão que o para depois da unidade em andamento.
 export function JobProgressCard({ job }: JobProgressCardProps) {
   const stop = useStopJob()
   const copy = JOB_COPY[job.kind]
@@ -54,6 +55,11 @@ export function JobProgressCard({ job }: JobProgressCardProps) {
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {job.phase && (
+          <Badge variant="secondary" className="self-start">
+            Fase: {job.phase}
+          </Badge>
+        )}
         <Progress value={(job.done / Math.max(job.total, 1)) * 100} />
         {stop.error && (
           <Alert variant="destructive">

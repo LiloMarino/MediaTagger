@@ -36,7 +36,8 @@ export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
         <CardTitle>Inventário da entrada</CardTitle>
         <CardDescription>
           Percorre a pasta de entrada, sem mexer nos arquivos, e registra cada um com o tamanho, a
-          data e, nas fotos, uma miniatura. Arquivo que já foi registrado e não mudou é pulado,
+          data e, nas fotos, uma miniatura. Depois calcula os hashes da Biblioteca do digiKam e
+          marca as duplicatas, exatas e perceptuais. O que já foi calculado e não mudou é pulado,
           então parar e rodar de novo continua de onde parou.
         </CardDescription>
         <CardAction>

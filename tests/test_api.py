@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import httpx
+import pytest
 
 from helpers import ORIGIN, add_root, create_digikam_db, digikam_connection, write_digikamrc
 from mediatagger import config
@@ -18,6 +19,7 @@ def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_
     assert body["config"]["model"]["max_side"] == 768
     assert body["config"]["model"]["timeout_seconds"] == 300
     assert body["config"]["model"]["prompt"] == body["default_prompt"]
+    assert body["config"]["duplicates"]["phash_limit"] == config.DEFAULT_PHASH_LIMIT
     assert not config.config_exists()
 
 
@@ -39,6 +41,7 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
             "prompt": "Escolha as tags.",
             "timeout_seconds": 60,
         },
+        "duplicates": {"phash_limit": 12},
     }
 
     assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
@@ -265,3 +268,14 @@ def test_without_the_build_the_root_explains_how_to_generate_it(
     response = make_client(static_dir=tmp_path / "vazio").get("/")
     assert response.status_code == 200
     assert "npm run build" in response.text
+
+
+@pytest.mark.parametrize("limit", [-1, 65])
+def test_put_config_refuses_a_phash_limit_outside_0_to_64(client, limit: int) -> None:
+    payload = client.get("/api/config").json()["config"]
+    payload["duplicates"]["phash_limit"] = limit
+
+    response = client.put("/api/config", json=payload, headers=ORIGIN)
+
+    assert response.status_code == 422
+    assert not config.config_exists()

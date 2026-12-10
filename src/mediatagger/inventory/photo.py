@@ -1,4 +1,4 @@
-"""Leitura de uma foto para o inventário: a data do EXIF e a miniatura WebP."""
+"""Leitura de uma foto para o inventário: a imagem decodificada, a data do EXIF e a miniatura."""
 
 import io
 from dataclasses import dataclass
@@ -16,22 +16,22 @@ _ALPHA_MODES = {"RGBA", "LA", "PA"}
 
 
 @dataclass(frozen=True)
-class PhotoReading:
+class DecodedPhoto:
+    # Os pixels em tamanho cheio e na orientação do EXIF: a impressão digital e a miniatura saem
+    # desta mesma decodificação.
+    image: Image.Image
     exif_date: datetime | None
-    thumbnail_webp: bytes
 
 
-def read_photo(path: Path) -> PhotoReading:
-    """Abre a foto uma vez: lê o `DateTimeOriginal` e gera a miniatura já na orientação do EXIF."""
+def decode_photo(path: Path) -> DecodedPhoto:
+    """Abre a foto uma vez, por inteiro: lê o `DateTimeOriginal` e devolve a imagem já na
+    orientação do EXIF."""
     try:
         with Image.open(path) as original:
             exif = original.getexif().get_ifd(ExifTags.IFD.Exif)
             exif_date = date_from_exif(exif.get(ExifTags.Base.DateTimeOriginal))
-            # O JPEG decodifica já reduzido, o que poupa a maior parte do tempo nas fotos grandes.
-            original.draft("RGB", (THUMBNAIL_SIDE, THUMBNAIL_SIDE))
             image = ImageOps.exif_transpose(original)
-            has_alpha = image.mode in _ALPHA_MODES or "transparency" in image.info
-            image = image.convert("RGBA" if has_alpha else "RGB")
+            image.load()
     except (
         UnidentifiedImageError,
         OSError,
@@ -40,7 +40,14 @@ def read_photo(path: Path) -> PhotoReading:
         Image.DecompressionBombError,
     ) as error:
         raise MediaError("Não foi possível abrir o arquivo como imagem.") from error
-    image.thumbnail((THUMBNAIL_SIDE, THUMBNAIL_SIDE), Image.Resampling.LANCZOS)
+    return DecodedPhoto(image, exif_date)
+
+
+def make_thumbnail(image: Image.Image) -> bytes:
+    """A miniatura WebP de até 320 px; a imagem recebida não muda."""
+    has_alpha = image.mode in _ALPHA_MODES or "transparency" in image.info
+    thumbnail = image.convert("RGBA" if has_alpha else "RGB")
+    thumbnail.thumbnail((THUMBNAIL_SIDE, THUMBNAIL_SIDE), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()
-    image.save(buffer, format="WEBP", quality=THUMBNAIL_QUALITY)
-    return PhotoReading(exif_date, buffer.getvalue())
+    thumbnail.save(buffer, format="WEBP", quality=THUMBNAIL_QUALITY)
+    return buffer.getvalue()

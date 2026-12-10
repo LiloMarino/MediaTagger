@@ -3,7 +3,14 @@ import tomllib
 import pytest
 
 from mediatagger import config
-from mediatagger.config import AppConfig, ConfigError, DigikamConfig, ModelConfig, PathsConfig
+from mediatagger.config import (
+    AppConfig,
+    ConfigError,
+    DigikamConfig,
+    DuplicatesConfig,
+    ModelConfig,
+    PathsConfig,
+)
 
 
 def test_default_when_there_is_no_config_toml() -> None:
@@ -65,3 +72,22 @@ def test_a_config_toml_without_the_new_model_fields_gets_the_defaults() -> None:
 def test_the_default_prompt_asks_for_none_of_these() -> None:
     assert "nenhuma destas" in config.DEFAULT_PROMPT
     assert "1 a 3 tags" in config.DEFAULT_PROMPT
+
+
+def test_a_config_toml_without_the_duplicates_section_gets_the_default_phash_limit() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text('[model]\nname = "um-modelo"\n', encoding="utf-8")
+
+    assert config.load_config().duplicates.phash_limit == config.DEFAULT_PHASH_LIMIT
+
+
+@pytest.mark.parametrize("limit", [0, 64])
+def test_the_phash_limit_accepts_the_ends_of_the_range(limit: int) -> None:
+    assert DuplicatesConfig(phash_limit=limit).phash_limit == limit
+
+
+@pytest.mark.parametrize("limit", [-1, 65])
+def test_the_phash_limit_outside_0_to_64_is_invalid(limit: int) -> None:
+    with pytest.raises(ValueError, match="phash_limit"):
+        DuplicatesConfig(phash_limit=limit)

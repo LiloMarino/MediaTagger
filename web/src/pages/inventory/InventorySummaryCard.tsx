@@ -2,6 +2,8 @@ import type { InventorySummary } from '@/api/inventory'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatCount, formatMediaCounts, formatNumber, formatOtherFiles } from '@/pages/format'
 
+import { DuplicatesSummary } from './DuplicatesSummary'
+
 type InventorySummaryCardProps = {
   summary: InventorySummary
 }
@@ -35,6 +37,8 @@ export function InventorySummaryCard({ summary }: InventorySummaryCardProps) {
             fica fora da conta.
           </p>
         )}
+        {/* Duplicatas */}
+        {summary.duplicates && <DuplicatesSummary duplicates={summary.duplicates} />}
       </CardContent>
     </Card>
   )

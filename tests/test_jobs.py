@@ -148,3 +148,22 @@ def test_the_running_job_becomes_interrupted_when_the_app_opens(
     assert (job_row(database, 1).status, job_row(database, 2).status) == ("interrupted", "done")
     assert job_row(database, 1).finished_at is not None
     assert runner.current() is None
+
+
+def test_a_job_without_phases_has_no_phase_and_a_phase_carries_its_own_counter(
+    runner: JobRunner, database: StateDatabase
+) -> None:
+    def work(context: JobContext) -> None:
+        context.begin_phase("Primeira", done=2, total=5)
+        context.advance(3)
+        context.begin_phase("Segunda", done=0, total=1)
+
+    plain = runner.start("evaluation", 1, done=0, total=1, work=lambda context: None)
+    runner.wait(5)
+    phased = runner.start("inventory", None, done=0, total=5, work=work, phase="Primeira")
+    runner.wait(5)
+
+    assert plain.phase is None
+    assert phased.phase == "Primeira"
+    job = job_row(database, phased.id)
+    assert (job.phase, job.done, job.total) == ("Segunda", 0, 1)

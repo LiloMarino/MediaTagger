@@ -1,0 +1,879 @@
+import hashlib
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from urllib.parse import quote
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from helpers import (
+    ORIGIN,
+    add_album,
+    add_image,
+    add_root,
+    create_digikam_db,
+    digikam_connection,
+    encode,
+    scene,
+)
+from mediatagger.config import (
+    DEFAULT_PHASH_LIMIT,
+    AppConfig,
+    DigikamConfig,
+    DuplicatesConfig,
+    PathsConfig,
+    save_config,
+)
+from mediatagger.inventory import duplicates, fingerprint, library, service
+from mediatagger.inventory.duplicates import MediaRecord, compute_marks
+from mediatagger.inventory.models import (
+    DuplicateMark,
+    DuplicateRound,
+    InventoryItem,
+    LibraryHash,
+)
+from mediatagger.jobs import Job
+from mediatagger.mediafiles import SourceFile
+from mediatagger.state import StateDatabase
+
+RUN = "/api/inventory/run"
+SUMMARY = "/api/inventory/summary"
+PHASES = ["Inventário da entrada", "Hashes da Biblioteca", "Duplicatas"]
+
+
+# --- as marcas a partir de registros (as regras de quem é o original) ------------------------
+
+
+def phash_with_bits(count: int) -> str:
+    """O pHash de 64 bits com `count` bits ligados: a distância dele ao zero é `count`."""
+    return f"{(1 << count) - 1:016x}"
+
+
+def record(
+    path: str,
+    *,
+    item_id: int | None = None,
+    content: str | None = None,
+    bits: int | None = 0,
+    kind: str = "photo",
+    size: tuple[int, int] = (100, 100),
+) -> MediaRecord:
+    return MediaRecord(
+        item_id,
+        path,
+        kind,
+        content or f"conteudo-{path}",
+        None if bits is None else phash_with_bits(bits),
+        *size,
+    )
+
+
+def inbox_record(
+    name: str,
+    item_id: int,
+    *,
+    content: str | None = None,
+    bits: int | None = 0,
+    kind: str = "photo",
+    size: tuple[int, int] = (100, 100),
+) -> MediaRecord:
+    return record(
+        f"Entrada/{name}", item_id=item_id, content=content, bits=bits, kind=kind, size=size
+    )
+
+
+def library_record(
+    name: str,
+    *,
+    content: str | None = None,
+    bits: int | None = 0,
+    kind: str = "photo",
+    size: tuple[int, int] = (100, 100),
+) -> MediaRecord:
+    return record(f"Biblioteca/{name}", content=content, bits=bits, kind=kind, size=size)
+
+
+def by_id(marks: list[duplicates.Mark]) -> dict[int, tuple[str, str, str, int]]:
+    return {
+        mark.item_id: (mark.original_path, mark.original_location, mark.kind, mark.distance)
+        for mark in marks
+    }
+
+
+def test_an_item_with_the_content_hash_of_the_library_is_an_exact_duplicate_of_it() -> None:
+    marks = compute_marks(
+        [inbox_record("a.jpg", 1, content="x", bits=30), inbox_record("b.jpg", 2, bits=40)],
+        [library_record("2024/a.jpg", content="x", bits=0)],
+        limit=4,
+    )
+
+    assert by_id(marks) == {1: ("Biblioteca/2024/a.jpg", "library", "exact", 0)}
+
+
+def test_inside_the_inbox_the_first_by_path_is_the_original_of_an_exact_group() -> None:
+    marks = compute_marks(
+        [
+            inbox_record("c.jpg", 3, content="x", bits=30),
+            inbox_record("a.jpg", 1, content="x", bits=30),
+            inbox_record("b.jpg", 2, content="x", bits=30),
+        ],
+        [],
+        limit=4,
+    )
+
+    assert by_id(marks) == {
+        2: ("Entrada/a.jpg", "inbox", "exact", 0),
+        3: ("Entrada/a.jpg", "inbox", "exact", 0),
+    }
+
+
+def test_an_exact_group_that_matches_the_library_is_marked_against_it_first_included() -> None:
+    marks = compute_marks(
+        [inbox_record("a.jpg", 1, content="x"), inbox_record("b.jpg", 2, content="x")],
+        [library_record("a.jpg", content="x")],
+        limit=4,
+    )
+
+    assert by_id(marks) == {
+        1: ("Biblioteca/a.jpg", "library", "exact", 0),
+        2: ("Biblioteca/a.jpg", "library", "exact", 0),
+    }
+
+
+def test_a_video_has_only_the_exact_comparison() -> None:
+    marks = compute_marks(
+        [
+            inbox_record("a.mp4", 1, kind="video", bits=None, content="v"),
+            inbox_record("b.mp4", 2, kind="video", bits=None, content="v"),
+            inbox_record("c.mp4", 3, kind="video", bits=None),
+        ],
+        [library_record("d.mp4", kind="video", bits=None)],
+        limit=64,
+    )
+
+    assert by_id(marks) == {2: ("Entrada/a.mp4", "inbox", "exact", 0)}
+
+
+def test_a_photo_near_one_of_the_library_is_a_perceptual_duplicate_of_the_nearest() -> None:
+    marks = compute_marks(
+        [inbox_record("a.jpg", 1, bits=2), inbox_record("longe.jpg", 2, bits=20)],
+        [library_record("perto.jpg", bits=0), library_record("mais_perto.jpg", bits=3)],
+        limit=4,
+    )
+
+    assert by_id(marks) == {1: ("Biblioteca/mais_perto.jpg", "library", "perceptual", 1)}
+
+
+def test_the_phash_limit_is_inclusive_and_a_tie_takes_the_first_by_path() -> None:
+    at_the_limit = compute_marks(
+        [inbox_record("a.jpg", 1, bits=4)], [library_record("x.jpg", bits=0)], limit=4
+    )
+    past_the_limit = compute_marks(
+        [inbox_record("a.jpg", 1, bits=5)], [library_record("x.jpg", bits=0)], limit=4
+    )
+    tied = compute_marks(
+        [inbox_record("a.jpg", 1, bits=2)],
+        [library_record("b.jpg", bits=0), library_record("a.jpg", bits=0)],
+        limit=4,
+    )
+
+    assert by_id(at_the_limit) == {1: ("Biblioteca/x.jpg", "library", "perceptual", 4)}
+    assert past_the_limit == []
+    assert by_id(tied)[1][0] == "Biblioteca/a.jpg"
+
+
+def test_the_library_photo_is_always_the_original_even_if_smaller() -> None:
+    marks = compute_marks(
+        [inbox_record("grande.jpg", 1, bits=1, size=(4000, 3000))],
+        [library_record("pequena.jpg", bits=0, size=(100, 100))],
+        limit=4,
+    )
+
+    assert by_id(marks) == {1: ("Biblioteca/pequena.jpg", "library", "perceptual", 1)}
+
+
+def test_inside_the_inbox_a_photo_points_to_the_neighbor_of_highest_resolution() -> None:
+    marks = compute_marks(
+        [
+            inbox_record("a_pequena.jpg", 1, bits=0, size=(800, 600)),
+            inbox_record("b_grande.jpg", 2, bits=2, size=(4000, 3000)),
+            inbox_record("c_media.jpg", 3, bits=1, size=(1600, 1200)),
+            inbox_record("d_outra.jpg", 4, bits=40),
+        ],
+        [],
+        limit=4,
+    )
+
+    assert by_id(marks) == {
+        1: ("Entrada/b_grande.jpg", "inbox", "perceptual", 2),
+        3: ("Entrada/b_grande.jpg", "inbox", "perceptual", 1),
+    }
+
+
+def test_a_resolution_tie_inside_the_inbox_goes_to_the_first_by_path() -> None:
+    marks = compute_marks(
+        [inbox_record("b.jpg", 2, bits=1), inbox_record("a.jpg", 1, bits=0)], [], limit=4
+    )
+
+    assert by_id(marks) == {2: ("Entrada/a.jpg", "inbox", "perceptual", 1)}
+
+
+def test_the_perceptual_pass_only_looks_at_photos_with_no_mark_yet() -> None:
+    marks = compute_marks(
+        [
+            # a e b são exatas entre si; c é só parecida com a. Só b leva a marca exata.
+            inbox_record("a.jpg", 1, content="x", bits=0, size=(100, 100)),
+            inbox_record("b.jpg", 2, content="x", bits=0, size=(100, 100)),
+            inbox_record("c.jpg", 3, bits=1, size=(50, 50)),
+        ],
+        [],
+        limit=4,
+    )
+
+    assert by_id(marks) == {
+        2: ("Entrada/a.jpg", "inbox", "exact", 0),
+        3: ("Entrada/a.jpg", "inbox", "perceptual", 1),
+    }
+
+
+def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rng = np.random.default_rng(7)
+    values = [int(v) for v in rng.integers(0, 2**63, size=60, dtype=np.uint64)]
+    inbox = [
+        MediaRecord(i, f"Entrada/{i:03}.jpg", "photo", f"c{i}", f"{v:016x}", 10 + i, 10)
+        for i, v in enumerate(values[:40])
+    ]
+    # Parte da Biblioteca fica a poucos bits de uma foto da entrada, para haver marcas.
+    library_values = values[40:] + [v ^ 0b101 for v in values[:10]]
+    library_records = [
+        MediaRecord(None, f"Biblioteca/{i:03}.jpg", "photo", f"l{i}", f"{v:016x}", 10, 10)
+        for i, v in enumerate(library_values)
+    ]
+    whole = compute_marks(inbox, library_records, limit=4)
+
+    monkeypatch.setattr(duplicates, "MATRIX_CELLS", 7)
+    blocks = compute_marks(inbox, library_records, limit=4)
+
+    assert len(whole) >= 10
+    assert by_id(blocks) == by_id(whole)
+
+
+# --- a Entrada de ponta a ponta -------------------------------------------------------------
+
+
+class Workspace:
+    """A entrada, a Biblioteca e o banco do digiKam sintéticos numa pasta temporária."""
+
+    def __init__(self, root: Path) -> None:
+        self.inbox = root / "Entrada"
+        self.inbox.mkdir()
+        self.library = root / "Biblioteca" / "2024"
+        self.library.mkdir(parents=True)
+        self.database = create_digikam_db(root / "digikam4.db")
+        self._next_id = 1
+        base = root / "Biblioteca"
+        with digikam_connection(self.database) as connection:
+            add_root(connection, 1, f"volumeid:?path={quote(base.as_posix(), safe='/:')}", "")
+            add_album(connection, 1, 1, "/2024")
+
+    def configure(self, *, digikam: bool = True, limit: int = DEFAULT_PHASH_LIMIT) -> None:
+        save_config(
+            AppConfig(
+                digikam=DigikamConfig(database=str(self.database) if digikam else ""),
+                paths=PathsConfig(inbox=str(self.inbox), library=str(self.library)),
+                duplicates=DuplicatesConfig(phash_limit=limit),
+            )
+        )
+
+    def put(self, name: str, content: bytes) -> Path:
+        path = self.inbox / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content)
+        return path
+
+    def add_to_library(
+        self, name: str, content: bytes, *, on_disk: bool = True, category: int = 1
+    ) -> int:
+        image_id = self._next_id
+        self._next_id += 1
+        with digikam_connection(self.database) as connection:
+            add_image(connection, image_id, 1, name, category=category)
+        if on_disk:
+            (self.library / name).write_bytes(content)
+        return image_id
+
+    def drop_from_library(self, image_id: int) -> None:
+        with digikam_connection(self.database) as connection:
+            connection.execute("DELETE FROM Images WHERE id = ?", (image_id,))
+
+
+@pytest.fixture
+def work(app_dirs: Path) -> Workspace:
+    workspace = Workspace(app_dirs)
+    workspace.configure()
+    return workspace
+
+
+def run_entry(client: TestClient) -> dict:
+    response = client.post(RUN, headers=ORIGIN)
+    assert response.status_code == 200, response.text
+    client.app.state.jobs.wait(30)  # type: ignore[attr-defined]
+    return response.json()
+
+
+def state(client: TestClient) -> StateDatabase:
+    return client.app.state.database  # type: ignore[attr-defined]
+
+
+def marks_of(client: TestClient) -> dict[str, tuple[str, str, str, int]]:
+    """As marcas pelo nome da mídia: (nome do original, onde está, tipo, distância)."""
+    with state(client).session() as session:
+        names = dict(session.query(InventoryItem.id, InventoryItem.path))
+        return {
+            Path(names[mark.item_id]).name: (
+                Path(mark.original_path).name,
+                mark.original_location,
+                mark.kind,
+                mark.distance,
+            )
+            for mark in session.query(DuplicateMark)
+        }
+
+
+def last_job(client: TestClient) -> Job:
+    with state(client).session() as session:
+        job = session.query(Job).order_by(Job.id.desc()).first()
+        assert job is not None
+        return job
+
+
+def exif_with(date: str) -> Image.Exif:
+    exif = Image.Exif()
+    exif.get_ifd(0x8769)[0x9003] = date
+    return exif
+
+
+def test_same_image_with_other_metadata_inside_the_file_is_marked_as_an_exact_duplicate(
+    make_client, work: Workspace
+) -> None:
+    pixels = scene(1, (500, 400))
+    in_library = encode(pixels, quality=90, exif=exif_with("2023:05:01 10:00:00"))
+    in_inbox = encode(pixels, quality=90, exif=exif_with("2024:01:31 15:30:00"))
+    work.add_to_library("original.jpg", in_library)
+    work.put("copia.jpg", in_inbox)
+    work.put("copia_da_copia.jpg", in_inbox)
+    assert hashlib.sha256(in_library).digest() != hashlib.sha256(in_inbox).digest()
+    client = make_client()
+
+    run_entry(client)
+
+    assert marks_of(client) == {
+        "copia.jpg": ("original.jpg", "library", "exact", 0),
+        "copia_da_copia.jpg": ("original.jpg", "library", "exact", 0),
+    }
+    with state(client).session() as session:
+        item = session.query(InventoryItem).filter_by(path=str(work.inbox / "copia.jpg")).one()
+        # O hash do arquivo segue sendo o dos bytes; o de conteúdo é o que casou.
+        assert item.sha256 == hashlib.sha256(in_inbox).hexdigest()
+        assert item.content_hash is not None
+        mark = session.query(DuplicateMark).filter_by(item_id=item.id).one()
+        assert mark.original_path == os.path.normpath(work.library / "original.jpg")
+    assert client.get(SUMMARY).json()["duplicates"] == {
+        "exact_in_library": 2,
+        "exact_in_inbox": 0,
+        "perceptual": 0,
+        "new": 0,
+        "library_compared": True,
+    }
+
+
+def test_the_recompressed_and_shrunk_copy_is_a_perceptual_duplicate_of_the_library_photo(
+    make_client, work: Workspace
+) -> None:
+    base = scene(2)
+    work.add_to_library("original.jpg", encode(base, quality=95))
+    work.put("whatsapp.jpg", encode(base.resize((1600, 1200)), quality=75))
+    work.put("outra_foto.jpg", encode(scene(3), quality=95))
+    client = make_client()
+
+    run_entry(client)
+
+    marks = marks_of(client)
+    assert set(marks) == {"whatsapp.jpg"}
+    original, location, kind, distance = marks["whatsapp.jpg"]
+    assert (original, location, kind) == ("original.jpg", "library", "perceptual")
+    assert 0 <= distance <= DEFAULT_PHASH_LIMIT
+    summary = client.get(SUMMARY).json()["duplicates"]
+    assert (summary["perceptual"], summary["new"]) == (1, 1)
+
+
+def test_inside_the_inbox_the_exact_copy_and_the_smaller_version_point_to_the_best_one(
+    make_client, work: Workspace
+) -> None:
+    base = scene(4)
+    big = encode(base, quality=95)
+    work.put("a_original.jpg", big)
+    work.put("b_copia.jpg", big)
+    work.put("c_reduzida.jpg", encode(base.resize((1000, 750)), quality=85))
+    client = make_client()
+
+    run_entry(client)
+
+    marks = marks_of(client)
+    assert marks["b_copia.jpg"] == ("a_original.jpg", "inbox", "exact", 0)
+    assert marks["c_reduzida.jpg"][:3] == ("a_original.jpg", "inbox", "perceptual")
+    assert "a_original.jpg" not in marks
+    summary = client.get(SUMMARY).json()["duplicates"]
+    assert (summary["exact_in_inbox"], summary["perceptual"], summary["new"]) == (1, 1, 1)
+
+
+def test_the_same_photo_with_another_exif_orientation_is_the_same_exact_duplicate(
+    make_client, work: Workspace
+) -> None:
+    base = scene(5, (500, 300))
+    sideways = Image.Exif()
+    sideways[0x0112] = 6
+    work.put("a_em_pe.png", encode(base, "PNG"))
+    work.put(
+        "b_deitada.png", encode(base.transpose(Image.Transpose.ROTATE_90), "PNG", exif=sideways)
+    )
+    client = make_client()
+
+    run_entry(client)
+
+    assert marks_of(client) == {"b_deitada.png": ("a_em_pe.png", "inbox", "exact", 0)}
+
+
+def make_video(path: Path) -> bytes:
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("o ffmpeg não está no PATH")
+    source = "testsrc=size=160x120:rate=10:duration=1"
+    command = [ffmpeg, "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "mpeg4", "-y"]
+    subprocess.run([*command, str(path)], check=True)
+    return path.read_bytes()
+
+
+def test_a_remuxed_video_with_other_metadata_is_an_exact_duplicate(
+    make_client, work: Workspace, tmp_path: Path
+) -> None:
+    work.put("a_video.mp4", make_video(tmp_path / "base.mp4"))
+    remuxed = work.inbox / "b_remuxado.mp4"
+    command = [str(shutil.which("ffmpeg")), "-v", "error", "-i", str(tmp_path / "base.mp4")]
+    subprocess.run(
+        [*command, "-c", "copy", "-metadata", "title=Outro", "-y", str(remuxed)], check=True
+    )
+    client = make_client()
+
+    run_entry(client)
+
+    assert marks_of(client) == {"b_remuxado.mp4": ("a_video.mp4", "inbox", "exact", 0)}
+
+
+def test_a_video_without_ffmpeg_keeps_the_reason_and_is_retried_in_the_next_run(
+    make_client, work: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.put("filme.mp4", make_video(tmp_path / "base.mp4"))
+    client = make_client()
+    with monkeypatch.context() as without:
+        without.setattr(fingerprint.shutil, "which", lambda name: None)
+        run_entry(client)
+
+    with state(client).session() as session:
+        item = session.query(InventoryItem).one()
+        assert item.content_hash is None
+        assert item.failure_reason == fingerprint.FFMPEG_MISSING_REASON
+    assert client.get(SUMMARY).json()["failed"] == 1
+
+    second = run_entry(client)
+
+    # Mesmo arquivo, mesmo tamanho e mtime: a falta do hash de conteúdo o traz de volta à fila.
+    assert (second["done"], second["total"]) == (0, 1)
+    with state(client).session() as session:
+        item = session.query(InventoryItem).one()
+        assert item.content_hash is not None
+        assert item.failure_reason is None
+
+
+def test_rows_registered_before_the_content_hash_existed_are_pending(
+    make_client, work: Workspace
+) -> None:
+    work.put("a.jpg", encode(scene(6, (300, 200))))
+    client = make_client()
+    run_entry(client)
+    with state(client).session() as session:
+        session.query(InventoryItem).update(
+            {"content_hash": None, "phash": None, "width": None, "height": None}
+        )
+        session.commit()
+
+    second = run_entry(client)
+
+    assert (second["done"], second["total"]) == (0, 1)
+    with state(client).session() as session:
+        item = session.query(InventoryItem).one()
+        assert (item.content_hash is not None, item.phash is not None) == (True, True)
+        assert (item.width, item.height) == (300, 200)
+
+
+def test_a_missing_item_is_left_out_of_the_marks(make_client, work: Workspace) -> None:
+    content = encode(scene(7, (300, 200)))
+    work.put("a.jpg", content)
+    gone = work.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    assert set(marks_of(client)) == {"b.jpg"}
+
+    gone.unlink()
+    run_entry(client)
+
+    assert marks_of(client) == {}
+    assert client.get(SUMMARY).json()["duplicates"]["new"] == 1
+
+
+def test_the_marks_are_recalculated_from_scratch_each_round(make_client, work: Workspace) -> None:
+    content = encode(scene(8, (300, 200)))
+    work.put("a.jpg", content)
+    work.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    assert set(marks_of(client)) == {"b.jpg"}
+
+    # a.jpg some e entra uma c.jpg igual: b vira o original e c é a marcada.
+    (work.inbox / "a.jpg").unlink()
+    work.put("c.jpg", content)
+    run_entry(client)
+
+    assert marks_of(client) == {"c.jpg": ("b.jpg", "inbox", "exact", 0)}
+
+
+def test_the_phash_limit_of_the_configuration_decides_the_perceptual_marks(
+    make_client, work: Workspace
+) -> None:
+    work.put("a.jpg", encode(scene(9), quality=95))
+    work.put("b.jpg", encode(scene(9, shift=(0.03, 0.02), brightness=1.04, take=1), quality=95))
+    client = make_client()
+    run_entry(client)
+    assert marks_of(client) == {}
+
+    work.configure(limit=20)
+    run_entry(client)
+
+    assert set(marks_of(client)) == {"b.jpg"}
+
+
+# --- as fases e a parada --------------------------------------------------------------------
+
+
+def test_the_job_reports_each_phase_while_it_runs(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.add_to_library("a.jpg", encode(scene(1, (200, 100))))
+    work.put("b.jpg", encode(scene(2, (200, 100))))
+    seen: list[str | None] = []
+    holder: dict[str, TestClient] = {}
+
+    def wrap(module: object, name: str) -> None:
+        original = getattr(module, name)
+
+        def spy(*args: object, **kwargs: object) -> object:
+            seen.append(holder["client"].get("/api/jobs/current").json()["phase"])
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(module, name, spy)
+
+    wrap(service, "process_file")
+    wrap(library, "process_library_file")
+    wrap(service, "refresh_marks")
+    client = make_client()
+    holder["client"] = client
+
+    started = run_entry(client)
+
+    assert started["phase"] == PHASES[0]
+    assert seen == PHASES
+    # O trabalho termina na última fase, com o contador dela completo.
+    job = last_job(client)
+    assert (job.status, job.phase, job.done, job.total) == ("done", PHASES[2], 1, 1)
+    assert client.get("/api/jobs/current").json() is None
+
+
+def test_without_the_digikam_the_library_phase_is_skipped_and_the_summary_says_so(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.configure(digikam=False)
+    content = encode(scene(1, (200, 100)))
+    work.put("a.jpg", content)
+    work.put("b.jpg", content)
+    phases: list[str | None] = []
+    original = service.refresh_marks
+    holder: dict[str, TestClient] = {}
+
+    def spy(*args, **kwargs) -> None:  # type: ignore[no-untyped-def]
+        phases.append(last_job(holder["client"]).phase)
+        original(*args, **kwargs)
+
+    monkeypatch.setattr(service, "refresh_marks", spy)
+    client = make_client()
+    holder["client"] = client
+
+    run_entry(client)
+
+    assert phases == [PHASES[2]]
+    assert marks_of(client) == {"b.jpg": ("a.jpg", "inbox", "exact", 0)}
+    assert client.get(SUMMARY).json()["duplicates"]["library_compared"] is False
+    with state(client).session() as session:
+        assert session.query(LibraryHash).count() == 0
+        assert session.query(DuplicateRound).one().library_compared is False
+
+
+def test_a_digikam_database_that_cannot_be_read_fails_the_job_with_the_message(
+    make_client, work: Workspace
+) -> None:
+    work.put("a.jpg", encode(scene(1, (200, 100))))
+    work.database.unlink()
+    client = make_client()
+
+    run_entry(client)
+
+    job = last_job(client)
+    assert job.status == "failed"
+    assert "banco do digiKam" in (job.error or "")
+    # O inventário da fase 1 ficou gravado, e as marcas não existem.
+    with state(client).session() as session:
+        assert session.query(InventoryItem).count() == 1
+    assert client.get(SUMMARY).json()["duplicates"] is None
+
+
+def test_stopping_during_the_inventory_phase_keeps_the_marks_of_the_previous_round(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = encode(scene(1, (200, 100)))
+    work.put("a.jpg", content)
+    work.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    before = marks_of(client)
+    assert before == {"b.jpg": ("a.jpg", "inbox", "exact", 0)}
+    # Chegam duas fotos novas, e a parada vem depois da primeira.
+    work.put("c.jpg", encode(scene(2, (200, 100))))
+    work.put("d.jpg", encode(scene(3, (200, 100))))
+    original = service.process_file
+    calls: list[str] = []
+
+    def stopping(database: StateDatabase, pending: service.PendingFile) -> None:
+        calls.append(pending.file.path)
+        original(database, pending)
+        client.post("/api/jobs/stop", headers=ORIGIN)
+
+    monkeypatch.setattr(service, "process_file", stopping)
+
+    run_entry(client)
+
+    assert len(calls) == 1
+    assert last_job(client).status == "stopped"
+    assert marks_of(client) == before
+
+
+def test_stopping_during_the_library_phase_keeps_the_marks_and_resuming_finishes_it(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = encode(scene(1, (200, 100)))
+    work.put("a.jpg", content)
+    work.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    before = marks_of(client)
+    work.add_to_library("x.jpg", encode(scene(2, (200, 100))))
+    work.add_to_library("y.jpg", encode(scene(3, (200, 100))))
+    original = library.process_library_file
+    calls: list[str] = []
+
+    def stopping(database: StateDatabase, file: SourceFile) -> None:
+        calls.append(file.path)
+        original(database, file)
+        client.post("/api/jobs/stop", headers=ORIGIN)
+
+    monkeypatch.setattr(library, "process_library_file", stopping)
+
+    run_entry(client)
+
+    job = last_job(client)
+    assert (len(calls), job.status, job.phase) == (1, "stopped", PHASES[1])
+    assert (job.done, job.total) == (1, 2)
+    assert marks_of(client) == before
+
+    monkeypatch.setattr(library, "process_library_file", original)
+    run_entry(client)
+
+    assert last_job(client).status == "done"
+    assert set(cached_names(client)) == {"x.jpg", "y.jpg"}
+
+
+# --- o cache da Biblioteca ------------------------------------------------------------------
+
+
+class LibraryCalls:
+    """Conta os arquivos da Biblioteca que a fase calculou de fato."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        self.names: list[str] = []
+        original = library.process_library_file
+
+        def counting(database: StateDatabase, file: SourceFile) -> None:
+            self.names.append(Path(file.path).name)
+            original(database, file)
+
+        monkeypatch.setattr(library, "process_library_file", counting)
+
+
+def cached_names(client: TestClient) -> dict[str, LibraryHash]:
+    with state(client).session() as session:
+        return {Path(row.path).name: row for row in session.query(LibraryHash)}
+
+
+def test_the_library_cache_skips_what_did_not_change_and_redoes_what_changed(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.add_to_library("fica.jpg", encode(scene(1, (200, 100))))
+    work.add_to_library("muda.jpg", encode(scene(2, (200, 100))))
+    calls = LibraryCalls(monkeypatch)
+    client = make_client()
+
+    run_entry(client)
+    first = cached_names(client)
+    run_entry(client)
+
+    assert sorted(calls.names) == ["fica.jpg", "muda.jpg"]
+    assert all(row.content_hash for row in first.values())
+
+    calls.names.clear()
+    (work.library / "muda.jpg").write_bytes(encode(scene(3, (300, 100))))
+    run_entry(client)
+
+    assert calls.names == ["muda.jpg"]
+    changed = cached_names(client)["muda.jpg"]
+    assert changed.content_hash != first["muda.jpg"].content_hash
+    assert (changed.width, changed.height) == (300, 100)
+
+
+def test_the_cache_row_is_deleted_when_the_path_leaves_the_library(
+    make_client, work: Workspace
+) -> None:
+    work.add_to_library("fica.jpg", encode(scene(1, (200, 100))))
+    leaving = work.add_to_library("sai.jpg", encode(scene(2, (200, 100))))
+    client = make_client()
+    run_entry(client)
+    assert set(cached_names(client)) == {"fica.jpg", "sai.jpg"}
+
+    work.drop_from_library(leaving)
+    run_entry(client)
+
+    assert set(cached_names(client)) == {"fica.jpg"}
+
+
+def test_a_library_file_missing_from_the_disk_is_skipped_and_never_compared(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    content = encode(scene(1, (200, 100)))
+    work.add_to_library("existe.jpg", encode(scene(2, (200, 100))))
+    work.add_to_library("sumiu.jpg", content, on_disk=False)
+    work.put("a.jpg", content)
+    calls = LibraryCalls(monkeypatch)
+    client = make_client()
+
+    run_entry(client)
+
+    assert calls.names == ["existe.jpg"]
+    assert set(cached_names(client)) == {"existe.jpg"}
+    assert marks_of(client) == {}
+
+
+def test_a_cached_file_that_left_the_disk_stops_being_compared(
+    make_client, work: Workspace
+) -> None:
+    content = encode(scene(1, (200, 100)))
+    work.add_to_library("original.jpg", content)
+    work.put("a.jpg", content)
+    client = make_client()
+    run_entry(client)
+    assert marks_of(client) == {"a.jpg": ("original.jpg", "library", "exact", 0)}
+
+    (work.library / "original.jpg").unlink()
+    run_entry(client)
+
+    assert marks_of(client) == {}
+    # A linha do cache continua: o arquivo ainda está no banco do digiKam.
+    assert "original.jpg" in cached_names(client)
+
+
+def test_a_library_file_that_does_not_open_stays_in_the_cache_with_the_reason(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.add_to_library("quebrada.jpg", b"isto nao e uma imagem")
+    work.add_to_library("boa.jpg", encode(scene(1, (200, 100))))
+    work.put("a.jpg", b"isto nao e uma imagem")
+    calls = LibraryCalls(monkeypatch)
+    client = make_client()
+
+    run_entry(client)
+    run_entry(client)
+
+    broken = cached_names(client)["quebrada.jpg"]
+    assert "abrir" in (broken.failure_reason or "")
+    assert (broken.content_hash, broken.phash) == (None, None)
+    # Sem mudança de tamanho ou mtime, a falha não volta à fila.
+    assert sorted(calls.names) == ["boa.jpg", "quebrada.jpg"]
+    assert marks_of(client) == {}
+
+
+def test_a_library_video_that_waited_for_ffmpeg_is_retried(
+    make_client, work: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    work.add_to_library("filme.mp4", make_video(tmp_path / "base.mp4"), category=2)
+    client = make_client()
+    with monkeypatch.context() as without:
+        without.setattr(fingerprint.shutil, "which", lambda name: None)
+        run_entry(client)
+    assert cached_names(client)["filme.mp4"].failure_reason == fingerprint.FFMPEG_MISSING_REASON
+
+    run_entry(client)
+
+    row = cached_names(client)["filme.mp4"]
+    assert (row.content_hash is not None, row.failure_reason) == (True, None)
+
+
+def test_the_cache_keeps_the_path_of_the_file(make_client, work: Workspace) -> None:
+    work.add_to_library("a.jpg", encode(scene(1, (200, 100))))
+    client = make_client()
+
+    run_entry(client)
+
+    with state(client).session() as session:
+        assert session.query(LibraryHash.path).scalar() == os.path.normpath(work.library / "a.jpg")
+
+
+def test_the_run_never_changes_the_inbox_or_the_library(make_client, work: Workspace) -> None:
+    content = encode(scene(1, (200, 100)))
+    work.add_to_library("original.jpg", content)
+    work.put("copia.jpg", content)
+    folders = (work.inbox, work.library)
+
+    def snapshot() -> dict[Path, tuple[bytes, int]]:
+        return {
+            path: (path.read_bytes(), path.stat().st_mtime_ns)
+            for folder in folders
+            for path in folder.iterdir()
+        }
+
+    before = snapshot()
+
+    run_entry(make_client())
+
+    assert snapshot() == before

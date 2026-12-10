@@ -14,6 +14,8 @@ DEFAULT_MODEL_URL = "http://localhost:1234/v1"
 DEFAULT_MAX_SIDE = 768
 # Um modelo grande rodando de madrugada pode levar minutos por foto.
 DEFAULT_TIMEOUT_SECONDS = 300
+# Quantos dos 64 bits do pHash podem diferir para duas fotos contarem como a mesma imagem.
+DEFAULT_PHASH_LIMIT = 4
 DEFAULT_PROMPT = (
     "Você rotula as fotos de um acervo pessoal. "
     "Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. "
@@ -53,10 +55,15 @@ class ModelConfig(ConfigModel):
     timeout_seconds: int = Field(default=DEFAULT_TIMEOUT_SECONDS, ge=1)
 
 
+class DuplicatesConfig(ConfigModel):
+    phash_limit: int = Field(default=DEFAULT_PHASH_LIMIT, ge=0, le=64)
+
+
 class AppConfig(ConfigModel):
     digikam: DigikamConfig = Field(default_factory=DigikamConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)
+    duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
 
 
 def _env_dir(variable: str) -> Path:

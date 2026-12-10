@@ -15,9 +15,9 @@ import {
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatNumber } from '@/pages/format'
+import { InfoHint } from '@/pages/InfoHint'
 
 import { formatDate, formatProportion } from './format'
-import { InfoHint } from './InfoHint'
 import { RunStatusBadge } from './RunStatusBadge'
 
 const MAX_COMPARED = 2

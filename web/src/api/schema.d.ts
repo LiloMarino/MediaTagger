@@ -315,6 +315,7 @@ export interface components {
             digikam: components["schemas"]["DigikamConfig"];
             paths: components["schemas"]["PathsConfig"];
             model: components["schemas"]["ModelConfig"];
+            duplicates: components["schemas"]["DuplicatesConfig"];
         };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
@@ -397,6 +398,30 @@ export interface components {
              * @default
              */
             database: string;
+        };
+        /**
+         * DuplicateSummary
+         * @description As marcas da última rodada completa.
+         */
+        DuplicateSummary: {
+            /** Exact In Library */
+            exact_in_library: number;
+            /** Exact In Inbox */
+            exact_in_inbox: number;
+            /** Perceptual */
+            perceptual: number;
+            /** New */
+            new: number;
+            /** Library Compared */
+            library_compared: boolean;
+        };
+        /** DuplicatesConfig */
+        DuplicatesConfig: {
+            /**
+             * Phash Limit
+             * @default 4
+             */
+            phash_limit: number;
         };
         /** Failure */
         Failure: {
@@ -498,6 +523,7 @@ export interface components {
             missing: number;
             /** Running */
             running: boolean;
+            duplicates: components["schemas"]["DuplicateSummary"] | null;
         };
         /** JobInfo */
         JobInfo: {
@@ -519,6 +545,8 @@ export interface components {
             done: number;
             /** Total */
             total: number;
+            /** Phase */
+            phase: string | null;
             /** Error */
             error: string | null;
             /**

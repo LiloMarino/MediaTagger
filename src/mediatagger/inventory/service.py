@@ -11,14 +11,19 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from ..config import state_dir
+from ..config import AppConfig, state_dir
 from ..jobs import JobContext, Work
 from ..media import MediaError
 from ..mediafiles import MediaKind, SourceFile, iter_source_files
 from ..state import StateDatabase
 from .dates import DateSource, resolve_date
+from .duplicates import PHASE_DUPLICATES, DuplicateSummary, refresh_marks, summarize_duplicates
+from .fingerprint import describe_failure, fingerprint_image, fingerprint_video
+from .library import sync_library
 from .models import InventoryItem
-from .photo import read_photo
+from .photo import decode_photo, make_thumbnail
+
+PHASE_INVENTORY = "Inventário da entrada"
 
 THUMBNAILS_DIR_NAME = "thumbnails"
 HASH_CHUNK_BYTES = 1024 * 1024
@@ -48,6 +53,8 @@ class InventorySummary(BaseModel):
     missing: int
     # Há um inventário rodando: a contagem ainda muda.
     running: bool
+    # As marcas de duplicata da última rodada completa; `None` até a primeira.
+    duplicates: DuplicateSummary | None
 
 
 def relative_to_inbox(path: str, inbox: str) -> str:
@@ -90,7 +97,8 @@ def sha256_of(path: str) -> str:
 
 @dataclass(frozen=True)
 class PendingFile:
-    """Um arquivo a processar: novo (`item_id` vazio) ou registrado com tamanho ou mtime novo."""
+    """Um arquivo a processar: novo (`item_id` vazio), registrado com tamanho ou mtime novo, ou
+    mídia registrada que segue sem hash de conteúdo."""
 
     file: SourceFile
     item_id: int | None
@@ -113,7 +121,8 @@ class InventoryPlan:
 
 def plan_inventory(session: Session, root: str) -> InventoryPlan:
     """Percorre a pasta antes de processar: o total do progresso é conhecido na partida. Arquivo
-    registrado com o mesmo tamanho e mtime não volta para a fila."""
+    registrado com o mesmo tamanho e mtime só volta para a fila se é mídia sem hash de conteúdo
+    (a leitura anterior falhou, ou ele foi registrado antes de o hash existir)."""
     root = os.path.normpath(root)
     files = list(iter_source_files(root))
     on_disk = {file.path: file for file in files}
@@ -130,16 +139,18 @@ def plan_inventory(session: Session, root: str) -> InventoryPlan:
             InventoryItem.size,
             InventoryItem.mtime_ns,
             InventoryItem.missing,
+            InventoryItem.content_hash,
         ).where(InventoryItem.path.startswith(prefix, autoescape=True))
     )
-    for item_id, path, size, mtime_ns, missing in rows:
+    for item_id, path, size, mtime_ns, missing, content_hash in rows:
         file = on_disk.get(path)
         if file is None:
             if not missing:
                 gone_ids.append(item_id)
             continue
         registered.add(path)
-        if (file.size, file.mtime_ns) != (size, mtime_ns):
+        unhashed_media = file.kind != "other" and content_hash is None
+        if (file.size, file.mtime_ns) != (size, mtime_ns) or unhashed_media:
             pending.append(PendingFile(file, item_id))
         elif missing:
             back_ids.append(item_id)
@@ -148,20 +159,25 @@ def plan_inventory(session: Session, root: str) -> InventoryPlan:
 
 
 def _read_media(item: InventoryItem, file: SourceFile) -> datetime | None:
-    """Calcula o hash e, na foto, gera a miniatura; devolve a data do EXIF. O que não deu para
-    ler vira `failure_reason` e o inventário segue."""
+    """Calcula o hash do arquivo e a impressão digital do conteúdo e, na foto, gera a miniatura
+    da mesma decodificação; devolve a data do EXIF. O que não deu para ler vira
+    `failure_reason` e o inventário segue."""
     try:
         item.sha256 = sha256_of(file.path)
-        if file.kind != "photo":
+        if file.kind == "video":
+            item.content_hash = fingerprint_video(Path(file.path)).content_hash
             return None
-        reading = read_photo(Path(file.path))
-        _write_thumbnail(item.id, reading.thumbnail_webp)
+        decoded = decode_photo(Path(file.path))
+        fingerprint = fingerprint_image(decoded.image)
+        item.content_hash = fingerprint.content_hash
+        item.phash = fingerprint.phash
+        item.width = fingerprint.width
+        item.height = fingerprint.height
+        _write_thumbnail(item.id, make_thumbnail(decoded.image))
         item.has_thumbnail = True
-        return reading.exif_date
-    except MediaError as error:
-        item.failure_reason = str(error)
-    except OSError as error:
-        item.failure_reason = f"Não foi possível ler o arquivo: {error.strerror or error}."
+        return decoded.exif_date
+    except (MediaError, OSError) as error:
+        item.failure_reason = describe_failure(error)
     return None
 
 
@@ -185,6 +201,8 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
         item.kind = file.kind
         item.missing = False
         item.sha256 = None
+        item.content_hash = item.phash = None
+        item.width = item.height = None
         item.taken_at = None
         item.date_source = None
         item.has_thumbnail = False
@@ -210,20 +228,40 @@ def _set_missing(database: StateDatabase, item_ids: list[int], missing: bool) ->
         session.commit()
 
 
-def make_work(database: StateDatabase, plan: InventoryPlan) -> Work:
-    """O trabalho: acerta os ausentes e processa a fila na ordem do percurso."""
+def _inventory_files(context: JobContext, plan: InventoryPlan, database: StateDatabase) -> bool:
+    """A fase 1: acerta os ausentes e processa a fila na ordem do percurso. `False` quando a
+    parada chegou antes de a fila acabar."""
+    context.begin_phase(PHASE_INVENTORY, done=plan.done, total=plan.total)
+    _set_missing(database, plan.gone_ids, True)
+    _set_missing(database, plan.back_ids, False)
+    done = plan.done
+    for pending in plan.pending:
+        # A parada vale depois do arquivo em curso.
+        if context.stop_requested:
+            return False
+        process_file(database, pending)
+        done += 1
+        context.advance(done)
+    return True
+
+
+def make_work(database: StateDatabase, plan: InventoryPlan, config: AppConfig) -> Work:
+    """O trabalho da Entrada, em três fases: o inventário, os hashes da Biblioteca e as
+    duplicatas. As marcas só saem quando as duas primeiras terminam inteiras: um trabalho parado
+    antes disso deixa as marcas da rodada anterior como estão."""
 
     def work(context: JobContext) -> None:
-        _set_missing(database, plan.gone_ids, True)
-        _set_missing(database, plan.back_ids, False)
-        done = plan.done
-        for pending in plan.pending:
-            # A parada vale depois do arquivo em curso.
-            if context.stop_requested:
+        if not _inventory_files(context, plan, database):
+            return
+        library_paths = None
+        if config.digikam.database.strip():
+            library_paths = sync_library(database, context, Path(config.digikam.database))
+            if library_paths is None:
                 return
-            process_file(database, pending)
-            done += 1
-            context.advance(done)
+        # A fase de marcação é uma unidade só, sem ponto de parada.
+        context.begin_phase(PHASE_DUPLICATES, done=0, total=1)
+        refresh_marks(database, config.paths.inbox, library_paths, config.duplicates.phash_limit)
+        context.advance(1)
 
     return work
 
@@ -248,4 +286,5 @@ def summarize(session: Session, *, running: bool) -> InventorySummary:
         failed=count(InventoryItem.missing.is_(False), InventoryItem.failure_reason.is_not(None)),
         missing=count(InventoryItem.missing.is_(True)),
         running=running,
+        duplicates=summarize_duplicates(session),
     )

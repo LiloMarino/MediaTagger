@@ -32,6 +32,8 @@ class Job(Base):
     status: Mapped[str]
     done: Mapped[int]
     total: Mapped[int]
+    # A fase em curso, nos trabalhos que têm mais de uma; `done` e `total` contam a fase.
+    phase: Mapped[str | None]
     error: Mapped[str | None]
     started_at: Mapped[datetime] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
@@ -46,6 +48,7 @@ class JobInfo(BaseModel):
     status: JobStatus
     done: int
     total: int
+    phase: str | None
     error: str | None
     started_at: datetime
     finished_at: datetime | None
@@ -63,7 +66,7 @@ class JobBusyError(Exception):
 
 
 class JobContext:
-    """O que o trabalho enxerga do executor: o pedido de parada e o contador de feitos."""
+    """O que o trabalho enxerga do executor: o pedido de parada, a fase e o contador de feitos."""
 
     def __init__(self, database: StateDatabase, job_id: int, stop: threading.Event) -> None:
         self._database = database
@@ -73,6 +76,16 @@ class JobContext:
     @property
     def stop_requested(self) -> bool:
         return self._stop.is_set()
+
+    def begin_phase(self, phase: str, *, done: int, total: int) -> None:
+        """Começa uma fase: o nome e o contador (`done` de `total`) passam a ser os dela."""
+        with self._database.session() as session:
+            session.execute(
+                update(Job)
+                .where(Job.id == self._job_id)
+                .values(phase=phase, done=done, total=total)
+            )
+            session.commit()
 
     def advance(self, done: int) -> None:
         """Grava o contador de feitos."""
@@ -116,10 +129,17 @@ class JobRunner:
             raise JobBusyError(job)
 
     def start(
-        self, kind: JobKind, subject_id: int | None, *, done: int, total: int, work: Work
+        self,
+        kind: JobKind,
+        subject_id: int | None,
+        *,
+        done: int,
+        total: int,
+        work: Work,
+        phase: str | None = None,
     ) -> JobInfo:
         """Cria o registro e roda `work` numa thread. `done` e `total` contam a unidade inteira,
-        inclusive o que já estava feito numa retomada."""
+        inclusive o que já estava feito numa retomada; num trabalho com fases, contam a primeira."""
         with self._lock:
             self.ensure_idle()
             with self._database.session() as session:
@@ -129,6 +149,7 @@ class JobRunner:
                     status="running",
                     done=done,
                     total=total,
+                    phase=phase,
                     started_at=utc_now(),
                 )
                 session.add(job)

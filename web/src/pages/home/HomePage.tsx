@@ -1,13 +1,15 @@
 import { useInventorySummary } from '@/api/inventory'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatMediaCounts, formatOtherFiles } from '@/pages/format'
+import { formatCount, formatMediaCounts, formatOtherFiles } from '@/pages/format'
 
 import { StageCard } from './StageCard'
 
 // A contagem de mídias por etapa do fluxo; cada etapa entra aqui quando a tela dela existe.
 export function HomePage() {
   const { data: inventory, error } = useInventorySummary()
+  const duplicates = inventory?.duplicates
+  const exact = duplicates ? duplicates.exact_in_library + duplicates.exact_in_inbox : 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -31,6 +33,14 @@ export function HomePage() {
           count={inventory.photos + inventory.videos}
           description={formatMediaCounts(inventory.photos, inventory.videos)}
           note={inventory.others > 0 ? formatOtherFiles(inventory.others) : undefined}
+          to="/inventory"
+        />
+      )}
+      {duplicates && (
+        <StageCard
+          title="Duplicatas marcadas"
+          count={exact + duplicates.perceptual}
+          description={`${formatCount(exact, 'exata', 'exatas')} e ${formatCount(duplicates.perceptual, 'perceptual', 'perceptuais')}`}
           to="/inventory"
         />
       )}

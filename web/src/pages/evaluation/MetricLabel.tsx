@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { InfoHint } from './InfoHint'
+import { InfoHint } from '@/pages/InfoHint'
 
 type MetricLabelProps = {
   label: ReactNode

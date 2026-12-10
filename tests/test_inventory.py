@@ -421,17 +421,27 @@ def test_the_summary_counts_photos_videos_and_others(make_client, inbox: Path) -
         "failed": 0,
         "missing": 0,
         "running": False,
+        "duplicates": None,
     }
 
     run_inventory(client)
 
+    # O "vídeo" não é um vídeo de verdade: o FFmpeg não o lê, e ele fica como não lido. As duas
+    # fotos têm os mesmos bytes, então a segunda é duplicata exata da primeira.
     assert client.get(SUMMARY).json() == {
         "photos": 2,
         "videos": 1,
         "others": 1,
-        "failed": 0,
+        "failed": 1,
         "missing": 0,
         "running": False,
+        "duplicates": {
+            "exact_in_library": 0,
+            "exact_in_inbox": 1,
+            "perceptual": 0,
+            "new": 1,
+            "library_compared": False,
+        },
     }
 
 

@@ -1,12 +1,14 @@
 """Constantes e montadores de dados sintéticos dos testes."""
 
 import io
+import random
 import sqlite3
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from PIL import ExifTags, Image
+import numpy as np
+from PIL import ExifTags, Image, ImageDraw, ImageFilter
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -149,4 +151,58 @@ def image_bytes(
         exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.DateTimeOriginal] = taken
     buffer = io.BytesIO()
     image.save(buffer, format=fmt, exif=exif)
+    return buffer.getvalue()
+
+
+SCENE_MARGIN = 150
+
+
+def scene(
+    seed: int,
+    size: tuple[int, int] = (2000, 1500),
+    *,
+    shift: tuple[float, float] = (0, 0),
+    brightness: float = 1.0,
+    take: int = 0,
+) -> Image.Image:
+    """Uma cena sintética com textura de foto: gradiente, formas e ruído, de semente fixa. Mesma
+    semente e `shift` diferente dão a mesma cena vista de uma posição um pouco deslocada (fração
+    do tamanho), como duas fotos seguidas de uma rajada; `take` troca o ruído do sensor."""
+    width, height = size
+    canvas = (width + 2 * SCENE_MARGIN, height + 2 * SCENE_MARGIN)
+    rng = random.Random(seed)
+    top = np.array([rng.randrange(256) for _ in range(3)], dtype=np.float32)
+    bottom = np.array([rng.randrange(256) for _ in range(3)], dtype=np.float32)
+    ramp = np.linspace(0, 1, canvas[1], dtype=np.float32)[:, None, None]
+    gradient = top + (bottom - top) * ramp
+    image = Image.fromarray(np.broadcast_to(gradient, (canvas[1], canvas[0], 3)).astype(np.uint8))
+    draw = ImageDraw.Draw(image)
+    for _ in range(40):
+        color = tuple(rng.randrange(256) for _ in range(3))
+        x, y = rng.randrange(canvas[0]), rng.randrange(canvas[1])
+        w, h = rng.randrange(60, 500), rng.randrange(60, 400)
+        if rng.random() < 0.5:
+            draw.ellipse((x, y, x + w, y + h), fill=color)
+        else:
+            draw.rectangle((x, y, x + w, y + h), fill=color)
+    image = image.filter(ImageFilter.GaussianBlur(6))
+    # Os detalhes finos (folhagem, tecido, letras) vêm depois do desfoque, com as bordas nítidas.
+    draw = ImageDraw.Draw(image)
+    for _ in range(600):
+        color = tuple(rng.randrange(256) for _ in range(3))
+        x, y = rng.randrange(canvas[0]), rng.randrange(canvas[1])
+        w, h = rng.randrange(4, 40), rng.randrange(4, 40)
+        draw.rectangle((x, y, x + w, y + h), fill=color)
+    image = image.filter(ImageFilter.GaussianBlur(1.2))
+    left = SCENE_MARGIN + round(shift[0] * width)
+    upper = SCENE_MARGIN + round(shift[1] * height)
+    pixels = np.asarray(image.crop((left, upper, left + width, upper + height)), dtype=np.float32)
+    # O ruído é o do sensor: cada tomada tem o seu, de semente fixa.
+    noise = np.random.default_rng([seed, take]).normal(0, 4, pixels.shape).astype(np.float32)
+    return Image.fromarray(np.clip(pixels * brightness + noise, 0, 255).astype(np.uint8))
+
+
+def encode(image: Image.Image, fmt: str = "JPEG", **options: object) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, format=fmt, **options)
     return buffer.getvalue()

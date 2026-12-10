@@ -12,6 +12,7 @@ from ..jobs import JobBusyError, JobInfo, JobRunner
 from ..state import StateDatabase
 from .models import InventoryItem
 from .service import (
+    PHASE_INVENTORY,
     InventoryItemInfo,
     InventorySummary,
     item_info,
@@ -41,7 +42,8 @@ def start_inventory(jobs: Jobs, database: Database) -> JobInfo:
     except JobBusyError as error:
         raise _conflict(error) from error
 
-    inbox = load_config_or_400().paths.inbox.strip()
+    config = load_config_or_400()
+    inbox = config.paths.inbox.strip()
     if not inbox:
         raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na Configuração.")
     if not Path(inbox).is_dir():
@@ -51,7 +53,12 @@ def start_inventory(jobs: Jobs, database: Database) -> JobInfo:
         plan = plan_inventory(session, inbox)
     try:
         return jobs.start(
-            "inventory", None, done=plan.done, total=plan.total, work=make_work(database, plan)
+            "inventory",
+            None,
+            done=plan.done,
+            total=plan.total,
+            work=make_work(database, plan, config),
+            phase=PHASE_INVENTORY,
         )
     except JobBusyError as error:
         raise _conflict(error) from error

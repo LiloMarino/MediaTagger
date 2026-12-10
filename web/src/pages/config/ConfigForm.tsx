@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { InfoHint } from '@/pages/InfoHint'
 
 import { PathField } from './PathField'
 
@@ -34,6 +35,13 @@ const configSchema = z.object({
     prompt: z.string().trim().min(1, 'O prompt não pode ficar vazio.'),
     // Só o arquivo de configuração edita; o formulário a devolve como veio.
     timeout_seconds: z.number(),
+  }),
+  duplicates: z.object({
+    phash_limit: z
+      .number({ error: 'Informe um número.' })
+      .int('Informe um número inteiro.')
+      .min(0, 'O mínimo é 0 bits.')
+      .max(64, 'O máximo é 64 bits.'),
   }),
 }) satisfies z.ZodType<AppConfig>
 
@@ -254,6 +262,57 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
               </div>
             </Field>
           </FieldGroup>
+        </CardContent>
+      </Card>
+
+      {/* Duplicatas */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Duplicatas</CardTitle>
+          <CardDescription>
+            Como a Entrada reconhece a mesma foto recomprimida ou reduzida.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Field data-invalid={errors.duplicates?.phash_limit ? true : undefined}>
+            <div className="flex items-center gap-1.5">
+              <FieldLabel htmlFor="duplicates-phash-limit">
+                Diferença máxima entre fotos parecidas (bits)
+              </FieldLabel>
+              <InfoHint>
+                <p>
+                  Cada foto ganha uma impressão digital de 64 bits que resume o desenho dela. Este
+                  número é quantos desses 64 bits podem diferir para duas fotos contarem como a
+                  mesma imagem.
+                </p>
+                <p>
+                  Como ler, numa calibração com 6 fotos sintéticas: a mesma foto recomprimida ou
+                  reduzida dá de 0 a 2; duas fotos seguidas da mesma cena, de 6 a 14; fotos
+                  diferentes, de 28 a 38 (perto de 32 é o acaso).
+                </p>
+                <p>
+                  Subir pega mais duplicatas, mas passa a juntar fotos parecidas de verdade, como
+                  duas fotos seguidas da mesma cena. Descer deixa escapar a cópia muito alterada. Em
+                  0, só conta a impressão digital idêntica.
+                </p>
+              </InfoHint>
+            </div>
+            <Input
+              id="duplicates-phash-limit"
+              type="number"
+              className="w-32"
+              aria-invalid={errors.duplicates?.phash_limit ? true : undefined}
+              {...register('duplicates.phash_limit', { valueAsNumber: true })}
+            />
+            {errors.duplicates?.phash_limit ? (
+              <FieldError>{errors.duplicates.phash_limit.message}</FieldError>
+            ) : (
+              <FieldDescription>
+                De 0 a 64. Duas fotos cujas impressões digitais diferem em até esse número de bits
+                contam como a mesma imagem, contra a Biblioteca ou dentro da entrada.
+              </FieldDescription>
+            )}
+          </Field>
         </CardContent>
       </Card>
 
