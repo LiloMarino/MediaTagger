@@ -1,10 +1,26 @@
 from pathlib import Path
 
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import inspect
 
-from mediatagger.state import Base, StateDatabase, create_state_engine, upgrade_to_head
+from mediatagger.state import (
+    MIGRATIONS_DIR,
+    Base,
+    StateDatabase,
+    create_state_engine,
+    upgrade_to_head,
+)
+
+
+def head_revision() -> str:
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    head = ScriptDirectory.from_config(config).get_current_head()
+    assert head is not None
+    return head
 
 
 def test_migrations_apply_to_an_empty_database(tmp_path: Path) -> None:
@@ -12,7 +28,7 @@ def test_migrations_apply_to_an_empty_database(tmp_path: Path) -> None:
     upgrade_to_head(engine)
 
     tables = set(inspect(engine).get_table_names())
-    assert {"job", "eval_run", "eval_item", "alembic_version"} <= tables
+    assert {"job", "eval_run", "eval_item", "inventory_item", "alembic_version"} <= tables
     engine.dispose()
 
 
@@ -36,7 +52,7 @@ def test_applying_the_migrations_twice_changes_nothing(tmp_path: Path) -> None:
 
     with engine.connect() as connection:
         version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
-        assert version.all() == ["0001"]
+        assert version.all() == [head_revision()]
     engine.dispose()
 
 

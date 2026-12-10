@@ -1,0 +1,48 @@
+import { useConfig } from '@/api/config'
+import { useInventorySummary } from '@/api/inventory'
+import { useCurrentJob } from '@/api/jobs'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
+import { JobProgressCard } from '@/pages/JobProgressCard'
+
+import { FailuresTable } from './FailuresTable'
+import { InventorySummaryCard } from './InventorySummaryCard'
+import { StartInventoryCard } from './StartInventoryCard'
+
+export function InventoryPage() {
+  const { data: job } = useCurrentJob()
+  const { data: config } = useConfig()
+  const { data: summary, error } = useInventorySummary()
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-xl font-semibold">Entrada</h1>
+        <p className="text-sm text-muted-foreground">
+          Registra o que chegou na pasta de entrada, para as próximas etapas trabalharem sobre esse
+          registro.
+        </p>
+      </div>
+
+      {/* Progresso do trabalho em curso */}
+      {job && <JobProgressCard job={job} />}
+
+      {/* Início do inventário */}
+      {config && <StartInventoryCard inbox={config.config.paths.inbox} job={job} />}
+
+      {/* Contagens */}
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível ler o inventário</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
+      {!summary && !error && <Skeleton className="h-24 w-full" />}
+      {summary && <InventorySummaryCard summary={summary} />}
+
+      {/* Listagem das falhas */}
+      {summary && summary.failed > 0 && <FailuresTable running={summary.running} />}
+    </div>
+  )
+}

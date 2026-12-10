@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from pathlib import Path
 
-from PIL import Image
+from PIL import ExifTags, Image
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -133,13 +133,20 @@ def write_digikamrc(
 
 
 def image_bytes(
-    size: tuple[int, int] = (64, 48), *, fmt: str = "JPEG", orientation: int | None = None
+    size: tuple[int, int] = (64, 48),
+    *,
+    fmt: str = "JPEG",
+    orientation: int | None = None,
+    taken: str | None = None,
 ) -> bytes:
-    """Uma imagem sintética codificada em `fmt`, com a orientação do EXIF quando pedida."""
+    """Uma imagem sintética codificada em `fmt`, com a orientação e o `DateTimeOriginal`
+    ("2024:01:31 15:30:00") do EXIF quando pedidos."""
     image = Image.new("RGB", size, (200, 40, 40))
     exif = Image.Exif()
     if orientation is not None:
         exif[0x0112] = orientation
+    if taken is not None:
+        exif.get_ifd(ExifTags.IFD.Exif)[ExifTags.Base.DateTimeOriginal] = taken
     buffer = io.BytesIO()
     image.save(buffer, format=fmt, exif=exif)
     return buffer.getvalue()

@@ -232,6 +232,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Inventory
+         * @description Percorre a pasta de entrada e começa a registrá-la em segundo plano.
+         */
+        post: operations["start_inventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inventory Summary */
+        get: operations["get_inventory_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Inventory Failures
+         * @description As mídias presentes que não foram lidas por inteiro, com o motivo.
+         */
+        get: operations["list_inventory_failures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/items/{item_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Inventory Thumbnail */
+        get: operations["get_inventory_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -385,17 +459,57 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** InventoryItemInfo */
+        InventoryItemInfo: {
+            /** Id */
+            id: number;
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /** Size */
+            size: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video" | "other";
+            /** Date Source */
+            date_source: ("exif" | "filename" | "mtime") | null;
+            /** Has Thumbnail */
+            has_thumbnail: boolean;
+            /** Failure Reason */
+            failure_reason: string | null;
+        };
+        /**
+         * InventorySummary
+         * @description As contagens das mídias que estão na entrada agora (as ausentes ficam fora).
+         */
+        InventorySummary: {
+            /** Photos */
+            photos: number;
+            /** Videos */
+            videos: number;
+            /** Others */
+            others: number;
+            /** Failed */
+            failed: number;
+            /** Missing */
+            missing: number;
+            /** Running */
+            running: boolean;
+        };
         /** JobInfo */
         JobInfo: {
             /** Id */
             id: number;
             /**
              * Kind
-             * @constant
+             * @enum {string}
              */
-            kind: "evaluation";
+            kind: "evaluation" | "inventory";
             /** Subject Id */
-            subject_id: number;
+            subject_id: number | null;
             /**
              * Status
              * @enum {string}
@@ -948,6 +1062,95 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RunInfo"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_inventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+        };
+    };
+    get_inventory_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventorySummary"];
+                };
+            };
+        };
+    };
+    list_inventory_failures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryItemInfo"][];
+                };
+            };
+        };
+    };
+    get_inventory_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

@@ -1,7 +1,8 @@
 import type { RunInfo } from '@/api/evaluation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatNumber } from '@/pages/format'
 
-import { formatDate, formatNumber } from './format'
+import { formatDate } from './format'
 import { RunStatusBadge } from './RunStatusBadge'
 
 // O que explica a rodada: o modelo, o prompt e o sorteio que ela guardou.

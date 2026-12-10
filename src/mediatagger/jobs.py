@@ -14,10 +14,10 @@ from .state import Base, StateDatabase, UtcDateTime, utc_now
 
 logger = logging.getLogger(__name__)
 
-JobKind = Literal["evaluation"]
+JobKind = Literal["evaluation", "inventory"]
 JobStatus = Literal["running", "stopped", "interrupted", "done", "failed"]
 
-KIND_LABELS: dict[str, str] = {"evaluation": "avaliação"}
+KIND_LABELS: dict[str, str] = {"evaluation": "avaliação", "inventory": "inventário"}
 SHUTDOWN_WAIT_SECONDS = 3.0
 
 
@@ -26,8 +26,9 @@ class Job(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str]
-    # O registro a que o trabalho se refere (a rodada da avaliação, por exemplo).
-    subject_id: Mapped[int]
+    # O registro a que o trabalho se refere (a rodada da avaliação, por exemplo); o inventário
+    # não tem um.
+    subject_id: Mapped[int | None]
     status: Mapped[str]
     done: Mapped[int]
     total: Mapped[int]
@@ -41,7 +42,7 @@ class JobInfo(BaseModel):
 
     id: int
     kind: JobKind
-    subject_id: int
+    subject_id: int | None
     status: JobStatus
     done: int
     total: int
@@ -115,7 +116,7 @@ class JobRunner:
             raise JobBusyError(job)
 
     def start(
-        self, kind: JobKind, subject_id: int, *, done: int, total: int, work: Work
+        self, kind: JobKind, subject_id: int | None, *, done: int, total: int, work: Work
     ) -> JobInfo:
         """Cria o registro e roda `work` numa thread. `done` e `total` contam a unidade inteira,
         inclusive o que já estava feito numa retomada."""

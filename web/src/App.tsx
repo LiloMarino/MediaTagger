@@ -9,11 +9,13 @@ import { DiagnosticsPage } from '@/pages/diagnostics/DiagnosticsPage'
 import { ComparePage } from '@/pages/evaluation/ComparePage'
 import { EvaluationPage } from '@/pages/evaluation/EvaluationPage'
 import { RunReportPage } from '@/pages/evaluation/RunReportPage'
+import { HomePage } from '@/pages/home/HomePage'
+import { InventoryPage } from '@/pages/inventory/InventoryPage'
 import { TestPage } from '@/pages/test/TestPage'
 
 // Sem config.toml o app abre na Configuração; com alguma checagem em erro, no Diagnóstico;
-// senão, na Avaliação.
-function StartRedirect() {
+// senão, na tela Início.
+function StartScreen() {
   const { data: config } = useConfig()
   const { data: diagnostics, error } = useQuickDiagnostics(config?.saved === true)
 
@@ -28,17 +30,18 @@ function StartRedirect() {
       </p>
     )
   }
-  return <Navigate to="/evaluation" replace />
+  return <HomePage />
 }
 
 export default function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<StartRedirect />} />
+        <Route index element={<StartScreen />} />
         <Route path="config" element={<ConfigPage />} />
         <Route path="diagnostics" element={<DiagnosticsPage />} />
         <Route path="test" element={<TestPage />} />
+        <Route path="inventory" element={<InventoryPage />} />
         <Route path="evaluation" element={<EvaluationPage />} />
         <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
         <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />

@@ -4,6 +4,8 @@ import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 const SCREENS = [
+  { to: '/', label: 'Início', end: true },
+  { to: '/inventory', label: 'Entrada' },
   { to: '/config', label: 'Configuração' },
   { to: '/diagnostics', label: 'Diagnóstico' },
   { to: '/test', label: 'Testar' },
@@ -21,6 +23,7 @@ export function AppLayout() {
             <NavLink
               key={screen.to}
               to={screen.to}
+              end={screen.end}
               className={({ isActive }) =>
                 cn(buttonVariants({ variant: isActive ? 'secondary' : 'ghost' }))
               }

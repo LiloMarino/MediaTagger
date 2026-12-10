@@ -3,7 +3,7 @@ import { useRuns } from '@/api/evaluation'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 
-import { JobProgressCard } from './JobProgressCard'
+import { JobProgressCard } from '@/pages/JobProgressCard'
 import { RunsTable } from './RunsTable'
 import { StartRunCard } from './StartRunCard'
 

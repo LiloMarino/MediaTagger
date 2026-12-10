@@ -14,8 +14,9 @@ import {
 } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatNumber } from '@/pages/format'
 
-import { formatDate, formatNumber, formatProportion } from './format'
+import { formatDate, formatProportion } from './format'
 import { InfoHint } from './InfoHint'
 import { RunStatusBadge } from './RunStatusBadge'
 

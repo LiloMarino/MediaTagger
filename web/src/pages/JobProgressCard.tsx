@@ -11,28 +11,38 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
+import { formatNumber } from '@/pages/format'
 
-import { formatNumber } from './format'
+// O que cada tipo de trabalho diz de si: o rótulo do título e as duas frases da descrição.
+const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stopping: string }> = {
+  evaluation: {
+    title: 'Avaliando',
+    running: 'A rodada segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: a rodada termina a foto em curso e pode ser retomada depois.',
+  },
+  inventory: {
+    title: 'Inventariando',
+    running: 'O inventário segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: o inventário termina o arquivo em curso e pode ser retomado depois.',
+  },
+}
 
 type JobProgressCardProps = {
   job: JobInfo
 }
 
-// O trabalho em curso: "37 de 200" e o botão que o para depois da foto em andamento.
+// O trabalho em curso: "37 de 200" e o botão que o para depois da unidade em andamento.
 export function JobProgressCard({ job }: JobProgressCardProps) {
   const stop = useStopJob()
+  const copy = JOB_COPY[job.kind]
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          Avaliando: {formatNumber(job.done)} de {formatNumber(job.total)}
+          {copy.title}: {formatNumber(job.done)} de {formatNumber(job.total)}
         </CardTitle>
-        <CardDescription>
-          {stop.isSuccess
-            ? 'Parando: a rodada termina a foto em curso e pode ser retomada depois.'
-            : 'A rodada segue em segundo plano. Dá para sair desta tela.'}
-        </CardDescription>
+        <CardDescription>{stop.isSuccess ? copy.stopping : copy.running}</CardDescription>
         <CardAction>
           <Button
             variant="destructive"

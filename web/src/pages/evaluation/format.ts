@@ -1,13 +1,10 @@
-const NUMBER = new Intl.NumberFormat('pt-BR')
+import { formatNumber } from '@/pages/format'
+
 const ONE_DECIMAL = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 })
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
-
-export function formatNumber(value: number) {
-  return NUMBER.format(value)
-}
 
 export function formatPercent(count: number, of: number) {
   return `${Math.round((count / of) * 100)}%`

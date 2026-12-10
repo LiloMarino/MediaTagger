@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import type { RunReport } from '@/api/evaluation'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { formatNumber } from '@/pages/format'
 
 import {
-  formatNumber,
   formatPercent,
   formatProjection,
   formatProportion,

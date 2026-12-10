@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
 from .evaluation.routes import router as evaluation_router
+from .inventory.routes import router as inventory_router
 from .jobs import JobRunner
 from .state import StateDatabase
 
@@ -93,6 +94,7 @@ def create_app(
 
     app.include_router(router)
     app.include_router(evaluation_router)
+    app.include_router(inventory_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:
