@@ -4,7 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router'
 import { z } from 'zod'
 
-import { type AppConfig, useModels, useSaveConfig } from '@/api/config'
+import { type AppConfig, type ConfigResponse, useModels, useSaveConfig } from '@/api/config'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,7 +28,12 @@ const configSchema = z.object({
   }),
 }) satisfies z.ZodType<AppConfig>
 
-export function ConfigForm({ config }: { config: AppConfig }) {
+type ConfigFormProps = {
+  config: AppConfig
+  libraryOptions: ConfigResponse['library_options']
+}
+
+export function ConfigForm({ config, libraryOptions }: ConfigFormProps) {
   const navigate = useNavigate()
   const save = useSaveConfig()
   const [modelsUrl, setModelsUrl] = useState(config.model.base_url)
@@ -110,10 +115,15 @@ export function ConfigForm({ config }: { config: AppConfig }) {
               render={({ field }) => (
                 <PathField
                   label="Biblioteca"
-                  description="A pasta da coleção do digiKam, com uma subpasta por ano."
+                  description={
+                    libraryOptions.length > 1
+                      ? 'A pasta da coleção do digiKam, com uma subpasta por ano. O banco tem mais de uma raiz de coleção: escolha uma.'
+                      : 'A pasta da coleção do digiKam, com uma subpasta por ano.'
+                  }
                   kind="folder"
                   value={field.value}
                   onChange={field.onChange}
+                  options={libraryOptions.length > 1 ? libraryOptions : undefined}
                   error={errors.paths?.library?.message}
                 />
               )}

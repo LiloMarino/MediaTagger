@@ -28,10 +28,12 @@ export function ConfigPage() {
             Ainda não há configuração salva.
             {data.config.digikam.database &&
               ' O banco do digiKam veio preenchido a partir da configuração dele.'}
+            {data.config.paths.library &&
+              ' A Biblioteca veio da raiz da coleção que o banco guarda.'}
           </AlertDescription>
         </Alert>
       )}
-      <ConfigForm config={data.config} />
+      <ConfigForm config={data.config} libraryOptions={data.library_options} />
     </div>
   )
 }

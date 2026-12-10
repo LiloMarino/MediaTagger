@@ -6,7 +6,6 @@ import sqlite3
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from pathlib import Path
 from typing import Any, Literal
 
@@ -16,6 +15,8 @@ from pydantic import BaseModel
 
 from . import llm
 from .config import AppConfig, ConfigError, config_exists, load_config
+from .digikam.db import read_library
+from .digikam.volumes import DriveSerials
 from .digikamrc import WRITING_MODE_SIDECAR_ONLY, read_digikam_settings
 
 DiagnosticStatus = Literal["ok", "warning", "error"]
@@ -183,7 +184,7 @@ def check_executable(name: str, title: str, how_to_install: str) -> DiagnosticCh
     return _error(name, title, f"O {name} não está no PATH.", how_to_install)
 
 
-def check_database(config: AppConfig) -> DiagnosticCheck:
+def check_database(config: AppConfig, drives: DriveSerials | None = None) -> DiagnosticCheck:
     title = "Banco do digiKam"
     path = Path(config.digikam.database) if config.digikam.database.strip() else None
     if path is None or not path.is_file():
@@ -195,15 +196,24 @@ def check_database(config: AppConfig) -> DiagnosticCheck:
         )
     action = "Confira se o arquivo é o digikam4.db do digiKam e se o disco está acessível."
     try:
-        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)) as connection:
-            row = connection.execute(
-                "SELECT value FROM Settings WHERE keyword = 'DBVersion'"
-            ).fetchone()
-    except sqlite3.Error as error:
-        return _error("database", title, f"O banco não abre para leitura: {error}.", action)
-    if row is None:
+        library = read_library(path, drives=drives, with_items=False)
+    except (sqlite3.Error, OSError) as error:
+        return _error("database", title, f"Não foi possível ler o banco: {error}.", action)
+    if library.schema_version is None:
         return _error("database", title, "A tabela Settings não tem a DBVersion.", action)
-    return _ok("database", title, f"Abre só para leitura; versão do esquema: {row[0]}.")
+
+    count = len(library.suggestible_tags)
+    noun = "tag que o modelo pode sugerir" if count == 1 else "tags que o modelo pode sugerir"
+    message = f"Lido por snapshot (esquema {library.schema_version}): {count} {noun}."
+    if library.warnings:
+        return DiagnosticCheck(
+            id="database",
+            title=title,
+            status="warning",
+            message=" ".join([message, *library.warnings]),
+            action="Confira a versão do digiKam e se os discos da coleção estão conectados.",
+        )
+    return _ok("database", title, message)
 
 
 def check_digikamrc() -> DiagnosticCheck:

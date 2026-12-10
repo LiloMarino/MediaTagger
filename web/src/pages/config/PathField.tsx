@@ -22,6 +22,8 @@ type PathFieldProps = {
   extension?: string
   value: string
   onChange: (value: string) => void
+  // Valores prontos para escolher: um clique preenche o campo.
+  options?: string[]
   error?: string
 }
 
@@ -33,6 +35,7 @@ export function PathField({
   extension,
   value,
   onChange,
+  options = [],
   error,
 }: PathFieldProps) {
   const [browsing, setBrowsing] = useState(false)
@@ -52,6 +55,21 @@ export function PathField({
         </Button>
       </div>
       {description && <FieldDescription>{description}</FieldDescription>}
+      {options.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {options.map((option) => (
+            <Button
+              key={option}
+              type="button"
+              variant={option === value ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => onChange(option)}
+            >
+              {option}
+            </Button>
+          ))}
+        </div>
+      )}
       <FieldError>{error}</FieldError>
       <PathBrowserDialog
         open={browsing}

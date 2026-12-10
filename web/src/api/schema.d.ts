@@ -123,6 +123,8 @@ export interface components {
             config: components["schemas"]["AppConfig"];
             /** Saved */
             saved: boolean;
+            /** Library Options */
+            library_options: string[];
         };
         /** DiagnosticCheck */
         DiagnosticCheck: {

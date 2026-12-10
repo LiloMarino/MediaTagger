@@ -5,7 +5,13 @@ from pathlib import Path
 import httpx
 import pytest
 
-from helpers import create_digikam_db, write_digikamrc
+from helpers import (
+    add_root,
+    add_tag,
+    create_digikam_db,
+    digikam_connection,
+    write_digikamrc,
+)
 from mediatagger import diagnostics
 from mediatagger.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
 from mediatagger.diagnostics import (
@@ -194,25 +200,67 @@ def test_executable_ok_and_error(monkeypatch: pytest.MonkeyPatch) -> None:
 # --- banco do digiKam -----------------------------------------------------------------------
 
 
-def test_database_ok(tmp_path: Path) -> None:
-    config = complete_config(tmp_path)
-    check = check_database(config)
+def database_config(database: Path) -> AppConfig:
+    return AppConfig(digikam=DigikamConfig(database=str(database)))
+
+
+def test_database_ok_reads_the_snapshot_and_counts_the_suggestible_tags(tmp_path: Path) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db")
+    with digikam_connection(database) as connection:
+        add_tag(connection, 1, 0, "Evento")
+        add_tag(connection, 2, 1, "Natal")
+        add_tag(connection, 3, 0, "Pessoas")
+        add_tag(connection, 4, 3, "Ana", "person")
+        add_root(connection, 1, "volumeid:?uuid=1a2b3c4d", "/Fotos/Biblioteca")
+
+    check = check_database(database_config(database), lambda: {"1a2b3c4d": "C:"})
+
     assert check.status == "ok"
+    assert "2 tags que o modelo pode sugerir" in check.message
+    assert "16" in check.message
+
+
+def test_database_ok_with_a_single_suggestible_tag(tmp_path: Path) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db")
+    with digikam_connection(database) as connection:
+        add_tag(connection, 1, 0, "Evento")
+    check = check_database(database_config(database))
+    assert "1 tag que o modelo pode sugerir" in check.message
+
+
+def test_database_warns_when_the_schema_version_is_not_the_tested_one(tmp_path: Path) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db", version="13")
+    check = check_database(database_config(database))
+    assert check.status == "warning"
     assert "13" in check.message
+    assert "16" in check.message
+    assert check.action
+
+
+def test_database_warns_about_an_unresolved_root_with_the_path_the_database_keeps(
+    tmp_path: Path,
+) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db")
+    with digikam_connection(database) as connection:
+        add_root(connection, 1, "volumeid:?uuid=ffffffff", "/Fotos/Biblioteca")
+
+    check = check_database(database_config(database), lambda: {})
+
+    assert check.status == "warning"
+    assert "/Fotos/Biblioteca" in check.message
 
 
 def test_database_opens_read_only_in_wal_mode_without_wal_and_shm_files(tmp_path: Path) -> None:
     database = create_digikam_db(tmp_path / "wal.db", wal=True)
     for leftover in tmp_path.glob("wal.db-*"):
         leftover.unlink()
-    config = AppConfig(digikam=DigikamConfig(database=str(database)))
-    assert check_database(config).status == "ok"
+    assert check_database(database_config(database)).status == "ok"
 
 
 def test_database_never_writes_to_the_file(tmp_path: Path) -> None:
     database = create_digikam_db(tmp_path / "digikam4.db")
     before = database.read_bytes()
-    check_database(AppConfig(digikam=DigikamConfig(database=str(database))))
+    check_database(database_config(database))
     assert database.read_bytes() == before
 
 

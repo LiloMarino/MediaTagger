@@ -2,8 +2,9 @@ from pathlib import Path
 
 import httpx
 
-from helpers import ORIGIN, write_digikamrc
+from helpers import ORIGIN, add_root, create_digikam_db, digikam_connection, write_digikamrc
 from mediatagger import config
+from mediatagger.digikam import db
 
 
 def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_dirs: Path) -> None:
@@ -34,7 +35,7 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
     assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
 
     body = client.get("/api/config").json()
-    assert body == {"config": payload, "saved": True}
+    assert body == {"config": payload, "saved": True, "library_options": []}
     assert config.load_config().model.name == "um-modelo"
 
 
@@ -43,6 +44,86 @@ def test_get_config_with_an_unreadable_file_behaves_like_the_first_time(client) 
     path.parent.mkdir(parents=True)
     path.write_text("[", encoding="utf-8")
     assert client.get("/api/config").json()["saved"] is False
+
+
+def digikam_with_roots(folder: Path, *identifiers_and_paths: tuple[str, str]) -> Path:
+    folder.mkdir()
+    database = create_digikam_db(folder / "digikam4.db")
+    with digikam_connection(database) as connection:
+        for root_id, (identifier, path) in enumerate(identifiers_and_paths, start=1):
+            add_root(connection, root_id, identifier, path)
+    return database
+
+
+def first_time_config(client, app_dirs: Path, *roots: tuple[str, str]) -> dict:
+    folder = app_dirs / "banco"
+    digikam_with_roots(folder, *roots)
+    write_digikamrc(app_dirs / "localappdata", db_folder=f"{folder.as_posix()}/")
+    return client.get("/api/config").json()
+
+
+def test_get_config_suggests_the_only_collection_root_as_the_library(client, app_dirs) -> None:
+    body = first_time_config(client, app_dirs, ("volumeid:?path=D:/", "/Fotos/Biblioteca"))
+
+    expected = str(Path("D:/Fotos/Biblioteca"))
+    assert body["config"]["paths"]["library"] == expected
+    assert body["library_options"] == [expected]
+
+
+def test_get_config_resolves_the_root_by_the_volume_serial(client, app_dirs, monkeypatch) -> None:
+    monkeypatch.setattr(db, "list_drive_serials", lambda: {"1a2b3c4d": "E:"})
+
+    body = first_time_config(client, app_dirs, ("volumeid:?uuid=1a2b3c4d", "/Fotos"))
+
+    assert body["config"]["paths"]["library"] == str(Path("E:/Fotos"))
+
+
+def test_get_config_offers_every_root_when_there_is_more_than_one(client, app_dirs) -> None:
+    body = first_time_config(
+        client,
+        app_dirs,
+        ("volumeid:?path=D:/", "/Fotos"),
+        ("volumeid:?path=E:/", "/Videos"),
+        ("volumeid:?uuid=ffffffff", "/Ausente"),
+    )
+
+    assert body["config"]["paths"]["library"] == ""
+    assert body["library_options"] == [str(Path("D:/Fotos")), str(Path("E:/Videos"))]
+
+
+def test_get_config_has_no_options_without_a_collection_root(client, app_dirs) -> None:
+    assert first_time_config(client, app_dirs)["library_options"] == []
+
+
+def test_get_config_has_no_options_when_the_database_is_missing(client, app_dirs) -> None:
+    write_digikamrc(app_dirs / "localappdata", db_folder=f"{(app_dirs / 'nada').as_posix()}/")
+    assert client.get("/api/config").json()["library_options"] == []
+
+
+def test_get_config_keeps_a_library_that_is_already_set(client, app_dirs) -> None:
+    database = digikam_with_roots(app_dirs / "banco", ("volumeid:?path=D:/", "/Fotos"))
+    config.save_config(
+        config.AppConfig(
+            digikam=config.DigikamConfig(database=str(database)),
+            paths=config.PathsConfig(library="C:/Minha/Biblioteca"),
+        )
+    )
+
+    body = client.get("/api/config").json()
+
+    assert body["saved"] is True
+    assert body["config"]["paths"]["library"] == "C:/Minha/Biblioteca"
+    assert body["library_options"] == []
+
+
+def test_get_config_suggests_the_library_when_the_saved_one_is_empty(client, app_dirs) -> None:
+    database = digikam_with_roots(app_dirs / "banco", ("volumeid:?path=D:/", "/Fotos"))
+    config.save_config(config.AppConfig(digikam=config.DigikamConfig(database=str(database))))
+
+    body = client.get("/api/config").json()
+
+    assert body["saved"] is True
+    assert body["config"]["paths"]["library"] == str(Path("D:/Fotos"))
 
 
 def test_models_route_asks_the_backend_to_call_the_server(make_client) -> None:

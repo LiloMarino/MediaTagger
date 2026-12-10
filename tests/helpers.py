@@ -1,6 +1,8 @@
 """Constantes e montadores de dados sintéticos dos testes."""
 
 import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 PORT = 8765
@@ -8,17 +10,88 @@ BASE_URL = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE_URL}
 
 
-def create_digikam_db(path: Path, *, version: str | None = "13", wal: bool = False) -> Path:
-    """Um banco do digiKam mínimo: só a tabela Settings, com a DBVersion."""
+DIGIKAM_SCHEMA = """
+CREATE TABLE AlbumRoots (id INTEGER PRIMARY KEY, label TEXT, status INTEGER NOT NULL,
+    type INTEGER NOT NULL, identifier TEXT, specificPath TEXT, caseSensitivity INTEGER,
+    UNIQUE(identifier, specificPath));
+CREATE TABLE Albums (id INTEGER PRIMARY KEY, albumRoot INTEGER NOT NULL,
+    relativePath TEXT NOT NULL, date DATE, caption TEXT, collection TEXT, icon INTEGER,
+    modificationDate DATETIME, UNIQUE(albumRoot, relativePath));
+CREATE TABLE Images (id INTEGER PRIMARY KEY, album INTEGER, name TEXT NOT NULL,
+    status INTEGER NOT NULL, category INTEGER NOT NULL, modificationDate DATETIME,
+    fileSize INTEGER, uniqueHash TEXT, manualOrder INTEGER, UNIQUE (album, name));
+CREATE TABLE Tags (id INTEGER PRIMARY KEY, pid INTEGER, name TEXT NOT NULL, icon INTEGER,
+    iconkde TEXT, UNIQUE (name, pid));
+CREATE TABLE ImageTags (imageid INTEGER NOT NULL, tagid INTEGER NOT NULL,
+    UNIQUE (imageid, tagid));
+CREATE TABLE TagProperties (tagid INTEGER, property TEXT, value TEXT);
+CREATE TABLE Settings (keyword TEXT NOT NULL UNIQUE, value TEXT);
+"""
+
+
+def create_digikam_db(path: Path, *, version: str | None = "16", wal: bool = False) -> Path:
+    """Um banco do digiKam mínimo, com o esquema das tabelas que o app lê e a DBVersion."""
     connection = sqlite3.connect(path)
     if wal:
         connection.execute("PRAGMA journal_mode=WAL")
-    connection.execute("CREATE TABLE Settings (keyword TEXT NOT NULL UNIQUE, value TEXT)")
+    connection.executescript(DIGIKAM_SCHEMA)
     if version is not None:
         connection.execute("INSERT INTO Settings VALUES ('DBVersion', ?)", (version,))
     connection.commit()
     connection.close()
     return path
+
+
+@contextmanager
+def digikam_connection(path: Path) -> Iterator[sqlite3.Connection]:
+    """Abre o banco sintético para escrita e grava ao sair."""
+    with closing(sqlite3.connect(path)) as connection:
+        yield connection
+        connection.commit()
+
+
+def add_tag(
+    connection: sqlite3.Connection, tag_id: int, pid: int, name: str, *properties: str
+) -> None:
+    connection.execute("INSERT INTO Tags (id, pid, name) VALUES (?, ?, ?)", (tag_id, pid, name))
+    connection.executemany(
+        "INSERT INTO TagProperties (tagid, property) VALUES (?, ?)",
+        [(tag_id, prop) for prop in properties],
+    )
+
+
+def add_root(connection: sqlite3.Connection, root_id: int, identifier: str, path: str) -> None:
+    connection.execute(
+        "INSERT INTO AlbumRoots (id, status, type, identifier, specificPath) "
+        "VALUES (?, 0, 1, ?, ?)",
+        (root_id, identifier, path),
+    )
+
+
+def add_album(connection: sqlite3.Connection, album_id: int, root_id: int, relative: str) -> None:
+    connection.execute(
+        "INSERT INTO Albums (id, albumRoot, relativePath) VALUES (?, ?, ?)",
+        (album_id, root_id, relative),
+    )
+
+
+def add_image(
+    connection: sqlite3.Connection,
+    image_id: int,
+    album_id: int,
+    name: str,
+    *tag_ids: int,
+    status: int = 1,
+    category: int = 1,
+) -> None:
+    connection.execute(
+        "INSERT INTO Images (id, album, name, status, category) VALUES (?, ?, ?, ?, ?)",
+        (image_id, album_id, name, status, category),
+    )
+    connection.executemany(
+        "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)",
+        [(image_id, tag_id) for tag_id in tag_ids],
+    )
 
 
 def write_digikamrc(
