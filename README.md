@@ -4,7 +4,7 @@ App local para Windows que rotula foto e vídeo com um modelo de visão rodando 
 
 O modelo roda num servidor local, como o [LM Studio](https://lmstudio.ai/) ou o [Ollama](https://ollama.com/), então nenhuma foto sai do computador. As tags vão para sidecars XMP, que o digiKam lê, e a mídia original nunca é editada. O porquê de cada escolha está em [`DECISIONS.md`](DECISIONS.md); o que falta fazer, em [`ROADMAP.md`](ROADMAP.md).
 
-> **Estado hoje:** o M1 está pronto: a Avaliação mede o quanto o modelo acerta as tags nas fotos do acervo que já está rotulado, antes de qualquer arquivo ser tocado. O M2 vem a seguir.
+> **Estado hoje:** o caminho inteiro, da pasta de entrada à Biblioteca, roda nas telas do app. O guia de uso, com cada situação num diagrama, está em [`docs/flow.md`](docs/flow.md).
 
 ## Para quem é
 
@@ -35,6 +35,8 @@ Tudo acontece nas telas do app:
 3. **Revisão** mostra uma grade por evento e por tag, para aprovar em lote, trocar tag ou rejeitar.
 4. **Aplicar** mostra a prévia do que vai mudar e, com a sua confirmação, grava o sidecar XMP de cada mídia aprovada, ainda na pasta de entrada, e depois move o sidecar e a mídia para a Biblioteca, na pasta do ano. Quando o digiKam acha a mídia, importa as tags do sidecar.
 5. **Conferir** olha no banco do digiKam se cada mídia chegou com as tags.
+
+O passo a passo, com as três situações (mídia sem organização, mídia misturada com o que já está na Biblioteca e só mídia nova), está em [`docs/flow.md`](docs/flow.md).
 
 Fora do fluxo, a **Avaliação** mede o modelo nas fotos que já têm tag, o **Histórico** desfaz uma execução inteira, e a **Configuração** e o **Diagnóstico** cuidam da primeira vez.
 
