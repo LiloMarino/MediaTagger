@@ -21,7 +21,6 @@
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
-| [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | M2 | — | Médio | Bom | ⏳ |
 | [**F9**](#f9) | Feature | Tela de revisão | M2 | — | Alto | Bom | ⏳ |
 | [**F10**](#f10) | Feature | Gravar os sidecars | M2 | — | Médio | Bom | ⏳ |
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | Médio | Bom | ⏳ |
@@ -40,7 +39,7 @@
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | Baixo | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (17 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (18 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +59,7 @@
 | [**F5**](#f5) | Feature | Inventário com cache retomável | M2 | — | — | — | ✅ |
 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | M2 | — | — | — | ✅ |
 | [**F7**](#f7) | Feature | Classificação em lote | M2 | — | — | — | ✅ |
+| [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 
 </details>
@@ -72,7 +72,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | M2 · 5º | 7 | Médio | Bom | ⏳ |
+| [**F9**](#f9) | Feature | Tela de revisão | M2 · 6º | 6 | Alto | Bom | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 7 | Baixo | Excelente | ⏳ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 · 11º | 0 | Baixo | Excelente | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
@@ -103,7 +103,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 4/12 concluídos
+> **Progresso:** 5/12 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@
 | 2 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | — | ✅ Concluído |
 | 3 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | — | ✅ Concluído |
 | 4 | [**F7**](#f7) | Feature | Classificação em lote | — | ✅ Concluído |
-| 5 | [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | [F7](#f7) | ⏳ Pendente |
+| 5 | [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | — | ✅ Concluído |
 | 6 | [**F9**](#f9) | Feature | Tela de revisão | [F6](#f6), [F8](#f8) | ⏳ Pendente |
 | 7 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | — | ⏳ Pendente |
 | 8 | [**F10**](#f10) | Feature | Gravar os sidecars | [F9](#f9), [F12](#f12), [F22](#f22) | ⏳ Pendente |
@@ -162,7 +162,6 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F8** | Feature | Eventos pelo tempo, com nome sugerido | N1 | D5 | M2 | [F7](#f7) | Médio | Médio | Médio | Bom |
 | **F9** | Feature | Tela de revisão | N1 | D6 | M2 | [F6](#f6), [F8](#f8) | Alto | Médio | Alto | Bom |
 | **F10** | Feature | Gravar os sidecars | N1 | D3, D9, D7 | M2 | [F9](#f9), [F12](#f12), [F22](#f22) | Médio | Médio | Alto | Bom |
 | **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 | [F10](#f10) | Médio | Médio | Alto | Bom |
@@ -172,9 +171,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 | — | Baixo | Baixo | Médio | Excelente |
-
-<a id="f8"></a>
-**F8 — Eventos pelo tempo, com nome sugerido.** No fim da classificação em lote (F7), as fotos são agrupadas pela data da F5: uma sequência sem intervalo maior que o limite (3 h para começar, configurável) é um evento, e um grupo com menos de 5 fotos (configurável) fica como fotos avulsas. Para cada evento, uma chamada ao modelo leva um mosaico de até 9 miniaturas e a lista dos tipos de evento que já existem na árvore (os filhos do ramo de eventos escolhido na configuração), e pede um tipo da lista ou "novo", com um nome sugerido. O nome é só sugestão: a tag nova nasce aprovada na revisão (D5). Gatilho: depois da F7.
 
 <a id="f9"></a>
 **F9 — Tela de revisão.** A tela Revisão mostra uma grade agrupada por evento e, fora dos eventos, pela tag sugerida, com a miniatura (F5) e as tags sugeridas. As duplicatas não passam por aqui: as marcadas saem da entrada na F22, e a que fica desmarcada lá segue como mídia comum. As ações: aprovar o grupo inteiro; trocar ou acrescentar tag em várias mídias de uma vez, com busca na árvore; aprovar o nome de um evento novo; rejeitar uma mídia. Tudo vira um rascunho no cache, e nada toca arquivo até a gravação (F10). Uma mídia revisada guarda a marca do que foi revisto: se uma nova classificação mudar a sugestão, ela volta para a fila. A grade carrega sob demanda, para uma entrada de milhares de mídias abrir rápido (D6). Gatilho: depois da F8.
@@ -263,6 +259,7 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 | **F5** | Feature | Inventário com cache retomável | N1 | D6, D7 | M2 |
 | **F6** | Feature | Duplicatas, exatas e perceptuais | N1, N2 | — | M2 |
 | **F7** | Feature | Classificação em lote | N1 | D7 | M2 |
+| **F8** | Feature | Eventos pelo tempo, com nome sugerido | N1 | D5 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 
 <a id="f1"></a>
@@ -285,6 +282,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f7"></a>
 **F7 — Classificação em lote.** Na tela Classificação, um botão roda a F3, em segundo plano (D7), em todas as fotos do inventário que ainda não têm resposta, e grava cada resposta no cache assim que ela chega. Parar e rodar de novo continua de onde parou. Dois limites opcionais deixam o lote rodar de madrugada sem passar da hora: um número máximo de mídias e um horário para parar. As duplicatas marcadas pela F6 são puladas. Uma resposta inválida fica registrada como falha, e a mídia vai para a revisão. Gatilho: depois da F6.
+
+<a id="f8"></a>
+**F8 — Eventos pelo tempo, com nome sugerido.** No fim da classificação em lote (F7), as fotos são agrupadas pela data da F5: uma sequência sem intervalo maior que o limite (3 h para começar, configurável) é um evento, e um grupo com menos de 5 fotos (configurável) fica como fotos avulsas. Para cada evento, uma chamada ao modelo leva um mosaico de até 9 miniaturas e a lista dos tipos de evento que já existem na árvore (os filhos do ramo de eventos escolhido na configuração), e pede um tipo da lista ou "novo", com um nome sugerido. O nome é só sugestão: a tag nova nasce aprovada na revisão (D5). Gatilho: depois da F7.
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
