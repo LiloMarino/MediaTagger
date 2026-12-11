@@ -64,6 +64,40 @@ def test_an_existing_destination_is_never_overwritten(tmp_path: Path) -> None:
     assert (source.read_bytes(), destination.read_bytes()) == (b"novo", b"antigo")
 
 
+def test_a_destination_with_the_same_content_is_reported_as_the_same_media(
+    tmp_path: Path,
+) -> None:
+    source = write(tmp_path / "entrada" / "a.jpg", b"igual")
+    destination = write(tmp_path / "biblioteca" / "a.jpg", b"igual")
+
+    result = move_file(str(source), str(destination))
+
+    assert (result.status, result.collision) == ("skipped", "same_content")
+    assert result.reason is not None and "mesmo conteúdo" in result.reason
+    assert (source.read_bytes(), destination.read_bytes()) == (b"igual", b"igual")
+
+
+def test_a_destination_with_other_content_is_reported_as_a_different_media(
+    tmp_path: Path,
+) -> None:
+    source = write(tmp_path / "entrada" / "a.jpg", b"novo")
+    destination = write(tmp_path / "biblioteca" / "a.jpg", b"antigo")
+
+    result = move_file(str(source), str(destination))
+
+    assert (result.status, result.collision) == ("skipped", "different_content")
+    assert result.reason is not None and "outro conteúdo" in result.reason
+    assert (source.read_bytes(), destination.read_bytes()) == (b"novo", b"antigo")
+
+
+def test_a_free_destination_has_no_collision(tmp_path: Path) -> None:
+    source = write(tmp_path / "entrada" / "a.jpg", b"novo")
+
+    result = move_file(str(source), str(tmp_path / "biblioteca" / "a.jpg"))
+
+    assert (result.status, result.collision) == ("done", None)
+
+
 def test_a_missing_source_fails_with_the_reason(tmp_path: Path) -> None:
     result = move_file(str(tmp_path / "nada.jpg"), str(tmp_path / "duplicatas" / "nada.jpg"))
 

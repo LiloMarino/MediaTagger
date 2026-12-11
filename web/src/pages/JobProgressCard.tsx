@@ -37,11 +37,11 @@ const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stoppi
     stopping:
       'Parando: a mudança termina o arquivo em curso, e as marcadas que sobrarem seguem na prévia.',
   },
-  write_sidecars: {
-    title: 'Gravando sidecars',
-    running: 'A gravação segue em segundo plano. Dá para sair desta tela.',
+  apply: {
+    title: 'Aplicando a revisão',
+    running: 'A aplicação segue em segundo plano. Dá para sair desta tela.',
     stopping:
-      'Parando: a gravação termina o sidecar em curso, e o que sobrar segue na prévia.',
+      'Parando: a aplicação termina o arquivo em curso, e o que sobrar segue na prévia.',
   },
   undo: {
     title: 'Desfazendo',

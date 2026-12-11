@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from ..config import AppConfig
@@ -20,7 +20,7 @@ from .dates import DateSource, resolve_date
 from .duplicates import PHASE_DUPLICATES, DuplicateSummary, refresh_marks, summarize_duplicates
 from .fingerprint import describe_failure, fingerprint_image, fingerprint_video
 from .library import sync_library
-from .models import InventoryItem
+from .models import DuplicateMark, InventoryItem
 from .photo import decode_photo, make_thumbnail
 from .thumbnails import thumbnail_path, write_thumbnail
 
@@ -188,6 +188,16 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
             taken = resolve_date(os.path.basename(file.path), file.mtime_ns, exif_date)
             item.taken_at = taken.value
             item.date_source = taken.source
+        session.commit()
+
+
+def mark_moved(database: StateDatabase, item_id: int) -> None:
+    """A mídia que saiu da entrada fica ausente no inventário e perde a marca de duplicata."""
+    with database.session() as session:
+        session.execute(
+            update(InventoryItem).where(InventoryItem.id == item_id).values(missing=True)
+        )
+        session.execute(delete(DuplicateMark).where(DuplicateMark.item_id == item_id))
         session.commit()
 
 

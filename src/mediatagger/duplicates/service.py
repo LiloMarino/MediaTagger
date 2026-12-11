@@ -3,27 +3,21 @@
 import hashlib
 import json
 import os
-import sqlite3
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import AppConfig
-from ..digikam.db import read_library
+from ..folders import resolve_destination_folder
 from ..inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
-from ..inventory.service import relative_to_inbox
+from ..inventory.service import mark_moved, relative_to_inbox
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
 from ..mediafiles import MediaKind, media_kind
 from ..state import StateDatabase
-
-
-class DuplicatesFolderError(Exception):
-    """A pasta de duplicatas não serve; a mensagem é o motivo que a tela mostra."""
 
 
 class DuplicateMoveItem(BaseModel):
@@ -60,56 +54,6 @@ class DuplicatesPreviewChanged(BaseModel):
     preview: DuplicateMovePreview
 
 
-def _nested(first: str, second: str) -> bool:
-    """`first` é `second` ou está dentro dele."""
-    try:
-        return os.path.commonpath([first, second]) == second
-    except ValueError:
-        return False
-
-
-def _overlap(first: str, second: str) -> bool:
-    return _nested(first, second) or _nested(second, first)
-
-
-def _normalized(path: str) -> str:
-    return os.path.normcase(os.path.realpath(path))
-
-
-def _collection_roots(database: str) -> list[str]:
-    try:
-        library = read_library(Path(database), with_items=False)
-    except (sqlite3.Error, OSError) as error:
-        raise DuplicatesFolderError(
-            f"Não foi possível ler o banco do digiKam para conferir a pasta de duplicatas: {error}."
-        ) from error
-    return [str(root.path) for root in library.roots if root.path is not None]
-
-
-def resolve_destination_folder(config: AppConfig) -> str:
-    """A pasta de duplicatas da configuração, conferida: fora da entrada, da Biblioteca e de
-    toda raiz da coleção do digiKam (a pasta e as outras não se contêm)."""
-    configured = config.paths.duplicates.strip()
-    if not configured:
-        raise DuplicatesFolderError("Escolha a pasta de duplicatas na Configuração.")
-    folder = os.path.normpath(configured)
-    target = _normalized(folder)
-
-    protected = [("a pasta de entrada", config.paths.inbox), ("a Biblioteca", config.paths.library)]
-    if config.digikam.database.strip():
-        protected += [
-            ("uma raiz da coleção do digiKam", root)
-            for root in _collection_roots(config.digikam.database)
-        ]
-    for label, other in protected:
-        if other.strip() and _overlap(target, _normalized(other)):
-            raise DuplicatesFolderError(
-                f"A pasta de duplicatas precisa ficar fora de {label}: ela não pode estar "
-                "dentro dela nem conter ela."
-            )
-    return folder
-
-
 def _fingerprint(folder: str, items: Sequence[DuplicateMoveItem]) -> str:
     content = {
         "destination_folder": folder,
@@ -123,7 +67,7 @@ def _fingerprint(folder: str, items: Sequence[DuplicateMoveItem]) -> str:
 def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
     """Cada mídia marcada e presente na entrada, com o original e o destino dela."""
     inbox = config.paths.inbox
-    folder = resolve_destination_folder(config)
+    folder = resolve_destination_folder(config, config.paths.duplicates, "de duplicatas")
     prefix = os.path.join(os.path.normpath(inbox), "")
     rows = session.execute(
         select(DuplicateMark, InventoryItem)
@@ -192,16 +136,6 @@ def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
         session.commit()
 
 
-def _mark_moved(database: StateDatabase, item_id: int) -> None:
-    """A mídia que saiu da entrada fica ausente no inventário e perde a marca."""
-    with database.session() as session:
-        session.execute(
-            update(InventoryItem).where(InventoryItem.id == item_id).values(missing=True)
-        )
-        session.execute(delete(DuplicateMark).where(DuplicateMark.item_id == item_id))
-        session.commit()
-
-
 def make_move_work(
     database: StateDatabase,
     run_id: int,
@@ -224,7 +158,7 @@ def make_move_work(
                     return
                 result = journal.move_with_sidecar(run_id, item.path, item.destination)
                 if result.status == "done":
-                    _mark_moved(database, item.item_id)
+                    mark_moved(database, item.item_id)
                 done += 1
                 context.advance(done)
             journal.finish_run(run_id, "done")

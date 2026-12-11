@@ -26,6 +26,7 @@ const configSchema = z.object({
     inbox: z.string().trim(),
     library: z.string().trim(),
     duplicates: z.string().trim(),
+    rejected: z.string().trim(),
   }),
   model: z.object({
     base_url: z
@@ -182,6 +183,20 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
                   value={field.value}
                   onChange={field.onChange}
                   error={errors.paths?.duplicates?.message}
+                />
+              )}
+            />
+            <Controller
+              name="paths.rejected"
+              control={control}
+              render={({ field }) => (
+                <PathField
+                  label="Pasta de rejeitadas"
+                  description="Para onde vão as fotos que você rejeita na Revisão quando aplica. Vazia, elas ficam na entrada. Precisa ficar fora da pasta de entrada, da Biblioteca e da coleção do digiKam."
+                  kind="folder"
+                  value={field.value}
+                  onChange={field.onChange}
+                  error={errors.paths?.rejected?.message}
                 />
               )}
             />

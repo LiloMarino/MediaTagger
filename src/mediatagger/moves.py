@@ -14,6 +14,8 @@ HASH_CHUNK_BYTES = 1024 * 1024
 PART_SUFFIX = ".part"
 
 MoveStatus = Literal["done", "skipped", "failed"]
+# O que o destino que já existe tem em relação à origem: o mesmo conteúdo ou outro.
+Collision = Literal["same_content", "different_content"]
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,8 @@ class MoveResult:
     reason: str | None = None
     # O SHA-256 do arquivo que foi (ou ia ser) movido.
     sha256: str | None = None
+    # Preenchido quando o destino já existia.
+    collision: Collision | None = None
 
 
 class _CopyMismatchError(Exception):
@@ -35,6 +39,24 @@ def sha256_of(path: str) -> str:
         while chunk := file.read(HASH_CHUNK_BYTES):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def collision_of(source: str, destination: str) -> Collision | None:
+    """`None` quando o destino não existe; senão, se o que ele tem é o mesmo conteúdo da origem
+    (o SHA-256 dos dois) ou outro."""
+    if not os.path.lexists(destination):
+        return None
+    try:
+        same = sha256_of(source) == sha256_of(destination)
+    except OSError:
+        return "different_content"
+    return "same_content" if same else "different_content"
+
+
+COLLISION_REASONS: dict[Collision, str] = {
+    "same_content": "O destino já existe com o mesmo conteúdo; nada foi sobrescrito.",
+    "different_content": "O destino já existe com outro conteúdo; nada foi sobrescrito.",
+}
 
 
 def _existing_ancestor(path: str) -> str:
@@ -72,12 +94,13 @@ def _copy_verified_then_remove(source: str, destination: str, digest: str) -> No
 
 def move_file(source: str, destination: str) -> MoveResult:
     """Move `source` para `destination`, criando as pastas do destino. Destino que já existe
-    nunca é sobrescrito: a operação é pulada com o motivo. A pasta de origem que fica vazia fica
-    onde está."""
+    nunca é sobrescrito: a operação é pulada, e o resultado diz se o destino tem o mesmo
+    conteúdo. A pasta de origem que fica vazia fica onde está."""
     if not os.path.lexists(source):
         return MoveResult("failed", "O arquivo de origem não existe.")
-    if os.path.lexists(destination):
-        return MoveResult("skipped", "O destino já existe; nada foi sobrescrito.")
+    collision = collision_of(source, destination)
+    if collision is not None:
+        return MoveResult("skipped", COLLISION_REASONS[collision], collision=collision)
     digest: str | None = None
     try:
         digest = sha256_of(source)

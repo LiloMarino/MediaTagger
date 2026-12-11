@@ -49,6 +49,9 @@ class PathsConfig(ConfigModel):
     library: str = ""
     # Para onde vão as duplicatas que saem da entrada: fora dela, da Biblioteca e da coleção.
     duplicates: str = ""
+    # Para onde vão as fotos rejeitadas na revisão; vazio, elas ficam na entrada. Mesmas regras da
+    # pasta de duplicatas: fora da entrada, da Biblioteca e da coleção.
+    rejected: str = ""
 
 
 class ModelConfig(ConfigModel):

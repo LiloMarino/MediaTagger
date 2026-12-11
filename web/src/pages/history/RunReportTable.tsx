@@ -19,7 +19,8 @@ type RunReportTableProps = {
 }
 
 // O relatório de uma execução: as operações puladas, as que falharam e as que ficaram pendentes,
-// cada uma com o motivo, e os sidecars gravados com o resultado de cada um.
+// cada uma com o motivo, e, na aplicação da revisão, os sidecars gravados e as mídias levadas ao
+// destino com o resultado de cada um.
 export function RunReportTable({ runId }: RunReportTableProps) {
   const { data: report, error } = useRunReport(runId)
 
@@ -31,7 +32,9 @@ export function RunReportTable({ runId }: RunReportTableProps) {
     )
   }
   if (!report) return <Skeleton className="h-16 w-full" />
-  const rows = [...report.issues, ...report.written].sort((first, second) => first.id - second.id)
+  const rows = [...report.issues, ...report.written, ...report.moved].sort(
+    (first, second) => first.id - second.id,
+  )
   if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">Nenhuma operação pulada ou com falha.</p>
@@ -60,7 +63,10 @@ export function RunReportTable({ runId }: RunReportTableProps) {
                 <Badge variant={status.variant}>{status.label}</Badge>
               </TableCell>
               <TableCell className="whitespace-normal">
-                {row.reason ?? 'Começou e não terminou: o desfazer confere o disco.'}
+                {row.reason ??
+                  (row.status === 'done'
+                    ? `Movida para ${row.destination}`
+                    : 'Começou e não terminou: o desfazer confere o disco.')}
               </TableCell>
             </TableRow>
           )

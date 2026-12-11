@@ -13,7 +13,7 @@ from . import llm
 from .browse import BrowseError, BrowseKind, BrowseListing, list_directory
 from .config import DEFAULT_PROMPT, AppConfig, ConfigError
 from .diagnostics import DiagnosticsReport, run_diagnostics
-from .digikam.db import DigikamLibrary, read_library
+from .digikam.db import DigikamLibrary, collection_roots, read_library
 from .digikamrc import read_database_file
 from .jobs import JobInfo, JobRunner
 from .media import MediaError, jpeg_data_url, prepare_image
@@ -94,20 +94,21 @@ def get_health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-def collection_roots(database: str) -> list[str]:
+def readable_collection_roots(database: str) -> list[str]:
     """As pastas das raízes da coleção, lidas do banco; vazio se o banco não abre."""
     if not database.strip():
         return []
     try:
-        library = read_library(Path(database), with_items=False)
+        return collection_roots(Path(database))
     except (sqlite3.Error, OSError):
         return []
-    return [str(root.path) for root in library.roots if root.path is not None]
 
 
 def with_library_suggestion(config: AppConfig, saved: bool) -> ConfigResponse:
     """Com a Biblioteca vazia, as raízes da coleção viram opções; uma raiz só já vem preenchida."""
-    options = [] if config.paths.library.strip() else collection_roots(config.digikam.database)
+    options = (
+        [] if config.paths.library.strip() else readable_collection_roots(config.digikam.database)
+    )
     if len(options) == 1:
         config.paths.library = options[0]
     return ConfigResponse(

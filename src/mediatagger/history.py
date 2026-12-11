@@ -65,13 +65,15 @@ class OperationInfo(BaseModel):
 
 
 class JournalRunReport(BaseModel):
-    """O relatório da execução: as operações que não foram feitas, com o motivo, e as gravações
-    de sidecar feitas, uma a uma."""
+    """O relatório da execução: as operações que não foram feitas, com o motivo, e, na aplicação
+    da revisão, as gravações de sidecar e as mídias levadas ao destino, uma a uma."""
 
     run: JournalRunInfo
     issues: list[OperationInfo]
     # Cada sidecar gravado: a lista que a tela mostra para conferir o que a execução escreveu.
     written: list[OperationInfo]
+    # Cada mídia que a aplicação da revisão levou ao destino.
+    moved: list[OperationInfo]
 
 
 class UndoStepInfo(BaseModel):
@@ -203,6 +205,11 @@ def get_run_report(run_id: int, database: Database) -> JournalRunReport:
             issues=[info for info in infos if info.status in ("skipped", "failed", "pending")],
             written=[
                 info for info in infos if info.role == "sidecar_write" and info.status == "done"
+            ],
+            moved=[
+                info
+                for info in infos
+                if run.kind == "apply" and info.role == "media" and info.status == "done"
             ],
         )
 

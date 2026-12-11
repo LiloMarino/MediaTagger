@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import shutil
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -18,10 +18,10 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .config import state_dir
 from .jobs import JobContext, Work
-from .moves import PART_SUFFIX, MoveResult, move_file, sha256_of
+from .moves import COLLISION_REASONS, PART_SUFFIX, MoveResult, collision_of, move_file, sha256_of
 from .state import Base, StateDatabase, UtcDateTime, utc_now
 
-RunKind = Literal["move_duplicates", "write_sidecars", "undo"]
+RunKind = Literal["move_duplicates", "apply", "undo"]
 RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
 OperationStatus = Literal["pending", "done", "skipped", "failed"]
 # `sidecar_write` é a gravação de tags num sidecar: a origem e o destino são o próprio sidecar.
@@ -269,14 +269,13 @@ class Journal:
         sidecar_destination = destination + SIDECAR_SUFFIX
         has_sidecar = os.path.isfile(sidecar_source)
 
-        occupied = None
-        if os.path.lexists(destination):
-            occupied = "O destino já existe; nada foi sobrescrito."
-        elif has_sidecar and os.path.lexists(sidecar_destination):
+        collision = collision_of(source, destination)
+        occupied = None if collision is None else COLLISION_REASONS[collision]
+        if occupied is None and has_sidecar and os.path.lexists(sidecar_destination):
             occupied = "O sidecar já existe no destino; nada foi sobrescrito."
         if occupied is not None:
             self.record_skip(run_id, "media", source, destination, occupied)
-            return MoveResult("skipped", occupied)
+            return MoveResult("skipped", occupied, collision=collision)
 
         sidecar_id: int | None = None
         if has_sidecar:
@@ -410,10 +409,18 @@ def classify_sidecar_undo(
     return "restore_sidecar" if backup_exists else "backup_missing"
 
 
-def classify_operation(operation: JournalOperation) -> UndoAction:
+def classify_operation(
+    operation: JournalOperation, moved_sidecars: Mapping[str, str] | None = None
+) -> UndoAction:
+    """`moved_sidecars` diz onde está agora o sidecar que a mesma execução levou para outra pasta
+    (origem -> destino): a gravação de tags nele é conferida lá, de onde o desfazer o traz de
+    volta antes de restaurá-lo."""
     if operation.role == "sidecar_write":
+        location = operation.destination
+        if not os.path.lexists(location) and location in (moved_sidecars or {}):
+            location = (moved_sidecars or {})[location]
         return classify_sidecar_undo(
-            operation.destination, operation.status, operation.sha256, operation.backup_path
+            location, operation.status, operation.sha256, operation.backup_path
         )
     return classify_undo(operation.destination, operation.source)
 
@@ -461,6 +468,11 @@ def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
     operations = undoable_operations(session, run_id)
     if not operations:
         raise UndoError("Não há nada a desfazer nesta execução.")
+    moved_sidecars = {
+        operation.source: operation.destination
+        for operation in operations
+        if operation.role == "sidecar" and operation.status == "done"
+    }
     return [
         UndoStep(
             operation.id,
@@ -468,7 +480,7 @@ def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
             operation.source,
             operation.destination,
             operation.status,
-            classify_operation(operation),
+            classify_operation(operation, moved_sidecars),
             operation.sha256,
             operation.backup_path,
         )

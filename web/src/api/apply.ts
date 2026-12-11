@@ -5,19 +5,20 @@ import type { components } from '@/api/schema'
 import { ApiError, apiFetch } from './client'
 import type { JobInfo } from './jobs'
 
-export type SidecarPreview = components['schemas']['SidecarPreview']
-export type SidecarTagCount = SidecarPreview['tags'][number]
-type SidecarsPreviewChanged = components['schemas']['SidecarsPreviewChanged']
-type WriteSidecarsRequest = components['schemas']['WriteSidecarsRequest']
+export type ApplyPreview = components['schemas']['ApplyPreview']
+export type SidecarTagCount = ApplyPreview['sidecars']['tags'][number]
+export type ApplyCheck = components['schemas']['ApplyCheck']
+type ApplyPreviewChanged = components['schemas']['ApplyPreviewChanged']
+type ApplyRequest = components['schemas']['ApplyRequest']
 
-const PREVIEW_KEY = ['apply', 'sidecars', 'preview']
+const PREVIEW_KEY = ['apply', 'preview']
 
 // A prévia é uma consulta que muda de valor só quando a execução a invalida: o foco da janela não
 // a refaz debaixo de quem está conferindo.
-export function useSidecarsPreview(enabled: boolean) {
+export function useApplyPreview(enabled: boolean) {
   return useQuery({
     queryKey: PREVIEW_KEY,
-    queryFn: () => apiFetch<SidecarPreview>('/apply/sidecars/preview', { method: 'POST' }),
+    queryFn: () => apiFetch<ApplyPreview>('/apply/preview', { method: 'POST' }),
     enabled,
     refetchOnWindowFocus: false,
     retry: false,
@@ -25,17 +26,20 @@ export function useSidecarsPreview(enabled: boolean) {
 }
 
 // A prévia nova que a 409 traz quando a prévia vista já não vale; `null` em qualquer outro erro.
-function changedPreview(error: Error): SidecarPreview | null {
+function changedPreview(error: Error): ApplyPreview | null {
   if (!(error instanceof ApiError) || error.status !== 409) return null
-  const body = error.body as Partial<SidecarsPreviewChanged> | undefined
+  const body = error.body as Partial<ApplyPreviewChanged> | undefined
   return body?.preview ?? null
 }
 
-export function useWriteSidecars() {
+export function useApply() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (request: WriteSidecarsRequest) =>
-      apiFetch<JobInfo>('/apply/sidecars', { method: 'POST', body: JSON.stringify(request) }),
+    mutationFn: (request: ApplyRequest) =>
+      apiFetch<JobInfo>('/apply', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
     onSuccess: () =>
       Promise.all(
         ['apply', 'jobs', 'history'].map((key) =>
@@ -49,6 +53,14 @@ export function useWriteSidecars() {
   })
 }
 
-export function isSidecarsPreviewChanged(error: Error | null): boolean {
+export function isApplyPreviewChanged(error: Error | null): boolean {
   return error !== null && changedPreview(error) !== null
+}
+
+// A conferência lê um snapshot novo do banco do digiKam a cada pedido: só roda quando a pessoa
+// aperta o botão.
+export function useApplyCheck() {
+  return useMutation({
+    mutationFn: () => apiFetch<ApplyCheck>('/apply/check'),
+  })
 }

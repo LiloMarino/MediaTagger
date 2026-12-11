@@ -2,6 +2,7 @@ import hashlib
 import json
 import shutil
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -9,15 +10,16 @@ import pytest
 from fastapi.testclient import TestClient
 
 from helpers import ORIGIN
-from mediatagger.config import state_dir
+from mediatagger.config import load_config, save_config, state_dir
+from mediatagger.inventory.models import InventoryItem
 from mediatagger.journal import JournalOperation, classify_sidecar_undo
 from mediatagger.xmp import ExifTool, ExifToolOutput, XmpError, create_sidecar
 from test_review import PRAIA, SERRA, Review, make_inbox
 
 pytestmark = pytest.mark.skipif(shutil.which("exiftool") is None, reason="sem exiftool")
 
-PREVIEW = "/api/apply/sidecars/preview"
-WRITE = "/api/apply/sidecars"
+PREVIEW = "/api/apply/preview"
+WRITE = "/api/apply"
 RUNS = "/api/history/runs"
 LIST_FIELDS = (
     "XMP-digiKam:TagsList",
@@ -48,9 +50,21 @@ class SpyTool:
         self.real.close()
 
 
+TAKEN_AT = datetime(2024, 6, 15, 10, 0)
+
+
+def make_review(client: TestClient, root: Path) -> Review:
+    """A revisão sintética com a Biblioteca configurada em `Biblioteca`, ao lado da entrada."""
+    inbox = make_inbox(root)
+    config = load_config()
+    config.paths.library = str(root / "Biblioteca")
+    save_config(config)
+    return Review(client, inbox)
+
+
 @pytest.fixture
 def review(client: TestClient, app_dirs: Path) -> Review:
-    return Review(client, make_inbox(app_dirs))
+    return make_review(client, app_dirs)
 
 
 def sha(path: Path) -> str:
@@ -65,8 +79,26 @@ def sidecar_of(review: Review, name: str) -> Path:
     return Path(f"{media_of(review, name)}.xmp")
 
 
-def approved(review: Review, name: str, tags: list[str]) -> int:
+def library_of(review: Review, name: str, year: int = 2024) -> Path:
+    """Onde a mídia fica depois de aplicar: a pasta do ano na Biblioteca, com o nome de chegada."""
+    return Path(load_config().paths.library) / str(year) / Path(name).name
+
+
+def library_sidecar_of(review: Review, name: str, year: int = 2024) -> Path:
+    return Path(f"{library_of(review, name, year)}.xmp")
+
+
+def set_taken_at(review: Review, item: int, taken_at: datetime) -> None:
+    with review.database.session() as session:
+        row = session.get(InventoryItem, item)
+        assert row is not None
+        row.taken_at = taken_at
+        session.commit()
+
+
+def approved(review: Review, name: str, tags: list[str], taken_at: datetime = TAKEN_AT) -> int:
     item = review.photo(name, tags=tags)
+    set_taken_at(review, item, taken_at)
     review.act("approve", review.ids(item))
     return item
 
@@ -125,6 +157,10 @@ def operations(client: TestClient, run_id: int) -> list[JournalOperation]:
         )
 
 
+def writes_of(client: TestClient, run_id: int) -> list[JournalOperation]:
+    return [o for o in operations(client, run_id) if o.role == "sidecar_write"]
+
+
 def undo(client: TestClient, run_id: int) -> dict[str, Any]:
     data = client.post(f"{RUNS}/{run_id}/undo/preview", headers=ORIGIN).json()
     response = client.post(
@@ -162,7 +198,7 @@ def test_the_preview_counts_each_kind_of_media_and_marks_new_tags(
 
     data = preview(client)
 
-    assert {key: data[key] for key in data if key != "fingerprint"} == {
+    assert data["sidecars"] == {
         "approved": 5,
         "to_create": 2,
         "to_update": 1,
@@ -209,8 +245,8 @@ def test_a_new_sidecar_gets_the_six_fields_and_the_media_is_untouched(
 
     write(client)
 
-    assert fields(client, sidecar_of(review, "a.jpg")) == {
-        "SourceFile": str(sidecar_of(review, "a.jpg")).replace("\\", "/"),
+    assert fields(client, library_sidecar_of(review, "a.jpg")) == {
+        "SourceFile": str(library_sidecar_of(review, "a.jpg")).replace("\\", "/"),
         "TagsList": [PRAIA],
         "HierarchicalSubject": ["Lugar|Praia"],
         "CatalogSets": ["Lugar|Praia"],
@@ -221,7 +257,7 @@ def test_a_new_sidecar_gets_the_six_fields_and_the_media_is_untouched(
             "</Category></Categories>"
         ),
     }
-    assert sha(media_of(review, "a.jpg")) == before
+    assert sha(library_of(review, "a.jpg")) == before
     assert last_run(client)["status"] == "done"
 
 
@@ -233,7 +269,7 @@ def test_accents_in_the_folder_and_in_the_tag_reach_the_sidecar(
 
     write(client)
 
-    result = fields(client, sidecar_of(review, "Fotos ç/festa.jpg"))
+    result = fields(client, library_sidecar_of(review, "Fotos ç/festa.jpg"))
     assert result["TagsList"] == [ANIVERSARIO]
     assert result["Subject"] == ["Aniversário"]
     assert result["HierarchicalSubject"] == ["Evento|Aniversário"]
@@ -247,7 +283,7 @@ def test_a_new_sidecar_inherits_the_xmp_embedded_in_the_media(
 
     write(client)
 
-    assert fields(client, sidecar_of(review, "a.jpg"))["Rating"] == 3
+    assert fields(client, library_sidecar_of(review, "a.jpg"))["Rating"] == 3
 
 
 def test_appending_keeps_foreign_fields_and_never_duplicates(
@@ -267,7 +303,7 @@ def test_appending_keeps_foreign_fields_and_never_duplicates(
 
     write(client)
 
-    result = fields(client, sidecar_of(review, "a.jpg"))
+    result = fields(client, library_sidecar_of(review, "a.jpg"))
     assert result["Rating"] == 4
     assert sorted(result["TagsList"]) == [PRAIA, SERRA]
     assert sorted(result["HierarchicalSubject"]) == ["Lugar|Praia", "Lugar|Serra"]
@@ -291,7 +327,7 @@ def test_the_categories_are_merged_with_the_existing_ones(
 
     write(client)
 
-    assert fields(client, sidecar_of(review, "a.jpg"))["Categories"] == (
+    assert fields(client, library_sidecar_of(review, "a.jpg"))["Categories"] == (
         '<Categories><Category Assigned="1">Lugar<Category Assigned="1">Serra</Category>'
         '<Category Assigned="1">Praia</Category></Category></Categories>'
     )
@@ -312,18 +348,13 @@ def test_a_media_that_already_has_every_tag_is_not_written(
 
     write(client)
 
-    assert sha(sidecar_of(review, "a.jpg")) == before
-    assert len(operations(client, last_run(client)["id"])) == 1
+    assert sha(library_sidecar_of(review, "a.jpg")) == before
+    writes = [o for o in operations(client, last_run(client)["id"]) if o.role == "sidecar_write"]
+    assert len(writes) == 1
 
 
-def test_nothing_to_write_is_a_400(client: TestClient, review: Review) -> None:
-    approved(review, "a.jpg", [PRAIA])
-    seed(
-        client,
-        media_of(review, "a.jpg"),
-        sidecar_of(review, "a.jpg"),
-        f"-XMP-digiKam:TagsList={PRAIA}",
-    )
+def test_nothing_to_apply_is_a_400(client: TestClient, review: Review) -> None:
+    review.photo("a.jpg")
     data = preview(client)
 
     response = client.post(WRITE, json={"fingerprint": data["fingerprint"]}, headers=ORIGIN)
@@ -360,7 +391,7 @@ def test_a_stale_fingerprint_is_a_409_even_when_the_approvals_change(
     response = client.post(WRITE, json={"fingerprint": data["fingerprint"]}, headers=ORIGIN)
 
     assert response.status_code == 409
-    assert response.json()["preview"]["to_create"] == 2
+    assert response.json()["preview"]["sidecars"]["to_create"] == 2
 
 
 # --- diário ------------------------------------------------------------------------------------
@@ -392,10 +423,10 @@ def test_the_operation_is_pending_and_the_backup_exists_before_the_sidecar_chang
     assert backup == str(
         state_dir() / "backups" / str(run_id) / f"{operations(client, run_id)[0].id}.xmp"
     )
-    (operation,) = operations(client, run_id)
+    (operation,) = writes_of(client, run_id)
     assert (operation.role, operation.status) == ("sidecar_write", "done")
     assert operation.source == operation.destination == str(sidecar)
-    assert operation.sha256 == sha(sidecar)
+    assert operation.sha256 == sha(library_sidecar_of(review, "a.jpg"))
     assert operation.sha256 != original
 
 
@@ -404,9 +435,9 @@ def test_a_new_sidecar_has_no_backup(client: TestClient, review: Review) -> None
 
     write(client)
 
-    (operation,) = operations(client, last_run(client)["id"])
+    (operation,) = writes_of(client, last_run(client)["id"])
     assert operation.backup_path is None
-    assert operation.sha256 == sha(sidecar_of(review, "a.jpg"))
+    assert operation.sha256 == sha(library_sidecar_of(review, "a.jpg"))
 
 
 def test_a_failure_on_one_media_is_recorded_and_the_others_continue(
@@ -423,12 +454,21 @@ def test_a_failure_on_one_media_is_recorded_and_the_others_continue(
 
     write(client)
 
-    first, second = operations(client, last_run(client)["id"])
+    run_id = last_run(client)["id"]
+    first, second = writes_of(client, run_id)
     assert (first.status, first.reason) == ("failed", "o disco recusou")
     assert second.status == "done"
+    # A foto sem as tags no sidecar fica na entrada, com o motivo no relatório.
+    assert media_of(review, "a.jpg").exists()
+    assert not library_of(review, "a.jpg").exists()
     assert not sidecar_of(review, "a.jpg").exists()
-    assert sidecar_of(review, "b.jpg").exists()
+    assert library_sidecar_of(review, "b.jpg").exists()
     assert last_run(client)["failed"] == 1
+    issues = client.get(f"{RUNS}/{run_id}/report").json()["issues"]
+    assert any(
+        issue["role"] == "media" and "sidecar não tem todas as tags" in issue["reason"]
+        for issue in issues
+    )
 
 
 def test_a_media_that_left_after_the_preview_is_skipped_with_the_reason(
@@ -443,7 +483,7 @@ def test_a_media_that_left_after_the_preview_is_skipped_with_the_reason(
     wait(client)
 
     assert response.status_code == 200
-    first, second = operations(client, last_run(client)["id"])
+    first, second = writes_of(client, last_run(client)["id"])
     assert (first.status, first.reason) == ("skipped", "A mídia não está mais no lugar.")
     assert second.status == "done"
 
@@ -482,6 +522,10 @@ def test_the_report_lists_each_written_sidecar(client: TestClient, review: Revie
         str(sidecar_of(review, "b.jpg")),
     ]
     assert {item["role"] for item in report["written"]} == {"sidecar_write"}
+    assert [item["destination"] for item in report["moved"]] == [
+        str(library_of(review, "a.jpg")),
+        str(library_of(review, "b.jpg")),
+    ]
 
 
 # --- desfazer ----------------------------------------------------------------------------------
@@ -495,18 +539,27 @@ def test_undo_returns_the_previous_bytes_and_removes_the_sidecar_that_was_born(
     existing = sidecar_of(review, "existente.jpg")
     seed(client, media_of(review, "existente.jpg"), existing, "-XMP-xmp:Rating=2")
     before = sha(existing)
+    media_before = sha(media_of(review, "existente.jpg"))
     write(client)
     run_id = last_run(client)["id"]
-    assert sha(existing) != before
+    assert sha(library_sidecar_of(review, "existente.jpg")) != before
 
     steps = undo(client, run_id)["steps"]
 
-    assert [step["action"] for step in steps] == ["restore_sidecar", "remove_sidecar"]
+    # Executa de trás para frente: as mídias e os sidecars voltam, depois as gravações se desfazem.
+    assert {step["action"] for step in steps if step["role"] != "sidecar_write"} == {"restore"}
+    assert [step["action"] for step in steps if step["role"] == "sidecar_write"] == [
+        "restore_sidecar",
+        "remove_sidecar",
+    ]
     assert sha(existing) == before
+    assert sha(media_of(review, "existente.jpg")) == media_before
     assert not sidecar_of(review, "nasce.jpg").exists()
+    assert media_of(review, "nasce.jpg").exists()
+    assert not library_of(review, "nasce.jpg").exists()
     undo_run = last_run(client)
     assert (undo_run["kind"], undo_run["status"]) == ("undo", "done")
-    assert [o.status for o in operations(client, undo_run["id"])] == ["done", "done"]
+    assert {o.status for o in operations(client, undo_run["id"])} == {"done"}
     assert client.get(RUNS).json()[1]["undone"] is True
 
 
@@ -517,16 +570,18 @@ def test_undo_with_a_changed_sidecar_is_a_conflict_and_leaves_the_file_alone(
     sidecar = sidecar_of(review, "a.jpg")
     write(client)
     run_id = last_run(client)["id"]
-    tool(client).run(["-overwrite_original", "-XMP-xmp:Rating=5", str(sidecar)])
-    changed = sha(sidecar)
+    landed = library_sidecar_of(review, "a.jpg")
+    tool(client).run(["-overwrite_original", "-XMP-xmp:Rating=5", str(landed)])
+    changed = sha(landed)
 
     steps = undo(client, run_id)["steps"]
 
-    assert [step["action"] for step in steps] == ["sidecar_changed"]
-    assert "mudou" in steps[0]["message"]
-    assert sha(sidecar) == changed
-    (operation,) = operations(client, last_run(client)["id"])
-    assert (operation.status, operation.reason) == ("skipped", steps[0]["message"])
+    by_role = {step["role"]: step for step in steps}
+    assert by_role["sidecar_write"]["action"] == "sidecar_changed"
+    assert "mudou" in by_role["sidecar_write"]["message"]
+    assert sha(landed if landed.exists() else sidecar) == changed
+    skipped = [o for o in operations(client, last_run(client)["id"]) if o.status == "skipped"]
+    assert [o.reason for o in skipped] == [by_role["sidecar_write"]["message"]]
 
 
 def test_undo_without_the_backup_touches_nothing(client: TestClient, review: Review) -> None:
@@ -535,14 +590,16 @@ def test_undo_without_the_backup_touches_nothing(client: TestClient, review: Rev
     seed(client, media_of(review, "a.jpg"), sidecar, "-XMP-xmp:Rating=2")
     write(client)
     run_id = last_run(client)["id"]
-    (operation,) = operations(client, run_id)
+    (operation,) = writes_of(client, run_id)
     assert operation.backup_path is not None
     Path(operation.backup_path).unlink()
-    written = sha(sidecar)
+    written = sha(library_sidecar_of(review, "a.jpg"))
 
     steps = undo(client, run_id)["steps"]
 
-    assert [step["action"] for step in steps] == ["backup_missing"]
+    assert [step["action"] for step in steps if step["role"] == "sidecar_write"] == [
+        "backup_missing"
+    ]
     assert sha(sidecar) == written
 
 

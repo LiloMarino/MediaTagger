@@ -642,7 +642,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/apply/sidecars/preview": {
+    "/api/apply/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -652,17 +652,18 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Preview Sidecars
-         * @description O que a gravação faria agora: os sidecars que nascem, os que ganham tags e as tags.
+         * Preview Apply
+         * @description O que aplicar a revisão faria agora: os sidecars, a Biblioteca, as rejeitadas e os nomes
+         *     que já existem no destino.
          */
-        post: operations["preview_sidecars"];
+        post: operations["preview_apply"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/apply/sidecars": {
+    "/api/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -672,10 +673,32 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Write Sidecars
-         * @description Confere que a prévia ainda vale e grava, em segundo plano, as tags aprovadas nos sidecars.
+         * Apply Review
+         * @description Confere que a prévia ainda vale e aplica a revisão em segundo plano: grava as tags nos
+         *     sidecars e leva cada mídia para o destino.
          */
-        post: operations["write_sidecars"];
+        post: operations["apply_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apply/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Apply
+         * @description Confere no digiKam, num snapshot novo, as mídias que a última aplicação levou para a
+         *     Biblioteca: se ele já as tem e se cada uma tem as tags do sidecar.
+         */
+        get: operations["check_apply"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -775,6 +798,42 @@ export interface components {
             duplicates: components["schemas"]["DuplicatesConfig"];
             classification: components["schemas"]["ClassificationConfig"];
             events: components["schemas"]["EventsConfig"];
+        };
+        /** ApplyCheck */
+        ApplyCheck: {
+            /** Run Id */
+            run_id: number;
+            /** Checked */
+            checked: number;
+            /** Ok */
+            ok: number;
+            /** Not Found */
+            not_found: string[];
+            /** Missing Tags */
+            missing_tags: components["schemas"]["MissingTags"][];
+        };
+        /** ApplyPreview */
+        ApplyPreview: {
+            sidecars: components["schemas"]["SidecarPreview"];
+            library: components["schemas"]["LibraryPreview"];
+            /** Photos */
+            photos: number;
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /**
+         * ApplyPreviewChanged
+         * @description A resposta 409 da execução quando a prévia mudou: a nova vem junto.
+         */
+        ApplyPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["ApplyPreview"];
+        };
+        /** ApplyRequest */
+        ApplyRequest: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
@@ -1185,7 +1244,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "write_sidecars" | "undo";
+            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "apply" | "undo";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -1219,7 +1278,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "move_duplicates" | "write_sidecars" | "undo";
+            kind: "move_duplicates" | "apply" | "undo";
             /**
              * Status
              * @enum {string}
@@ -1249,8 +1308,8 @@ export interface components {
         };
         /**
          * JournalRunReport
-         * @description O relatório da execução: as operações que não foram feitas, com o motivo, e as gravações
-         *     de sidecar feitas, uma a uma.
+         * @description O relatório da execução: as operações que não foram feitas, com o motivo, e, na aplicação
+         *     da revisão, as gravações de sidecar e as mídias levadas ao destino, uma a uma.
          */
         JournalRunReport: {
             run: components["schemas"]["JournalRunInfo"];
@@ -1258,6 +1317,31 @@ export interface components {
             issues: components["schemas"]["OperationInfo"][];
             /** Written */
             written: components["schemas"]["OperationInfo"][];
+            /** Moved */
+            moved: components["schemas"]["OperationInfo"][];
+        };
+        /** LibraryPreview */
+        LibraryPreview: {
+            /** Library Folder */
+            library_folder: string;
+            /** Approved */
+            approved: number;
+            /** Without Date */
+            without_date: number;
+            /** To Library */
+            to_library: number;
+            /** Years */
+            years: components["schemas"]["YearCount"][];
+            /** Rejected */
+            rejected: number;
+            /** Rejected Folder */
+            rejected_folder: string | null;
+            /** To Rejected */
+            to_rejected: number;
+            /** Duplicates Folder */
+            duplicates_folder: string | null;
+            /** Collisions */
+            collisions: components["schemas"]["NameCollision"][];
         };
         /** LibraryTag */
         LibraryTag: {
@@ -1265,6 +1349,13 @@ export interface components {
             path: string;
             /** Has Children */
             has_children: boolean;
+        };
+        /** MissingTags */
+        MissingTags: {
+            /** Relative Path */
+            relative_path: string;
+            /** Tags */
+            tags: string[];
         };
         /** ModelConfig */
         ModelConfig: {
@@ -1308,6 +1399,20 @@ export interface components {
             /** Item Ids */
             item_ids: number[];
         };
+        /**
+         * NameCollision
+         * @description Uma mídia cujo nome já existe no destino.
+         */
+        NameCollision: {
+            /** Path */
+            path: string;
+            /** Relative */
+            relative: string;
+            /** Destination */
+            destination: string;
+            /** Same Content */
+            same_content: boolean;
+        };
         /** OperationInfo */
         OperationInfo: {
             /** Id */
@@ -1346,6 +1451,11 @@ export interface components {
              * @default
              */
             duplicates: string;
+            /**
+             * Rejected
+             * @default
+             */
+            rejected: string;
         };
         /**
          * PeopleOnly
@@ -1578,8 +1688,6 @@ export interface components {
             without_tags: number;
             /** Tags */
             tags: components["schemas"]["SidecarTagCount"][];
-            /** Fingerprint */
-            fingerprint: string;
         };
         /** SidecarTagCount */
         SidecarTagCount: {
@@ -1589,15 +1697,6 @@ export interface components {
             media_count: number;
             /** Is New */
             is_new: boolean;
-        };
-        /**
-         * SidecarsPreviewChanged
-         * @description A resposta 409 da execução quando a prévia mudou: a nova vem junto.
-         */
-        SidecarsPreviewChanged: {
-            /** Detail */
-            detail: string;
-            preview: components["schemas"]["SidecarPreview"];
         };
         /** StartClassificationRequest */
         StartClassificationRequest: {
@@ -1707,10 +1806,12 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
-        /** WriteSidecarsRequest */
-        WriteSidecarsRequest: {
-            /** Fingerprint */
-            fingerprint: string;
+        /** YearCount */
+        YearCount: {
+            /** Year */
+            year: number;
+            /** Media Count */
+            media_count: number;
         };
     };
     responses: never;
@@ -2660,7 +2761,7 @@ export interface operations {
             };
         };
     };
-    preview_sidecars: {
+    preview_apply: {
         parameters: {
             query?: never;
             header?: never;
@@ -2675,12 +2776,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SidecarPreview"];
+                    "application/json": components["schemas"]["ApplyPreview"];
                 };
             };
         };
     };
-    write_sidecars: {
+    apply_review: {
         parameters: {
             query?: never;
             header?: never;
@@ -2689,7 +2790,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WriteSidecarsRequest"];
+                "application/json": components["schemas"]["ApplyRequest"];
             };
         };
         responses: {
@@ -2708,7 +2809,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SidecarsPreviewChanged"];
+                    "application/json": components["schemas"]["ApplyPreviewChanged"];
                 };
             };
             /** @description Validation Error */
@@ -2718,6 +2819,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_apply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplyCheck"];
                 };
             };
         };

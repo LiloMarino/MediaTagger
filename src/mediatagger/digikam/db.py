@@ -323,3 +323,9 @@ def read_library(
     return DigikamLibrary(
         version, tags, suggestible, people, roots, items, _warnings(version, roots)
     )
+
+
+def collection_roots(database: Path) -> list[str]:
+    """As pastas das raízes da coleção que existem em disco, lidas de um snapshot novo do banco."""
+    library = read_library(database, with_items=False)
+    return [str(root.path) for root in library.roots if root.path is not None]

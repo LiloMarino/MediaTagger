@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400
+from ..folders import DestinationFolderError
 from ..inventory.models import DuplicateMark
 from ..inventory.thumbnails import original_thumbnail
 from ..jobs import JobBusyError, JobInfo, JobRunner
@@ -18,7 +19,6 @@ from ..mediafiles import media_kind
 from ..state import StateDatabase
 from .service import (
     DuplicateMovePreview,
-    DuplicatesFolderError,
     DuplicatesPreviewChanged,
     build_preview,
     make_move_work,
@@ -43,7 +43,7 @@ def _preview_or_400(database: StateDatabase) -> DuplicateMovePreview:
     try:
         with database.session() as session:
             return build_preview(session, config)
-    except DuplicatesFolderError as error:
+    except DestinationFolderError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
