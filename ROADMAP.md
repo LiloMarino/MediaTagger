@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
@@ -36,6 +36,9 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M3 | — | — | — | 🔍 |
+| [**F24**](#f24) | Melhoria | Redesenho das telas | M3 | — | — | — | 🔍 |
+| [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | Baixo | Excelente | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (16 itens — clique pra expandir)</strong></summary>
@@ -47,7 +50,7 @@
 | **D3** | — | Formato do sidecar | — | [F1](#f1), [F10](#f10), [F11](#f11), [F12](#f12), [F14](#f14) | — | — | ✅ |
 | **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21) | — | — | ✅ |
 | **D5** | — | Eventos: agrupados pelo tempo e nomeados pelo tipo | — | [F8](#f8) | — | — | ✅ |
-| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20) | — | — | ✅ |
+| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25) | — | — | ✅ |
 | **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
 | **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
@@ -71,6 +74,8 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F7**](#f7) | Feature | Classificação em lote | M2 · 4º | 9 | Baixo | Excelente | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 7 | Baixo | Excelente | ⏳ |
+| [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 · 11º | 0 | Baixo | Excelente | ⏳ |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 
 ---
@@ -98,7 +103,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 3/11 concluídos
+> **Progresso:** 3/12 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -112,7 +117,8 @@
 | 8 | [**F10**](#f10) | Feature | Gravar os sidecars | [F9](#f9), [F12](#f12), [F22](#f22) | ⏳ Pendente |
 | 9 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | [F10](#f10) | ⏳ Pendente |
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | [F11](#f11) | ⏳ Pendente |
-| 11 | [**F20**](#f20) | Feature | Executável para Windows | [F11](#f11) | ⏳ Pendente |
+| 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ⏳ Pendente |
+| 12 | [**F20**](#f20) | Feature | Executável para Windows | [F11](#f11) | ⏳ Pendente |
 
 ### M3 — Vídeo
 
@@ -120,11 +126,13 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 0/1 concluídos
+> **Progresso:** 0/3 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | [F7](#f7), [F10](#f10) | ⏳ Pendente |
+| 1 | [**F23**](#f23) | Feature | Identidade visual e design system | — | 🔍 Em avaliação |
+| 2 | [**F24**](#f24) | Melhoria | Redesenho das telas | [F23](#f23) | 🔍 Em avaliação |
+| 3 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | [F7](#f7), [F10](#f10) | ⏳ Pendente |
 
 ### M4 — HD
 
@@ -164,6 +172,7 @@
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
+| **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 | — | Baixo | Baixo | Médio | Excelente |
 
 <a id="f7"></a>
 **F7 — Classificação em lote.** Na tela Classificação, um botão roda a F3, em segundo plano (D7), em todas as fotos do inventário que ainda não têm resposta, e grava cada resposta no cache assim que ela chega. Parar e rodar de novo continua de onde parou. Dois limites opcionais deixam o lote rodar de madrugada sem passar da hora: um número máximo de mídias e um horário para parar. As duplicatas marcadas pela F6 são puladas. Uma resposta inválida fica registrada como falha, e a mídia vai para a revisão. Gatilho: depois da F6.
@@ -200,6 +209,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 <a id="f20"></a>
 **F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
 
+<a id="f25"></a>
+**F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
+
 ---
 
 ## 🔍 Em avaliação
@@ -209,6 +221,8 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D10, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
 | **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
+| **F23** | Feature | Identidade visual e design system | N1 | D6 | M3 | — | a identidade em si: tom, paleta, tipografia e ícone, escolhidos entre variantes |
+| **F24** | Melhoria | Redesenho das telas | N1 | D6 | M3 | [F23](#f23) | a forma de cada tela, depois da identidade |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
@@ -218,6 +232,12 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f21"></a>
 **F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
+
+<a id="f23"></a>
+**F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes de redesenhar as telas, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento, o ícone e o modo como as fotos aparecem. Tudo isso fica registrado num `DESIGN.md` e vira tokens do Tailwind e variantes dos componentes em `components/ui/`. O design system estende o shadcn em vez de trocar de biblioteca. O processo segue a skill impeccable: crítica das telas de hoje, variantes lado a lado com o "Hoje" e a escolha de quem usa. Gatilho: com o M2 pronto, antes de qualquer tela nova do M3.
+
+<a id="f24"></a>
+**F24 — Redesenho das telas.** Com a identidade da F23 pronta, cada tela é redesenhada sobre o design system novo: Início, Entrada, Duplicatas, Classificação, Revisão, Aplicar, Histórico, Configuração, Diagnóstico, Testar e Avaliação. A Revisão é a que mais pede: é onde se passa mais tempo, com milhares de fotos em grade. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois da F23.
 
 ---
 
