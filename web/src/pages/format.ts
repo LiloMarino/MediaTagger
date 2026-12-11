@@ -18,3 +18,10 @@ export function formatMediaCounts(photos: number, videos: number) {
 export function formatOtherFiles(others: number) {
   return `${formatCount(others, 'outro arquivo', 'outros arquivos')} (documentos e o resto), só contados e fora do fluxo.`
 }
+
+const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' })
+
+// "10/12/2026 14:32:05"
+export function formatDateTime(value: string) {
+  return DATE_TIME.format(new Date(value))
+}

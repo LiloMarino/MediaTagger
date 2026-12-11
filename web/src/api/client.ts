@@ -1,20 +1,26 @@
 export class ApiError extends Error {
   status: number
+  // O corpo JSON da resposta de erro: a 409 de uma prévia que mudou traz a prévia nova nele.
+  body: unknown
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body?: unknown) {
     super(message)
     this.status = status
+    this.body = body
   }
 }
 
-async function errorMessage(response: Response): Promise<string> {
+async function readError(response: Response): Promise<ApiError> {
+  let body: unknown
   try {
-    const body: { detail?: unknown } = await response.json()
-    if (typeof body.detail === 'string') return body.detail
+    body = await response.json()
   } catch {
     // Corpo sem JSON: vale a mensagem genérica abaixo.
   }
-  return `O servidor respondeu com erro ${response.status}.`
+  const detail = typeof body === 'object' && body !== null && 'detail' in body ? body.detail : null
+  const message =
+    typeof detail === 'string' ? detail : `O servidor respondeu com erro ${response.status}.`
+  return new ApiError(response.status, message, body)
 }
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
@@ -23,6 +29,6 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     // O FormData define o próprio Content-Type, com o limite das partes.
     headers: typeof init?.body === 'string' ? { 'Content-Type': 'application/json' } : undefined,
   })
-  if (!response.ok) throw new ApiError(response.status, await errorMessage(response))
+  if (!response.ok) throw await readError(response)
   return response.json()
 }

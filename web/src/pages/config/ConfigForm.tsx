@@ -20,7 +20,11 @@ import { PathField } from './PathField'
 // O schema satisfaz o tipo da API: se o contrato mudar, o tsc acusa aqui.
 const configSchema = z.object({
   digikam: z.object({ database: z.string().trim() }),
-  paths: z.object({ inbox: z.string().trim(), library: z.string().trim() }),
+  paths: z.object({
+    inbox: z.string().trim(),
+    library: z.string().trim(),
+    duplicates: z.string().trim(),
+  }),
   model: z.object({
     base_url: z
       .string()
@@ -143,6 +147,20 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
                   onChange={field.onChange}
                   options={libraryOptions.length > 1 ? libraryOptions : undefined}
                   error={errors.paths?.library?.message}
+                />
+              )}
+            />
+            <Controller
+              name="paths.duplicates"
+              control={control}
+              render={({ field }) => (
+                <PathField
+                  label="Pasta de duplicatas"
+                  description="Para onde vão as duplicatas que você confirma na tela Duplicatas. Precisa ficar fora da pasta de entrada, da Biblioteca e da coleção do digiKam."
+                  kind="folder"
+                  value={field.value}
+                  onChange={field.onChange}
+                  error={errors.paths?.duplicates?.message}
                 />
               )}
             />

@@ -11,7 +11,7 @@ from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..state import StateDatabase, utc_now
-from .models import DuplicateMark, DuplicateRound, InventoryItem, LibraryHash
+from .models import DuplicateMark, DuplicateRound, InventoryItem, KeptDuplicate, LibraryHash
 
 PHASE_DUPLICATES = "Duplicatas"
 # Quantas comparações de pHash entram numa matriz de uma vez: poucos MB, mesmo com dezenas de
@@ -91,11 +91,11 @@ def _nearest(
 
 
 def _mark_perceptual_in_inbox(
-    pool: Sequence[MediaRecord], limit: int
+    pool: Sequence[MediaRecord], limit: int, kept: frozenset[int]
 ) -> list[tuple[MediaRecord, MediaRecord, int]]:
     """Cada foto aponta para o vizinho (distância até o limite) de maior resolução; no empate, o
     primeiro na ordem de caminho. A foto sem vizinho à frente dela nessa ordem fica como
-    original."""
+    original. A foto mantida (`kept`) entra no `pool` como possível original, mas não é marcada."""
     hashes = _hash_array(pool)
     order = sorted(range(len(pool)), key=lambda i: (-pool[i].width * pool[i].height, pool[i].path))
     rank = np.empty(len(pool), dtype=np.int64)
@@ -113,23 +113,33 @@ def _mark_perceptual_in_inbox(
         best = np.where(near, rank[None, :], len(pool)).argmin(axis=1)
         for row, neighbor in zip(rows, best, strict=True):
             index = start + int(row)
-            if near[row, neighbor] and rank[neighbor] < rank[index]:
+            if (
+                near[row, neighbor]
+                and rank[neighbor] < rank[index]
+                and pool[index].item_id not in kept
+            ):
                 pairs.append((pool[index], pool[int(neighbor)], int(distances[row, neighbor])))
     return pairs
 
 
 def compute_marks(
-    inbox: Sequence[MediaRecord], library: Sequence[MediaRecord], limit: int
+    inbox: Sequence[MediaRecord],
+    library: Sequence[MediaRecord],
+    limit: int,
+    kept: frozenset[int] = frozenset(),
 ) -> list[Mark]:
     """O original é sempre o da Biblioteca; dentro da entrada, o primeiro na ordem de caminho
     (exata) ou o de maior resolução (perceptual). As exatas vêm antes das perceptuais, e a
-    perceptual só olha fotos que ainda não têm marca."""
+    perceptual só olha fotos que ainda não têm marca. A mídia mantida (`kept`, os ids dos itens)
+    nunca é marcada e segue valendo como original de outra."""
     inbox = sorted(inbox, key=lambda record: record.path)
     library = sorted(library, key=lambda record: record.path)
     marks: dict[str, Mark] = {}
 
     def mark(record: MediaRecord, original: MediaRecord, location: str, kind: str, d: int) -> None:
         assert record.item_id is not None
+        if record.item_id in kept:
+            return
         marks[record.path] = Mark(record.item_id, original.path, location, kind, d)
 
     # Exata contra a Biblioteca: o mesmo hash de conteúdo.
@@ -152,15 +162,16 @@ def compute_marks(
     # Perceptual contra a Biblioteca: a foto da Biblioteca mais próxima.
     photos = [r for r in inbox if r.kind == "photo" and r.phash and r.path not in marks]
     library_photos = [r for r in library if r.kind == "photo" and r.phash]
-    nearest = _nearest(_hash_array(photos), _hash_array(library_photos), limit)
-    for record, hit in zip(photos, nearest, strict=True):
+    candidates = [r for r in photos if r.item_id not in kept]
+    nearest = _nearest(_hash_array(candidates), _hash_array(library_photos), limit)
+    for record, hit in zip(candidates, nearest, strict=True):
         if hit is not None:
             index, distance = hit
             mark(record, library_photos[index], LIBRARY, PERCEPTUAL, distance)
 
     # Perceptual dentro da entrada: só as fotos que seguem sem marca.
     pool = [record for record in photos if record.path not in marks]
-    for record, original, distance in _mark_perceptual_in_inbox(pool, limit):
+    for record, original, distance in _mark_perceptual_in_inbox(pool, limit, kept):
         mark(record, original, INBOX, PERCEPTUAL, distance)
     return list(marks.values())
 
@@ -208,6 +219,17 @@ def _library_records(session: Session, paths: frozenset[str]) -> list[MediaRecor
     ]
 
 
+def _kept_item_ids(session: Session) -> frozenset[int]:
+    """Os itens mantidos cujo hash de conteúdo segue o da decisão."""
+    return frozenset(
+        session.scalars(
+            select(KeptDuplicate.item_id)
+            .join(InventoryItem, InventoryItem.id == KeptDuplicate.item_id)
+            .where(InventoryItem.content_hash == KeptDuplicate.content_hash)
+        )
+    )
+
+
 def refresh_marks(
     database: StateDatabase, inbox: str, library_paths: frozenset[str] | None, limit: int
 ) -> None:
@@ -216,7 +238,7 @@ def refresh_marks(
     with database.session() as session:
         inbox_records = _inbox_records(session, inbox)
         library_records = [] if library_paths is None else _library_records(session, library_paths)
-        marks = compute_marks(inbox_records, library_records, limit)
+        marks = compute_marks(inbox_records, library_records, limit, _kept_item_ids(session))
         session.execute(delete(DuplicateMark))
         session.execute(delete(DuplicateRound))
         session.add_all(

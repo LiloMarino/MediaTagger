@@ -43,6 +43,8 @@ class DigikamConfig(ConfigModel):
 class PathsConfig(ConfigModel):
     inbox: str = ""
     library: str = ""
+    # Para onde vão as duplicatas que saem da entrada: fora dela, da Biblioteca e da coleção.
+    duplicates: str = ""
 
 
 class ModelConfig(ConfigModel):

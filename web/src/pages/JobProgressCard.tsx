@@ -26,6 +26,17 @@ const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stoppi
     running: 'O inventário segue em segundo plano. Dá para sair desta tela.',
     stopping: 'Parando: o inventário termina o arquivo em curso e pode ser retomado depois.',
   },
+  move_duplicates: {
+    title: 'Movendo duplicatas',
+    running: 'A mudança segue em segundo plano. Dá para sair desta tela.',
+    stopping:
+      'Parando: a mudança termina o arquivo em curso, e as marcadas que sobrarem seguem na prévia.',
+  },
+  undo: {
+    title: 'Desfazendo',
+    running: 'O desfazer segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: o desfazer termina o arquivo em curso e pode ser repetido depois.',
+  },
 }
 
 type JobProgressCardProps = {

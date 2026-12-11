@@ -1,0 +1,112 @@
+"""Rotas de mover duplicatas, sob `/api/duplicates` (D7: prévia e execução)."""
+
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import select
+
+from ..api import get_database, get_jobs, load_config_or_400
+from ..inventory.models import DuplicateMark
+from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..journal import Journal
+from ..media import MediaError
+from ..mediafiles import media_kind
+from ..state import StateDatabase
+from .service import (
+    DuplicateMovePreview,
+    DuplicatesFolderError,
+    DuplicatesPreviewChanged,
+    build_preview,
+    make_move_work,
+)
+from .thumbnails import original_thumbnail
+
+router = APIRouter(prefix="/api/duplicates", generate_unique_id_function=lambda route: route.name)
+
+Jobs = Annotated[JobRunner, Depends(get_jobs)]
+Database = Annotated[StateDatabase, Depends(get_database)]
+
+
+class MoveDuplicatesRequest(BaseModel):
+    # A impressão digital da prévia que a pessoa viu e os itens que ela deixou marcados.
+    fingerprint: str
+    item_ids: list[int]
+
+
+def _preview_or_400(database: StateDatabase) -> DuplicateMovePreview:
+    config = load_config_or_400()
+    if not config.paths.inbox.strip():
+        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na Configuração.")
+    try:
+        with database.session() as session:
+            return build_preview(session, config)
+    except DuplicatesFolderError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/preview")
+def preview_move_duplicates(database: Database) -> DuplicateMovePreview:
+    """O que a execução moveria agora: cada duplicata marcada, o original e o destino."""
+    return _preview_or_400(database)
+
+
+@router.post("/move", response_model=JobInfo, responses={409: {"model": DuplicatesPreviewChanged}})
+def move_duplicates(
+    request: MoveDuplicatesRequest, jobs: Jobs, database: Database
+) -> JobInfo | JSONResponse:
+    """Confere que a prévia ainda vale e move, em segundo plano, as duplicatas marcadas na tela."""
+    try:
+        jobs.ensure_idle()
+    except JobBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    preview = _preview_or_400(database)
+    if preview.fingerprint != request.fingerprint:
+        changed = DuplicatesPreviewChanged(
+            detail="A prévia mudou desde que você a abriu. Confira a nova antes de mover.",
+            preview=preview,
+        )
+        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
+
+    chosen = set(request.item_ids)
+    selected = [item for item in preview.items if item.item_id in chosen]
+    if len(selected) != len(chosen):
+        raise HTTPException(status_code=400, detail="Há itens que não estão na prévia.")
+    if not selected:
+        raise HTTPException(status_code=400, detail="Marque ao menos uma duplicata para mover.")
+    kept_ids = [item.item_id for item in preview.items if item.item_id not in chosen]
+
+    journal = Journal(database)
+    run_id = journal.begin_run("move_duplicates")
+    try:
+        return jobs.start(
+            "move_duplicates",
+            run_id,
+            done=0,
+            total=len(selected),
+            work=make_move_work(database, run_id, preview.destination_folder, selected, kept_ids),
+        )
+    except JobBusyError as error:
+        journal.discard_run(run_id)
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@router.get("/items/{item_id}/original-thumbnail", response_class=FileResponse)
+def get_original_thumbnail(item_id: int, database: Database) -> FileResponse:
+    """A miniatura do original de uma marca existente: o caminho vem da marca, não da requisição."""
+    with database.session() as session:
+        original = session.scalars(
+            select(DuplicateMark.original_path).where(DuplicateMark.item_id == item_id)
+        ).first()
+    if original is None:
+        raise HTTPException(status_code=404, detail="Não há marca de duplicata para este item.")
+    if media_kind(original) != "photo":
+        raise HTTPException(status_code=404, detail="O original não é uma foto.")
+    try:
+        path = original_thumbnail(os.path.normpath(original))
+    except (OSError, MediaError) as error:
+        raise HTTPException(status_code=404, detail="Não foi possível ler o original.") from error
+    return FileResponse(path, media_type="image/webp")

@@ -10,9 +10,12 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
+from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
+from .history import router as history_router
 from .inventory.routes import router as inventory_router
 from .jobs import JobRunner
+from .journal import mark_interrupted as mark_journal_interrupted
 from .state import StateDatabase
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -56,11 +59,13 @@ def create_app(
     jobs = JobRunner(database)
 
     # O banco do estado abre com o servidor, no app e no modo dev: as migrations rodam e o
-    # trabalho que estava `running` quando o app morreu vira `interrupted`.
+    # trabalho e a execução do diário que estavam `running` quando o app morreu viram
+    # `interrupted`.
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         database.open()
         jobs.mark_interrupted()
+        mark_journal_interrupted(database)
         try:
             yield
         finally:
@@ -95,6 +100,8 @@ def create_app(
     app.include_router(router)
     app.include_router(evaluation_router)
     app.include_router(inventory_router)
+    app.include_router(duplicates_router)
+    app.include_router(history_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:

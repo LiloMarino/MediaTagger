@@ -1,0 +1,255 @@
+"""Histórico: as execuções do diário, o relatório de cada uma e o desfazer, sob `/api/history`."""
+
+from datetime import datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from .api import get_database, get_jobs
+from .inventory.models import InventoryItem
+from .jobs import JobBusyError, JobInfo, JobRunner
+from .journal import (
+    UNDO_MESSAGES,
+    Journal,
+    JournalOperation,
+    JournalRun,
+    OperationRole,
+    OperationStatus,
+    RunKind,
+    RunNotFoundError,
+    RunStatus,
+    UndoAction,
+    UndoError,
+    UndoStep,
+    make_undo_work,
+    plan_undo,
+    undo_fingerprint,
+    undoable_operations,
+)
+from .state import StateDatabase
+
+router = APIRouter(prefix="/api/history", generate_unique_id_function=lambda route: route.name)
+
+Jobs = Annotated[JobRunner, Depends(get_jobs)]
+Database = Annotated[StateDatabase, Depends(get_database)]
+
+
+class JournalRunInfo(BaseModel):
+    id: int
+    kind: RunKind
+    status: RunStatus
+    started_at: datetime
+    finished_at: datetime | None
+    # As operações por estado: quantas foram feitas, puladas, falharam ou seguem pendentes.
+    done: int
+    skipped: int
+    failed: int
+    pending: int
+    # Uma execução de desfazer aponta para a que ela desfaz; a desfeita sabe que foi.
+    undoes_run_id: int | None
+    undone: bool
+    can_undo: bool
+
+
+class OperationInfo(BaseModel):
+    id: int
+    role: OperationRole
+    source: str
+    destination: str
+    status: OperationStatus
+    reason: str | None
+
+
+class JournalRunReport(BaseModel):
+    """O relatório da execução: as operações que não foram feitas, com o motivo."""
+
+    run: JournalRunInfo
+    issues: list[OperationInfo]
+
+
+class UndoStepInfo(BaseModel):
+    operation_id: int
+    role: OperationRole
+    # Para onde o arquivo volta e onde ele está agora.
+    source: str
+    destination: str
+    action: UndoAction
+    message: str
+
+
+class UndoPreview(BaseModel):
+    run_id: int
+    steps: list[UndoStepInfo]
+    # O SHA-256 da prévia: a execução confere que ela ainda vale.
+    fingerprint: str
+
+
+class UndoPreviewChanged(BaseModel):
+    detail: str
+    preview: UndoPreview
+
+
+class UndoRequest(BaseModel):
+    fingerprint: str
+
+
+def _run_info(session: Session, run: JournalRun) -> JournalRunInfo:
+    counts = {
+        status: count
+        for status, count in session.execute(
+            select(JournalOperation.status, func.count())
+            .where(JournalOperation.run_id == run.id)
+            .group_by(JournalOperation.status)
+        )
+    }
+    undone = (
+        session.scalars(
+            select(JournalRun.id).where(
+                JournalRun.undoes_run_id == run.id, JournalRun.status == "done"
+            )
+        ).first()
+        is not None
+    )
+    can_undo = (
+        run.kind != "undo"
+        and run.status != "running"
+        and not undone
+        and bool(undoable_operations(session, run.id))
+    )
+    return JournalRunInfo(
+        id=run.id,
+        kind=run.kind,  # type: ignore[arg-type]
+        status=run.status,  # type: ignore[arg-type]
+        started_at=run.started_at,
+        finished_at=run.finished_at,
+        done=counts.get("done", 0),
+        skipped=counts.get("skipped", 0),
+        failed=counts.get("failed", 0),
+        pending=counts.get("pending", 0),
+        undoes_run_id=run.undoes_run_id,
+        undone=undone,
+        can_undo=can_undo,
+    )
+
+
+def _undo_preview(run_id: int, steps: list[UndoStep]) -> UndoPreview:
+    return UndoPreview(
+        run_id=run_id,
+        steps=[
+            UndoStepInfo(
+                operation_id=step.operation_id,
+                role=step.role,
+                source=step.source,
+                destination=step.destination,
+                action=step.action,
+                message=UNDO_MESSAGES[step.action],
+            )
+            for step in steps
+        ],
+        fingerprint=undo_fingerprint(run_id, steps),
+    )
+
+
+def _plan_or_error(database: StateDatabase, run_id: int) -> list[UndoStep]:
+    try:
+        with database.session() as session:
+            return plan_undo(session, run_id)
+    except RunNotFoundError as error:
+        raise HTTPException(status_code=404, detail="Execução não encontrada.") from error
+    except UndoError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get("/runs")
+def list_runs(database: Database) -> list[JournalRunInfo]:
+    """As execuções do diário, da mais nova para a mais antiga."""
+    with database.session() as session:
+        runs = session.scalars(select(JournalRun).order_by(JournalRun.id.desc()))
+        return [_run_info(session, run) for run in runs]
+
+
+@router.get("/runs/{run_id}/report")
+def get_run_report(run_id: int, database: Database) -> JournalRunReport:
+    with database.session() as session:
+        run = session.get(JournalRun, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Execução não encontrada.")
+        issues = session.scalars(
+            select(JournalOperation)
+            .where(
+                JournalOperation.run_id == run_id,
+                JournalOperation.status.in_(("skipped", "failed", "pending")),
+            )
+            .order_by(JournalOperation.id)
+        )
+        return JournalRunReport(
+            run=_run_info(session, run),
+            issues=[
+                OperationInfo(
+                    id=operation.id,
+                    role=operation.role,  # type: ignore[arg-type]
+                    source=operation.source,
+                    destination=operation.destination,
+                    status=operation.status,  # type: ignore[arg-type]
+                    reason=operation.reason,
+                )
+                for operation in issues
+            ],
+        )
+
+
+@router.post("/runs/{run_id}/undo/preview")
+def preview_undo(run_id: int, database: Database) -> UndoPreview:
+    """O que desfazer a execução faria agora, arquivo a arquivo."""
+    return _undo_preview(run_id, _plan_or_error(database, run_id))
+
+
+@router.post(
+    "/runs/{run_id}/undo", response_model=JobInfo, responses={409: {"model": UndoPreviewChanged}}
+)
+def undo_run(
+    run_id: int, request: UndoRequest, jobs: Jobs, database: Database
+) -> JobInfo | JSONResponse:
+    """Confere que a prévia do desfazer ainda vale e desfaz a execução em segundo plano."""
+    try:
+        jobs.ensure_idle()
+    except JobBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    steps = _plan_or_error(database, run_id)
+    preview = _undo_preview(run_id, steps)
+    if preview.fingerprint != request.fingerprint:
+        changed = UndoPreviewChanged(
+            detail="O estado dos arquivos mudou desde a prévia. Confira a nova antes de desfazer.",
+            preview=preview,
+        )
+        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
+
+    journal = Journal(database)
+    undo_run_id = journal.begin_run("undo", undoes_run_id=run_id)
+    try:
+        return jobs.start(
+            "undo",
+            undo_run_id,
+            done=0,
+            total=len(steps),
+            work=make_undo_work(
+                database, undo_run_id, steps, lambda path: _mark_present(database, path)
+            ),
+        )
+    except JobBusyError as error:
+        journal.discard_run(undo_run_id)
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+def _mark_present(database: StateDatabase, path: str) -> None:
+    """A mídia que voltou para a entrada deixa de estar ausente no inventário."""
+    with database.session() as session:
+        session.execute(
+            update(InventoryItem).where(InventoryItem.path == path).values(missing=False)
+        )
+        session.commit()

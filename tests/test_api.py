@@ -33,7 +33,11 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
     write_digikamrc(app_dirs / "localappdata")
     payload = {
         "digikam": {"database": "C:/Fotos/Outro/digikam4.db"},
-        "paths": {"inbox": "C:/Fotos/Entrada", "library": "C:/Fotos/Biblioteca"},
+        "paths": {
+            "inbox": "C:/Fotos/Entrada",
+            "library": "C:/Fotos/Biblioteca",
+            "duplicates": "C:/Fotos/Duplicatas",
+        },
         "model": {
             "base_url": "http://localhost:11434/v1",
             "name": "um-modelo",
@@ -224,6 +228,13 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_inventory_summary",
         "list_inventory_failures",
         "get_inventory_thumbnail",
+        "preview_move_duplicates",
+        "move_duplicates",
+        "get_original_thumbnail",
+        "list_runs",
+        "get_run_report",
+        "preview_undo",
+        "undo_run",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

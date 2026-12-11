@@ -1,0 +1,412 @@
+"""O diário (D9): o registro de cada operação em arquivo e o desfazer de uma execução inteira.
+
+A operação entra no diário como pendente antes de acontecer e ganha o estado final depois: o
+diário sozinho diz o que uma execução interrompida chegou a fazer. O desfazer parte só dele."""
+
+import hashlib
+import json
+import os
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from sqlalchemy import ForeignKey, select, update
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from .jobs import JobContext, Work
+from .moves import MoveResult, move_file, sha256_of
+from .state import Base, StateDatabase, UtcDateTime, utc_now
+
+RunKind = Literal["move_duplicates", "undo"]
+RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
+OperationStatus = Literal["pending", "done", "skipped", "failed"]
+OperationRole = Literal["media", "sidecar"]
+# O que o desfazer faz com uma operação, conforme o que o disco mostra agora.
+UndoAction = Literal["restore", "remove_copy", "conflict", "already_back", "lost"]
+
+SIDECAR_SUFFIX = ".xmp"
+
+UNDO_MESSAGES: dict[UndoAction, str] = {
+    "restore": "Volta para o lugar de origem.",
+    "remove_copy": "A origem já tem o mesmo conteúdo: só a cópia do destino é removida.",
+    "conflict": "A origem está ocupada por outro arquivo: nada é tocado.",
+    "already_back": "O arquivo já está na origem.",
+    "lost": "O arquivo não está na origem nem no destino.",
+}
+
+
+class JournalRun(Base):
+    """Uma execução: o conjunto de operações de uma ação confirmada."""
+
+    __tablename__ = "journal_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str]
+    status: Mapped[str]
+    # Numa execução do tipo desfazer, a execução que ela desfaz.
+    undoes_run_id: Mapped[int | None] = mapped_column(ForeignKey("journal_run.id"))
+    started_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
+
+
+class JournalOperation(Base):
+    """Um arquivo movido (ou que ia ser). A ordem do `id` é a ordem em que aconteceram."""
+
+    __tablename__ = "journal_operation"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("journal_run.id"), index=True)
+    role: Mapped[str]
+    source: Mapped[str]
+    destination: Mapped[str]
+    # O SHA-256 do arquivo movido.
+    sha256: Mapped[str | None]
+    status: Mapped[str]
+    reason: Mapped[str | None]
+    # A operação que esta desfaz (no desfazer e na volta do sidecar quando a mídia não foi).
+    reverts_id: Mapped[int | None] = mapped_column(ForeignKey("journal_operation.id"))
+
+
+class UndoError(Exception):
+    """A execução não pode ser desfeita; a mensagem é o motivo que a tela mostra."""
+
+
+class RunNotFoundError(LookupError):
+    pass
+
+
+@dataclass(frozen=True)
+class UndoStep:
+    """Uma operação a desfazer, com a ação que o disco pede agora."""
+
+    operation_id: int
+    role: OperationRole
+    # A origem da operação original (para onde o arquivo volta) e o destino dela (onde está).
+    source: str
+    destination: str
+    # `pending` ou `done`.
+    status: str
+    action: UndoAction
+
+
+class Journal:
+    """Grava as operações e as execuções no estado, cada uma numa transação própria."""
+
+    def __init__(self, database: StateDatabase) -> None:
+        self._database = database
+
+    def begin_run(self, kind: RunKind, *, undoes_run_id: int | None = None) -> int:
+        with self._database.session() as session:
+            run = JournalRun(
+                kind=kind, status="running", undoes_run_id=undoes_run_id, started_at=utc_now()
+            )
+            session.add(run)
+            session.commit()
+            return run.id
+
+    def finish_run(self, run_id: int, status: RunStatus) -> None:
+        with self._database.session() as session:
+            session.execute(
+                update(JournalRun)
+                .where(JournalRun.id == run_id)
+                .values(status=status, finished_at=utc_now())
+            )
+            session.commit()
+
+    def discard_run(self, run_id: int) -> None:
+        """Descarta uma execução que não chegou a começar (sem operações)."""
+        with self._database.session() as session:
+            run = session.get(JournalRun, run_id)
+            if run is not None:
+                session.delete(run)
+                session.commit()
+
+    def _open(
+        self,
+        run_id: int,
+        role: OperationRole,
+        source: str,
+        destination: str,
+        *,
+        status: OperationStatus = "pending",
+        reason: str | None = None,
+        reverts_id: int | None = None,
+    ) -> int:
+        with self._database.session() as session:
+            operation = JournalOperation(
+                run_id=run_id,
+                role=role,
+                source=source,
+                destination=destination,
+                status=status,
+                reason=reason,
+                reverts_id=reverts_id,
+            )
+            session.add(operation)
+            session.commit()
+            return operation.id
+
+    def resolve(
+        self,
+        operation_id: int,
+        status: OperationStatus,
+        reason: str | None = None,
+        sha256: str | None = None,
+    ) -> None:
+        """Dá o estado final à operação; o hash só substitui um valor já gravado se vier."""
+        values: dict[str, str | None] = {"status": status, "reason": reason}
+        if sha256 is not None:
+            values["sha256"] = sha256
+        with self._database.session() as session:
+            session.execute(
+                update(JournalOperation).where(JournalOperation.id == operation_id).values(values)
+            )
+            session.commit()
+
+    def record_skip(
+        self,
+        run_id: int,
+        role: OperationRole,
+        source: str,
+        destination: str,
+        reason: str,
+        *,
+        reverts_id: int | None = None,
+    ) -> None:
+        """Registra a operação que já nasce pulada: nada aconteceu, então não há pendente."""
+        self._open(
+            run_id,
+            role,
+            source,
+            destination,
+            status="skipped",
+            reason=reason,
+            reverts_id=reverts_id,
+        )
+
+    def _move_recorded(
+        self,
+        run_id: int,
+        role: OperationRole,
+        source: str,
+        destination: str,
+        reverts_id: int | None,
+    ) -> tuple[int, MoveResult]:
+        # A operação está no diário, pendente, antes de o arquivo sair do lugar.
+        operation_id = self._open(run_id, role, source, destination, reverts_id=reverts_id)
+        result = move_file(source, destination)
+        self.resolve(operation_id, result.status, result.reason, result.sha256)
+        return operation_id, result
+
+    def move(
+        self,
+        run_id: int,
+        source: str,
+        destination: str,
+        role: OperationRole = "media",
+        *,
+        reverts_id: int | None = None,
+    ) -> MoveResult:
+        """Move um arquivo com as regras de `move_file`, registrando a operação."""
+        return self._move_recorded(run_id, role, source, destination, reverts_id)[1]
+
+    def move_with_sidecar(self, run_id: int, source: str, destination: str) -> MoveResult:
+        """Move a mídia e, se existir, o sidecar `nome.ext.xmp` ao lado dela. O sidecar chega ao
+        destino antes da mídia, e cada um é uma operação do diário. A mídia só sai quando o
+        sidecar já chegou: um scan do digiKam no meio da mudança encontra a mídia com as tags."""
+        sidecar_source = source + SIDECAR_SUFFIX
+        sidecar_destination = destination + SIDECAR_SUFFIX
+        has_sidecar = os.path.isfile(sidecar_source)
+
+        occupied = None
+        if os.path.lexists(destination):
+            occupied = "O destino já existe; nada foi sobrescrito."
+        elif has_sidecar and os.path.lexists(sidecar_destination):
+            occupied = "O sidecar já existe no destino; nada foi sobrescrito."
+        if occupied is not None:
+            self.record_skip(run_id, "media", source, destination, occupied)
+            return MoveResult("skipped", occupied)
+
+        sidecar_id: int | None = None
+        if has_sidecar:
+            sidecar_id, sidecar = self._move_recorded(
+                run_id, "sidecar", sidecar_source, sidecar_destination, None
+            )
+            if sidecar.status != "done":
+                reason = f"O sidecar não foi movido: {sidecar.reason}"
+                self.record_skip(run_id, "media", source, destination, reason)
+                return MoveResult("skipped", reason)
+
+        _, media = self._move_recorded(run_id, "media", source, destination, None)
+        if media.status != "done" and sidecar_id is not None:
+            # A mídia ficou onde estava: o sidecar volta para junto dela.
+            self.move(run_id, sidecar_destination, sidecar_source, "sidecar", reverts_id=sidecar_id)
+        return media
+
+    def remove_copy(
+        self, run_id: int, copy: str, kept: str, role: OperationRole, *, reverts_id: int
+    ) -> MoveResult:
+        """Remove `copy`, que tem o mesmo conteúdo do arquivo `kept`: o conteúdo segue existindo."""
+        operation_id = self._open(run_id, role, copy, kept, reverts_id=reverts_id)
+        reason = "Cópia removida: a origem já tinha o mesmo conteúdo."
+        try:
+            digest = sha256_of(copy)
+            os.remove(copy)
+        except OSError as error:
+            self.resolve(operation_id, "failed", str(error))
+            return MoveResult("failed", str(error))
+        self.resolve(operation_id, "done", reason, digest)
+        return MoveResult("done", reason, digest)
+
+
+def mark_interrupted(database: StateDatabase) -> None:
+    """A execução que estava `running` quando o app morreu vira `interrupted`; as operações
+    pendentes dela seguem como estão, e o desfazer as resolve pelo disco."""
+    with database.session() as session:
+        session.execute(
+            update(JournalRun)
+            .where(JournalRun.status == "running")
+            .values(status="interrupted", finished_at=utc_now())
+        )
+        session.commit()
+
+
+def classify_undo(destination: str, source: str) -> UndoAction:
+    """A ação do desfazer para um arquivo que saiu de `source` e foi para `destination`, pelo
+    estado do disco agora."""
+    at_destination = os.path.lexists(destination)
+    at_source = os.path.lexists(source)
+    if at_destination and not at_source:
+        return "restore"
+    if at_destination and at_source:
+        # Origem ocupada com o mesmo conteúdo: a mudança entre discos parou depois da cópia.
+        return "remove_copy" if sha256_of(source) == sha256_of(destination) else "conflict"
+    return "already_back" if at_source else "lost"
+
+
+def undoable_operations(session: Session, run_id: int) -> list[JournalOperation]:
+    """As operações da execução que ainda podem ser desfeitas: feitas ou pendentes, que não são
+    elas mesmas uma volta e que nenhuma volta concluída já desfez."""
+    reverted = select(JournalOperation.reverts_id).where(
+        JournalOperation.reverts_id.is_not(None), JournalOperation.status == "done"
+    )
+    return list(
+        session.scalars(
+            select(JournalOperation)
+            .where(
+                JournalOperation.run_id == run_id,
+                JournalOperation.reverts_id.is_(None),
+                JournalOperation.status.in_(("done", "pending")),
+                JournalOperation.id.not_in(reverted),
+            )
+            .order_by(JournalOperation.id)
+        )
+    )
+
+
+def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
+    """O que desfazer uma execução faria agora, lido só do diário e do disco."""
+    run = session.get(JournalRun, run_id)
+    if run is None:
+        raise RunNotFoundError(run_id)
+    if run.kind == "undo":
+        raise UndoError("Uma execução de desfazer não se desfaz.")
+    if run.status == "running":
+        raise UndoError("Esta execução ainda está rodando.")
+    already_undone = session.scalars(
+        select(JournalRun.id).where(JournalRun.undoes_run_id == run_id, JournalRun.status == "done")
+    ).first()
+    if already_undone is not None:
+        raise UndoError("Esta execução já foi desfeita.")
+    operations = undoable_operations(session, run_id)
+    if not operations:
+        raise UndoError("Não há nada a desfazer nesta execução.")
+    return [
+        UndoStep(
+            operation.id,
+            "sidecar" if operation.role == "sidecar" else "media",
+            operation.source,
+            operation.destination,
+            operation.status,
+            classify_undo(operation.destination, operation.source),
+        )
+        for operation in operations
+    ]
+
+
+def undo_fingerprint(run_id: int, steps: Sequence[UndoStep]) -> str:
+    """A impressão digital da prévia do desfazer: a execução e a ação de cada operação."""
+    content = [run_id, [[step.operation_id, step.action] for step in steps]]
+    return hashlib.sha256(json.dumps(content, separators=(",", ":")).encode()).hexdigest()
+
+
+def undo_order(steps: Sequence[UndoStep]) -> list[UndoStep]:
+    """A ordem inversa do diário; o sidecar de uma mídia volta antes dela, como na ida."""
+    ordered = list(reversed(steps))
+    for index in range(len(ordered) - 1):
+        media, sidecar = ordered[index], ordered[index + 1]
+        if (
+            media.role == "media"
+            and sidecar.role == "sidecar"
+            and sidecar.source == media.source + SIDECAR_SUFFIX
+        ):
+            ordered[index], ordered[index + 1] = sidecar, media
+    return ordered
+
+
+def make_undo_work(
+    database: StateDatabase,
+    run_id: int,
+    steps: Sequence[UndoStep],
+    on_restored: Callable[[str], None],
+) -> Work:
+    """O trabalho do desfazer: cada passo é um arquivo que volta do destino para a origem, com as
+    regras de mover. `on_restored` recebe o caminho de origem das mídias que voltaram."""
+    journal = Journal(database)
+    ordered = undo_order(steps)
+
+    def undo_step(step: UndoStep) -> None:
+        # O disco de agora manda: a ação é reclassificada no momento de agir.
+        action = classify_undo(step.destination, step.source)
+        if action in ("restore", "remove_copy"):
+            if step.status == "pending":
+                journal.resolve(step.operation_id, "done", "Confirmada pelo disco no desfazer.")
+            if action == "restore":
+                result = journal.move(
+                    run_id, step.destination, step.source, step.role, reverts_id=step.operation_id
+                )
+            else:
+                result = journal.remove_copy(
+                    run_id, step.destination, step.source, step.role, reverts_id=step.operation_id
+                )
+            if result.status == "done" and step.role == "media":
+                on_restored(step.source)
+            return
+        if action == "already_back" and step.status == "pending":
+            journal.resolve(step.operation_id, "skipped", "Interrompida antes de acontecer.")
+        journal.record_skip(
+            run_id,
+            step.role,
+            step.destination,
+            step.source,
+            UNDO_MESSAGES[action],
+            reverts_id=step.operation_id,
+        )
+
+    def work(context: JobContext) -> None:
+        done = 0
+        try:
+            for step in ordered:
+                if context.stop_requested:
+                    journal.finish_run(run_id, "stopped")
+                    return
+                undo_step(step)
+                done += 1
+                context.advance(done)
+            journal.finish_run(run_id, "done")
+        except Exception:
+            journal.finish_run(run_id, "failed")
+            raise
+
+    return work

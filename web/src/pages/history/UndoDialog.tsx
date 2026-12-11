@@ -1,0 +1,97 @@
+import { isUndoPreviewChanged, useUndoPreview, useUndoRun } from '@/api/history'
+import type { JournalRunInfo } from '@/api/history'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { formatCount } from '@/pages/format'
+
+type UndoDialogProps = {
+  runId: JournalRunInfo['id']
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+// A prévia do desfazer: cada arquivo, para onde volta e o que o disco de agora pede.
+export function UndoDialog({ runId, open, onOpenChange }: UndoDialogProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent size="lg">
+        <DialogHeader>
+          <DialogTitle>Desfazer a execução</DialogTitle>
+          <DialogDescription>
+            Cada arquivo volta do destino para o lugar de origem. Nenhum arquivo é apagado: só a
+            cópia que já tem o mesmo conteúdo na origem sai do destino.
+          </DialogDescription>
+        </DialogHeader>
+        {open && <UndoBody runId={runId} onDone={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+type UndoBodyProps = {
+  runId: JournalRunInfo['id']
+  onDone: () => void
+}
+
+function UndoBody({ runId, onDone }: UndoBodyProps) {
+  const { data: preview, error } = useUndoPreview(runId)
+  const undo = useUndoRun(runId)
+
+  if (error) {
+    return (
+      <Alert variant="destructive">
+        <AlertDescription>{error.message}</AlertDescription>
+      </Alert>
+    )
+  }
+  if (!preview) return <Skeleton className="h-24 w-full" />
+
+  const restorable = preview.steps.filter(
+    (step) => step.action === 'restore' || step.action === 'remove_copy',
+  ).length
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm">
+        {formatCount(restorable, 'arquivo volta', 'arquivos voltam')} de{' '}
+        {formatCount(preview.steps.length, 'operação', 'operações')}.
+      </p>
+      {/* Arquivos */}
+      <ul className="flex max-h-72 flex-col gap-2 overflow-y-auto rounded-lg border p-2">
+        {preview.steps.map((step) => (
+          <li key={step.operation_id} className="text-xs">
+            <p className="break-all">
+              {step.source}
+              {step.role === 'sidecar' && ' (sidecar)'}
+            </p>
+            <p className="text-muted-foreground">{step.message}</p>
+          </li>
+        ))}
+      </ul>
+      {undo.error && (
+        <Alert variant={isUndoPreviewChanged(undo.error) ? 'default' : 'destructive'}>
+          <AlertDescription>{undo.error.message}</AlertDescription>
+        </Alert>
+      )}
+      <DialogFooter>
+        <Button
+          disabled={undo.isPending}
+          onClick={() => undo.mutate(preview.fingerprint, { onSuccess: onDone })}
+        >
+          {undo.isPending && <Spinner />}
+          Desfazer a execução
+        </Button>
+      </DialogFooter>
+    </div>
+  )
+}

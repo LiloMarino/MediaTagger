@@ -306,6 +306,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/duplicates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Move Duplicates
+         * @description O que a execução moveria agora: cada duplicata marcada, o original e o destino.
+         */
+        post: operations["preview_move_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Duplicates
+         * @description Confere que a prévia ainda vale e move, em segundo plano, as duplicatas marcadas na tela.
+         */
+        post: operations["move_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/items/{item_id}/original-thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Original Thumbnail
+         * @description A miniatura do original de uma marca existente: o caminho vem da marca, não da requisição.
+         */
+        get: operations["get_original_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Runs
+         * @description As execuções do diário, da mais nova para a mais antiga.
+         */
+        get: operations["list_runs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/runs/{run_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Run Report */
+        get: operations["get_run_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/runs/{run_id}/undo/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Undo
+         * @description O que desfazer a execução faria agora, arquivo a arquivo.
+         */
+        post: operations["preview_undo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/history/runs/{run_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Run
+         * @description Confere que a prévia do desfazer ainda vale e desfaz a execução em segundo plano.
+         */
+        post: operations["undo_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -399,6 +536,56 @@ export interface components {
              */
             database: string;
         };
+        /** DuplicateMoveItem */
+        DuplicateMoveItem: {
+            /** Item Id */
+            item_id: number;
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "photo" | "video" | "other";
+            /** Has Thumbnail */
+            has_thumbnail: boolean;
+            /** Has Sidecar */
+            has_sidecar: boolean;
+            /** Original Path */
+            original_path: string;
+            /**
+             * Original Location
+             * @enum {string}
+             */
+            original_location: "library" | "inbox";
+            /**
+             * Original Kind
+             * @enum {string}
+             */
+            original_kind: "photo" | "video" | "other";
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "exact" | "perceptual";
+            /** Distance */
+            distance: number;
+            /** Destination */
+            destination: string;
+            /** Name Exists */
+            name_exists: boolean;
+        };
+        /** DuplicateMovePreview */
+        DuplicateMovePreview: {
+            /** Destination Folder */
+            destination_folder: string;
+            /** Items */
+            items: components["schemas"]["DuplicateMoveItem"][];
+            /** Fingerprint */
+            fingerprint: string;
+        };
         /**
          * DuplicateSummary
          * @description As marcas da última rodada completa.
@@ -422,6 +609,15 @@ export interface components {
              * @default 4
              */
             phash_limit: number;
+        };
+        /**
+         * DuplicatesPreviewChanged
+         * @description A resposta 409 da execução quando a prévia mudou: a nova vem junto.
+         */
+        DuplicatesPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["DuplicateMovePreview"];
         };
         /** Failure */
         Failure: {
@@ -533,7 +729,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "evaluation" | "inventory";
+            kind: "evaluation" | "inventory" | "move_duplicates" | "undo";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -556,6 +752,51 @@ export interface components {
             started_at: string;
             /** Finished At */
             finished_at: string | null;
+        };
+        /** JournalRunInfo */
+        JournalRunInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "move_duplicates" | "undo";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "running" | "done" | "stopped" | "failed" | "interrupted";
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /** Done */
+            done: number;
+            /** Skipped */
+            skipped: number;
+            /** Failed */
+            failed: number;
+            /** Pending */
+            pending: number;
+            /** Undoes Run Id */
+            undoes_run_id: number | null;
+            /** Undone */
+            undone: boolean;
+            /** Can Undo */
+            can_undo: boolean;
+        };
+        /**
+         * JournalRunReport
+         * @description O relatório da execução: as operações que não foram feitas, com o motivo.
+         */
+        JournalRunReport: {
+            run: components["schemas"]["JournalRunInfo"];
+            /** Issues */
+            issues: components["schemas"]["OperationInfo"][];
         };
         /** ModelConfig */
         ModelConfig: {
@@ -592,6 +833,34 @@ export interface components {
             /** Error */
             error?: string | null;
         };
+        /** MoveDuplicatesRequest */
+        MoveDuplicatesRequest: {
+            /** Fingerprint */
+            fingerprint: string;
+            /** Item Ids */
+            item_ids: number[];
+        };
+        /** OperationInfo */
+        OperationInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "media" | "sidecar";
+            /** Source */
+            source: string;
+            /** Destination */
+            destination: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pending" | "done" | "skipped" | "failed";
+            /** Reason */
+            reason: string | null;
+        };
         /** PathsConfig */
         PathsConfig: {
             /**
@@ -604,6 +873,11 @@ export interface components {
              * @default
              */
             library: string;
+            /**
+             * Duplicates
+             * @default
+             */
+            duplicates: string;
         };
         /**
          * PeopleOnly
@@ -714,6 +988,47 @@ export interface components {
             inbox_photos: number | null;
             /** Projected Hours */
             projected_hours: number | null;
+        };
+        /** UndoPreview */
+        UndoPreview: {
+            /** Run Id */
+            run_id: number;
+            /** Steps */
+            steps: components["schemas"]["UndoStepInfo"][];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** UndoPreviewChanged */
+        UndoPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["UndoPreview"];
+        };
+        /** UndoRequest */
+        UndoRequest: {
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** UndoStepInfo */
+        UndoStepInfo: {
+            /** Operation Id */
+            operation_id: number;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "media" | "sidecar";
+            /** Source */
+            source: string;
+            /** Destination */
+            destination: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost";
+            /** Message */
+            message: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1179,6 +1494,223 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_move_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateMovePreview"];
+                };
+            };
+        };
+    };
+    move_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveDuplicatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicatesPreviewChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_original_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRunInfo"][];
+                };
+            };
+        };
+    };
+    get_run_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalRunReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_undo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndoPreviewChanged"];
+                };
             };
             /** @description Validation Error */
             422: {

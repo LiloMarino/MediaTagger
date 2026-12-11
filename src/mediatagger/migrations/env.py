@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 
 from mediatagger import jobs as _jobs  # noqa: F401  (registra a tabela no metadata)
+from mediatagger import journal as _journal  # noqa: F401
 from mediatagger.evaluation import models as _evaluation_models  # noqa: F401
 from mediatagger.inventory import models as _inventory_models  # noqa: F401
 from mediatagger.state import Base, create_state_engine, state_database_path

@@ -18,8 +18,8 @@ class InventoryItem(Base):
     # Tamanho e mtime juntos dizem se o arquivo mudou desde o registro.
     mtime_ns: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str]
-    # Só mídia (foto e vídeo) tem hash, data e miniatura. `sha256` é o do ARQUIVO: a F22 confere a
-    # cópia por ele.
+    # Só mídia (foto e vídeo) tem hash, data e miniatura. `sha256` é o do ARQUIVO: a mudança entre
+    # discos confere a cópia por ele.
     sha256: Mapped[str | None]
     # O hash do CONTEÚDO (pixels da foto, pacotes do vídeo): igual entre arquivos de bytes
     # diferentes.
@@ -85,3 +85,14 @@ class DuplicateRound(Base):
     # A rodada comparou a entrada com a Biblioteca (o banco do digiKam estava configurado).
     library_compared: Mapped[bool]
     finished_at: Mapped[datetime] = mapped_column(UtcDateTime)
+
+
+class KeptDuplicate(Base):
+    """Uma duplicata que a pessoa desmarcou na prévia de mover duplicatas: vira mídia comum
+    enquanto o hash de conteúdo for o de quando ela decidiu."""
+
+    __tablename__ = "kept_duplicate"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("inventory_item.id"), unique=True)
+    content_hash: Mapped[str]

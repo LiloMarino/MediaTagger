@@ -1,6 +1,5 @@
 """Percorrer uma pasta de origem e registrar cada arquivo no estado, retomando de onde parou."""
 
-import hashlib
 import os
 from dataclasses import dataclass
 from datetime import datetime
@@ -15,6 +14,7 @@ from ..config import AppConfig, state_dir
 from ..jobs import JobContext, Work
 from ..media import MediaError
 from ..mediafiles import MediaKind, SourceFile, iter_source_files
+from ..moves import sha256_of
 from ..state import StateDatabase
 from .dates import DateSource, resolve_date
 from .duplicates import PHASE_DUPLICATES, DuplicateSummary, refresh_marks, summarize_duplicates
@@ -26,7 +26,6 @@ from .photo import decode_photo, make_thumbnail
 PHASE_INVENTORY = "Inventário da entrada"
 
 THUMBNAILS_DIR_NAME = "thumbnails"
-HASH_CHUNK_BYTES = 1024 * 1024
 
 
 class InventoryItemInfo(BaseModel):
@@ -85,14 +84,6 @@ def thumbnails_dir() -> Path:
 
 def thumbnail_path(item_id: int) -> Path:
     return thumbnails_dir() / f"{item_id}.webp"
-
-
-def sha256_of(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as file:
-        while chunk := file.read(HASH_CHUNK_BYTES):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,92 @@
+import { Link } from 'react-router'
+
+import { isPreviewChanged, useDuplicatesPreview, useMoveDuplicates } from '@/api/duplicates'
+import { useCurrentJob } from '@/api/jobs'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import { JobProgressCard } from '@/pages/JobProgressCard'
+
+import { DuplicatesList } from './DuplicatesList'
+
+export function DuplicatesPage() {
+  const { data: job } = useCurrentJob()
+  // Com um trabalho rodando as marcas mudam a cada arquivo: a prévia espera ele terminar.
+  const { data: preview, error, isFetching } = useDuplicatesPreview(!job)
+  const move = useMoveDuplicates()
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-xl font-semibold">Duplicatas</h1>
+        <p className="text-sm text-muted-foreground">
+          As duplicatas que a Entrada marcou, cada uma ao lado do original. Nada é apagado: o
+          arquivo vai para a pasta de duplicatas, e o Histórico desfaz.
+        </p>
+        <div className="flex gap-2">
+          <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
+            Voltar à Entrada
+          </Button>
+          <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
+            Abrir o Histórico
+          </Button>
+        </div>
+      </div>
+
+      {/* Progresso do trabalho em curso */}
+      {job && <JobProgressCard job={job} />}
+
+      {/* Erros da prévia e da execução */}
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível montar a prévia</AlertTitle>
+          <AlertDescription>
+            {error.message}
+            <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
+              Abrir a Configuração
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {move.error && (
+        <Alert variant={isPreviewChanged(move.error) ? 'default' : 'destructive'}>
+          <AlertTitle>
+            {isPreviewChanged(move.error) ? 'A prévia mudou' : 'Não foi possível mover'}
+          </AlertTitle>
+          <AlertDescription>{move.error.message}</AlertDescription>
+        </Alert>
+      )}
+      {move.isSuccess && !job && (
+        <Alert>
+          <AlertTitle>Execução concluída</AlertTitle>
+          <AlertDescription>
+            O relatório e o botão de desfazer estão no Histórico.
+            <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
+              Abrir o Histórico
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Prévia */}
+      {!job && !preview && !error && <Skeleton className="h-32 w-full" />}
+      {!job && preview && isFetching && <Skeleton className="h-32 w-full" />}
+      {!job && preview && !isFetching && preview.items.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          Nenhuma duplicata marcada. A marcação acontece na Entrada, ao inventariar.
+        </p>
+      )}
+      {!job && preview && !isFetching && preview.items.length > 0 && (
+        <DuplicatesList
+          key={preview.fingerprint}
+          preview={preview}
+          moving={move.isPending}
+          onMove={(itemIds) =>
+            move.mutate({ fingerprint: preview.fingerprint, item_ids: itemIds })
+          }
+        />
+      )}
+    </div>
+  )
+}

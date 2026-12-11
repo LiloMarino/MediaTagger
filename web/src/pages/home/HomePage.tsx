@@ -41,7 +41,7 @@ export function HomePage() {
           title="Duplicatas marcadas"
           count={exact + duplicates.perceptual}
           description={`${formatCount(exact, 'exata', 'exatas')} e ${formatCount(duplicates.perceptual, 'perceptual', 'perceptuais')}`}
-          to="/inventory"
+          to="/duplicates"
         />
       )}
     </div>

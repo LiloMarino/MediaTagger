@@ -30,6 +30,13 @@ export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
         {formatCount(duplicates.new, 'mídia sobra', 'mídias sobram')} como{' '}
         {duplicates.new === 1 ? 'nova' : 'novas'}.
       </p>
+      {duplicates.exact_in_library + duplicates.exact_in_inbox + duplicates.perceptual > 0 && (
+        <div>
+          <Button variant="outline" nativeButton={false} render={<Link to="/duplicates" />}>
+            Revisar e mover as duplicatas
+          </Button>
+        </div>
+      )}
       {!duplicates.library_compared && (
         <Alert>
           <AlertDescription>

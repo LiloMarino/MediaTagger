@@ -14,10 +14,15 @@ from .state import Base, StateDatabase, UtcDateTime, utc_now
 
 logger = logging.getLogger(__name__)
 
-JobKind = Literal["evaluation", "inventory"]
+JobKind = Literal["evaluation", "inventory", "move_duplicates", "undo"]
 JobStatus = Literal["running", "stopped", "interrupted", "done", "failed"]
 
-KIND_LABELS: dict[str, str] = {"evaluation": "avaliação", "inventory": "inventário"}
+KIND_LABELS: dict[str, str] = {
+    "evaluation": "avaliação",
+    "inventory": "inventário",
+    "move_duplicates": "mover duplicatas",
+    "undo": "desfazer",
+}
 SHUTDOWN_WAIT_SECONDS = 3.0
 
 
@@ -26,8 +31,8 @@ class Job(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str]
-    # O registro a que o trabalho se refere (a rodada da avaliação, por exemplo); o inventário
-    # não tem um.
+    # O registro a que o trabalho se refere (a rodada da avaliação, a execução do diário); o
+    # inventário não tem um.
     subject_id: Mapped[int | None]
     status: Mapped[str]
     done: Mapped[int]

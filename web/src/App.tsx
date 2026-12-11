@@ -6,9 +6,11 @@ import { AppLayout } from '@/components/AppLayout'
 import { Spinner } from '@/components/ui/spinner'
 import { ConfigPage } from '@/pages/config/ConfigPage'
 import { DiagnosticsPage } from '@/pages/diagnostics/DiagnosticsPage'
+import { DuplicatesPage } from '@/pages/duplicates/DuplicatesPage'
 import { ComparePage } from '@/pages/evaluation/ComparePage'
 import { EvaluationPage } from '@/pages/evaluation/EvaluationPage'
 import { RunReportPage } from '@/pages/evaluation/RunReportPage'
+import { HistoryPage } from '@/pages/history/HistoryPage'
 import { HomePage } from '@/pages/home/HomePage'
 import { InventoryPage } from '@/pages/inventory/InventoryPage'
 import { TestPage } from '@/pages/test/TestPage'
@@ -42,6 +44,8 @@ export default function App() {
         <Route path="diagnostics" element={<DiagnosticsPage />} />
         <Route path="test" element={<TestPage />} />
         <Route path="inventory" element={<InventoryPage />} />
+        <Route path="duplicates" element={<DuplicatesPage />} />
+        <Route path="history" element={<HistoryPage />} />
         <Route path="evaluation" element={<EvaluationPage />} />
         <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
         <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />
