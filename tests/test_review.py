@@ -24,9 +24,8 @@ DAY_ONE = datetime(2024, 12, 24, 19, 0)
 DAY_TWO = datetime(2024, 12, 26, 10, 0)
 
 
-@pytest.fixture
-def inbox(app_dirs: Path) -> Inbox:
-    inbox = Inbox(app_dirs)
+def make_inbox(root: Path) -> Inbox:
+    inbox = Inbox(root)
     with digikam_connection(inbox.digikam) as connection:
         add_tag(connection, 3, 0, "Lugar")
         add_tag(connection, 4, 3, "Praia")
@@ -36,6 +35,11 @@ def inbox(app_dirs: Path) -> Inbox:
     config.events = EventsConfig(branch="Evento")
     save_config(config)
     return inbox
+
+
+@pytest.fixture
+def inbox(app_dirs: Path) -> Inbox:
+    return make_inbox(app_dirs)
 
 
 class Review:

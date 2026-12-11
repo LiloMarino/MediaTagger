@@ -1,5 +1,5 @@
 import { isUndoPreviewChanged, useUndoPreview, useUndoRun } from '@/api/history'
-import type { JournalRunInfo } from '@/api/history'
+import type { JournalRunInfo, UndoPreview } from '@/api/history'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,6 +13,16 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { formatCount } from '@/pages/format'
+
+import { ROLE_SUFFIX } from './operationRole'
+
+// As ações do desfazer que mudam algo no disco; as outras só registram por que nada foi tocado.
+const RESTORING_ACTIONS = new Set<UndoPreview['steps'][number]['action']>([
+  'restore',
+  'remove_copy',
+  'restore_sidecar',
+  'remove_sidecar',
+])
 
 type UndoDialogProps = {
   runId: JournalRunInfo['id']
@@ -28,8 +38,9 @@ export function UndoDialog({ runId, open, onOpenChange }: UndoDialogProps) {
         <DialogHeader>
           <DialogTitle>Desfazer a execução</DialogTitle>
           <DialogDescription>
-            Cada arquivo volta do destino para o lugar de origem. Nenhum arquivo é apagado: só a
-            cópia que já tem o mesmo conteúdo na origem sai do destino.
+            Cada arquivo volta ao que era antes da execução: o movido volta para a origem, e o
+            sidecar que recebeu tags volta ao conteúdo de antes. Só saem do disco a cópia que já
+            tem o mesmo conteúdo na origem e o sidecar que a própria gravação criou.
           </DialogDescription>
         </DialogHeader>
         {open && <UndoBody runId={runId} onDone={() => onOpenChange(false)} />}
@@ -56,9 +67,7 @@ function UndoBody({ runId, onDone }: UndoBodyProps) {
   }
   if (!preview) return <Skeleton className="h-24 w-full" />
 
-  const restorable = preview.steps.filter(
-    (step) => step.action === 'restore' || step.action === 'remove_copy',
-  ).length
+  const restorable = preview.steps.filter((step) => RESTORING_ACTIONS.has(step.action)).length
 
   return (
     <div className="flex flex-col gap-3">
@@ -72,7 +81,7 @@ function UndoBody({ runId, onDone }: UndoBodyProps) {
           <li key={step.operation_id} className="text-xs">
             <p className="break-all">
               {step.source}
-              {step.role === 'sidecar' && ' (sidecar)'}
+              {ROLE_SUFFIX[step.role]}
             </p>
             <p className="text-muted-foreground">{step.message}</p>
           </li>

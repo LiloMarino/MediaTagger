@@ -642,6 +642,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apply/sidecars/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Sidecars
+         * @description O que a gravação faria agora: os sidecars que nascem, os que ganham tags e as tags.
+         */
+        post: operations["preview_sidecars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/apply/sidecars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Write Sidecars
+         * @description Confere que a prévia ainda vale e grava, em segundo plano, as tags aprovadas nos sidecars.
+         */
+        post: operations["write_sidecars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/history/runs": {
         parameters: {
             query?: never;
@@ -1145,7 +1185,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "undo";
+            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "write_sidecars" | "undo";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -1179,7 +1219,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "move_duplicates" | "undo";
+            kind: "move_duplicates" | "write_sidecars" | "undo";
             /**
              * Status
              * @enum {string}
@@ -1209,12 +1249,15 @@ export interface components {
         };
         /**
          * JournalRunReport
-         * @description O relatório da execução: as operações que não foram feitas, com o motivo.
+         * @description O relatório da execução: as operações que não foram feitas, com o motivo, e as gravações
+         *     de sidecar feitas, uma a uma.
          */
         JournalRunReport: {
             run: components["schemas"]["JournalRunInfo"];
             /** Issues */
             issues: components["schemas"]["OperationInfo"][];
+            /** Written */
+            written: components["schemas"]["OperationInfo"][];
         };
         /** LibraryTag */
         LibraryTag: {
@@ -1273,7 +1316,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar";
+            role: "media" | "sidecar" | "sidecar_write";
             /** Source */
             source: string;
             /** Destination */
@@ -1521,6 +1564,41 @@ export interface components {
             run: components["schemas"]["RunInfo"];
             report: components["schemas"]["Report"];
         };
+        /** SidecarPreview */
+        SidecarPreview: {
+            /** Approved */
+            approved: number;
+            /** To Create */
+            to_create: number;
+            /** To Update */
+            to_update: number;
+            /** Already Complete */
+            already_complete: number;
+            /** Without Tags */
+            without_tags: number;
+            /** Tags */
+            tags: components["schemas"]["SidecarTagCount"][];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** SidecarTagCount */
+        SidecarTagCount: {
+            /** Tag */
+            tag: string;
+            /** Media Count */
+            media_count: number;
+            /** Is New */
+            is_new: boolean;
+        };
+        /**
+         * SidecarsPreviewChanged
+         * @description A resposta 409 da execução quando a prévia mudou: a nova vem junto.
+         */
+        SidecarsPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["SidecarPreview"];
+        };
         /** StartClassificationRequest */
         StartClassificationRequest: {
             /** Max Items */
@@ -1603,7 +1681,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar";
+            role: "media" | "sidecar" | "sidecar_write";
             /** Source */
             source: string;
             /** Destination */
@@ -1612,7 +1690,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost";
+            action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost" | "restore_sidecar" | "remove_sidecar" | "sidecar_changed" | "backup_missing";
             /** Message */
             message: string;
         };
@@ -1628,6 +1706,11 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WriteSidecarsRequest */
+        WriteSidecarsRequest: {
+            /** Fingerprint */
+            fingerprint: string;
         };
     };
     responses: never;
@@ -2565,6 +2648,68 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_sidecars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SidecarPreview"];
+                };
+            };
+        };
+    };
+    write_sidecars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteSidecarsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SidecarsPreviewChanged"];
+                };
             };
             /** @description Validation Error */
             422: {

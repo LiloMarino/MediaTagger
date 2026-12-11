@@ -14,7 +14,9 @@ from .state import Base, StateDatabase, UtcDateTime, utc_now
 
 logger = logging.getLogger(__name__)
 
-JobKind = Literal["classification", "evaluation", "inventory", "move_duplicates", "undo"]
+JobKind = Literal[
+    "classification", "evaluation", "inventory", "move_duplicates", "write_sidecars", "undo"
+]
 JobStatus = Literal["running", "stopped", "interrupted", "done", "failed"]
 
 KIND_LABELS: dict[str, str] = {
@@ -22,6 +24,7 @@ KIND_LABELS: dict[str, str] = {
     "evaluation": "avaliação",
     "inventory": "inventário",
     "move_duplicates": "mover duplicatas",
+    "write_sidecars": "gravar sidecars",
     "undo": "desfazer",
 }
 SHUTDOWN_WAIT_SECONDS = 3.0

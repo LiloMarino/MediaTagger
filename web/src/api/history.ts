@@ -7,6 +7,7 @@ import type { JobInfo } from './jobs'
 
 export type JournalRunInfo = components['schemas']['JournalRunInfo']
 export type JournalRunReport = components['schemas']['JournalRunReport']
+export type OperationInfo = components['schemas']['OperationInfo']
 export type UndoPreview = components['schemas']['UndoPreview']
 type UndoPreviewChanged = components['schemas']['UndoPreviewChanged']
 

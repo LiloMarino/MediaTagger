@@ -9,6 +9,7 @@ const SCREENS = [
   { to: '/duplicates', label: 'Duplicatas' },
   { to: '/classification', label: 'Classificação' },
   { to: '/review', label: 'Revisão' },
+  { to: '/apply', label: 'Aplicar' },
   { to: '/history', label: 'Histórico' },
   { to: '/config', label: 'Configuração' },
   { to: '/diagnostics', label: 'Diagnóstico' },

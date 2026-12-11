@@ -65,10 +65,13 @@ class OperationInfo(BaseModel):
 
 
 class JournalRunReport(BaseModel):
-    """O relatório da execução: as operações que não foram feitas, com o motivo."""
+    """O relatório da execução: as operações que não foram feitas, com o motivo, e as gravações
+    de sidecar feitas, uma a uma."""
 
     run: JournalRunInfo
     issues: list[OperationInfo]
+    # Cada sidecar gravado: a lista que a tela mostra para conferir o que a execução escreveu.
+    written: list[OperationInfo]
 
 
 class UndoStepInfo(BaseModel):
@@ -164,6 +167,17 @@ def _plan_or_error(database: StateDatabase, run_id: int) -> list[UndoStep]:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
+def _operation_info(operation: JournalOperation) -> OperationInfo:
+    return OperationInfo(
+        id=operation.id,
+        role=operation.role,  # type: ignore[arg-type]
+        source=operation.source,
+        destination=operation.destination,
+        status=operation.status,  # type: ignore[arg-type]
+        reason=operation.reason,
+    )
+
+
 @router.get("/runs")
 def list_runs(database: Database) -> list[JournalRunInfo]:
     """As execuções do diário, da mais nova para a mais antiga."""
@@ -178,26 +192,17 @@ def get_run_report(run_id: int, database: Database) -> JournalRunReport:
         run = session.get(JournalRun, run_id)
         if run is None:
             raise HTTPException(status_code=404, detail="Execução não encontrada.")
-        issues = session.scalars(
+        operations = session.scalars(
             select(JournalOperation)
-            .where(
-                JournalOperation.run_id == run_id,
-                JournalOperation.status.in_(("skipped", "failed", "pending")),
-            )
+            .where(JournalOperation.run_id == run_id)
             .order_by(JournalOperation.id)
-        )
+        ).all()
+        infos = [_operation_info(operation) for operation in operations]
         return JournalRunReport(
             run=_run_info(session, run),
-            issues=[
-                OperationInfo(
-                    id=operation.id,
-                    role=operation.role,  # type: ignore[arg-type]
-                    source=operation.source,
-                    destination=operation.destination,
-                    status=operation.status,  # type: ignore[arg-type]
-                    reason=operation.reason,
-                )
-                for operation in issues
+            issues=[info for info in infos if info.status in ("skipped", "failed", "pending")],
+            written=[
+                info for info in infos if info.role == "sidecar_write" and info.status == "done"
             ],
         )
 

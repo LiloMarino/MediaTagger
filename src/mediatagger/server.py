@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
+from .apply.routes import router as apply_router
 from .classification.routes import events_router
 from .classification.routes import router as classification_router
 from .classification.service import local_now
@@ -23,6 +24,7 @@ from .jobs import JobRunner
 from .journal import mark_interrupted as mark_journal_interrupted
 from .review.routes import router as review_router
 from .state import StateDatabase
+from .xmp import ExifTool
 
 STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_HOSTS = ("127.0.0.1", "localhost")
@@ -70,7 +72,7 @@ def create_app(
     # trabalho e a execução do diário que estavam `running` quando o app morreu viram
     # `interrupted`.
     @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(running: FastAPI) -> AsyncIterator[None]:
         database.open()
         jobs.mark_interrupted()
         mark_journal_interrupted(database)
@@ -78,6 +80,7 @@ def create_app(
             yield
         finally:
             jobs.shutdown()
+            running.state.exiftool.close()
             database.close()
 
     app = FastAPI(
@@ -91,6 +94,7 @@ def create_app(
     app.state.clock = clock
     app.state.database = database
     app.state.jobs = jobs
+    app.state.exiftool = ExifTool()
 
     # Todo pedido passa por esta guarda antes de qualquer rota: o Host barra o DNS rebinding e
     # o Origin, nos pedidos que mudam algo, barra o site que age em nome de quem usa o app.
@@ -114,6 +118,7 @@ def create_app(
     app.include_router(library_router)
     app.include_router(review_router)
     app.include_router(duplicates_router)
+    app.include_router(apply_router)
     app.include_router(history_router)
 
     @app.get("/{path:path}", include_in_schema=False)

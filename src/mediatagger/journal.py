@@ -6,24 +6,38 @@ diário sozinho diz o que uma execução interrompida chegou a fazer. O desfazer
 import hashlib
 import json
 import os
+import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Literal
 
 from sqlalchemy import ForeignKey, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
+from .config import state_dir
 from .jobs import JobContext, Work
-from .moves import MoveResult, move_file, sha256_of
+from .moves import PART_SUFFIX, MoveResult, move_file, sha256_of
 from .state import Base, StateDatabase, UtcDateTime, utc_now
 
-RunKind = Literal["move_duplicates", "undo"]
+RunKind = Literal["move_duplicates", "write_sidecars", "undo"]
 RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
 OperationStatus = Literal["pending", "done", "skipped", "failed"]
-OperationRole = Literal["media", "sidecar"]
+# `sidecar_write` é a gravação de tags num sidecar: a origem e o destino são o próprio sidecar.
+OperationRole = Literal["media", "sidecar", "sidecar_write"]
 # O que o desfazer faz com uma operação, conforme o que o disco mostra agora.
-UndoAction = Literal["restore", "remove_copy", "conflict", "already_back", "lost"]
+UndoAction = Literal[
+    "restore",
+    "remove_copy",
+    "conflict",
+    "already_back",
+    "lost",
+    "restore_sidecar",
+    "remove_sidecar",
+    "sidecar_changed",
+    "backup_missing",
+]
 
 SIDECAR_SUFFIX = ".xmp"
 
@@ -33,6 +47,10 @@ UNDO_MESSAGES: dict[UndoAction, str] = {
     "conflict": "A origem está ocupada por outro arquivo: nada é tocado.",
     "already_back": "O arquivo já está na origem.",
     "lost": "O arquivo não está na origem nem no destino.",
+    "restore_sidecar": "O sidecar volta ao conteúdo que tinha antes da gravação.",
+    "remove_sidecar": "O sidecar nasceu na gravação: ele é removido.",
+    "sidecar_changed": "O sidecar mudou depois da gravação: nada é tocado.",
+    "backup_missing": "A cópia de segurança do sidecar não existe mais: nada é tocado.",
 }
 
 
@@ -66,6 +84,8 @@ class JournalOperation(Base):
     reason: Mapped[str | None]
     # A operação que esta desfaz (no desfazer e na volta do sidecar quando a mídia não foi).
     reverts_id: Mapped[int | None] = mapped_column(ForeignKey("journal_operation.id"))
+    # Na gravação de tags: a cópia do sidecar de antes. Vazio quando o sidecar nasceu na gravação.
+    backup_path: Mapped[str | None]
 
 
 class UndoError(Exception):
@@ -88,6 +108,36 @@ class UndoStep:
     # `pending` ou `done`.
     status: str
     action: UndoAction
+    # Na gravação de tags: o hash do sidecar gravado e a cópia de segurança do sidecar de antes.
+    sha256: str | None = None
+    backup_path: str | None = None
+
+
+@dataclass(frozen=True)
+class SidecarWrite:
+    """A operação aberta para gravar tags num sidecar e a cópia de segurança dele, se houver."""
+
+    operation_id: int
+    backup_path: str | None
+
+
+def backup_dir(run_id: int) -> Path:
+    return state_dir() / "backups" / str(run_id)
+
+
+def copy_atomically(source: str, destination: str) -> None:
+    """Copia `source` para `destination`: o destino só ganha o nome final com o conteúdo inteiro
+    e igual ao da origem."""
+    part = f"{destination}{PART_SUFFIX}"
+    os.makedirs(os.path.dirname(destination), exist_ok=True)
+    try:
+        shutil.copyfile(source, part)
+        if sha256_of(part) != sha256_of(source):
+            raise OSError("A cópia não ficou igual à origem.")
+        os.replace(part, destination)
+    finally:
+        if os.path.lexists(part):
+            os.remove(part)
 
 
 class Journal:
@@ -244,6 +294,56 @@ class Journal:
             self.move(run_id, sidecar_destination, sidecar_source, "sidecar", reverts_id=sidecar_id)
         return media
 
+    def begin_sidecar_write(self, run_id: int, sidecar: str, existed: bool) -> SidecarWrite:
+        """Abre, pendente, a operação que grava tags em `sidecar`. O sidecar que já existia tem a
+        cópia de segurança em `backups/<execução>/<operação>.xmp`, e o caminho dela entra no
+        diário junto com a operação, antes de a cópia ser feita."""
+        with self._database.session() as session:
+            operation = JournalOperation(
+                run_id=run_id,
+                role="sidecar_write",
+                source=sidecar,
+                destination=sidecar,
+                status="pending",
+            )
+            session.add(operation)
+            session.flush()
+            if existed:
+                operation.backup_path = str(backup_dir(run_id) / f"{operation.id}{SIDECAR_SUFFIX}")
+            session.commit()
+            return SidecarWrite(operation.id, operation.backup_path)
+
+    def restore_sidecar(self, run_id: int, step: UndoStep) -> MoveResult:
+        """Devolve ao sidecar o conteúdo da cópia de segurança, que segue guardada."""
+        assert step.backup_path is not None
+        operation_id = self._open(
+            run_id, "sidecar_write", step.destination, step.source, reverts_id=step.operation_id
+        )
+        try:
+            copy_atomically(step.backup_path, step.destination)
+            digest = sha256_of(step.destination)
+        except OSError as error:
+            self.resolve(operation_id, "failed", str(error))
+            return MoveResult("failed", str(error))
+        reason = "Sidecar devolvido ao conteúdo de antes da gravação."
+        self.resolve(operation_id, "done", reason, digest)
+        return MoveResult("done", reason, digest)
+
+    def remove_sidecar(self, run_id: int, step: UndoStep) -> MoveResult:
+        """Remove o sidecar que nasceu na gravação: o conteúdo dele eram só as tags gravadas."""
+        operation_id = self._open(
+            run_id, "sidecar_write", step.destination, step.source, reverts_id=step.operation_id
+        )
+        try:
+            digest = sha256_of(step.destination)
+            os.remove(step.destination)
+        except OSError as error:
+            self.resolve(operation_id, "failed", str(error))
+            return MoveResult("failed", str(error))
+        reason = "Sidecar removido: ele nasceu na gravação."
+        self.resolve(operation_id, "done", reason, digest)
+        return MoveResult("done", reason, digest)
+
     def remove_copy(
         self, run_id: int, copy: str, kept: str, role: OperationRole, *, reverts_id: int
     ) -> MoveResult:
@@ -283,6 +383,45 @@ def classify_undo(destination: str, source: str) -> UndoAction:
         # Origem ocupada com o mesmo conteúdo: a mudança entre discos parou depois da cópia.
         return "remove_copy" if sha256_of(source) == sha256_of(destination) else "conflict"
     return "already_back" if at_source else "lost"
+
+
+def classify_sidecar_undo(
+    sidecar: str, status: str, sha256: str | None, backup_path: str | None
+) -> UndoAction:
+    """A ação do desfazer para a gravação de tags em `sidecar`, pelo hash que o sidecar tem agora.
+    Só um sidecar igual ao que a gravação deixou, ou ainda igual à cópia de segurança quando a
+    gravação nem chegou a acontecer, volta ao que era."""
+    exists = os.path.isfile(sidecar)
+    backup_exists = backup_path is not None and os.path.isfile(backup_path)
+    if status == "pending":
+        # Sem hash gravado: a gravação não terminou, e a cópia de segurança nasce antes dela.
+        if backup_path is None:
+            return "sidecar_changed" if exists else "already_back"
+        if not backup_exists:
+            return "already_back"
+        untouched = exists and sha256_of(sidecar) == sha256_of(backup_path)
+        return "already_back" if untouched else "sidecar_changed"
+    if not exists:
+        return "already_back" if backup_path is None else "sidecar_changed"
+    if sha256_of(sidecar) != sha256:
+        return "sidecar_changed"
+    if backup_path is None:
+        return "remove_sidecar"
+    return "restore_sidecar" if backup_exists else "backup_missing"
+
+
+def classify_operation(operation: JournalOperation) -> UndoAction:
+    if operation.role == "sidecar_write":
+        return classify_sidecar_undo(
+            operation.destination, operation.status, operation.sha256, operation.backup_path
+        )
+    return classify_undo(operation.destination, operation.source)
+
+
+def classify_step(step: UndoStep) -> UndoAction:
+    if step.role == "sidecar_write":
+        return classify_sidecar_undo(step.destination, step.status, step.sha256, step.backup_path)
+    return classify_undo(step.destination, step.source)
 
 
 def undoable_operations(session: Session, run_id: int) -> list[JournalOperation]:
@@ -325,11 +464,13 @@ def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
     return [
         UndoStep(
             operation.id,
-            "sidecar" if operation.role == "sidecar" else "media",
+            operation.role,  # type: ignore[arg-type]
             operation.source,
             operation.destination,
             operation.status,
-            classify_undo(operation.destination, operation.source),
+            classify_operation(operation),
+            operation.sha256,
+            operation.backup_path,
         )
         for operation in operations
     ]
@@ -368,7 +509,13 @@ def make_undo_work(
 
     def undo_step(step: UndoStep) -> None:
         # O disco de agora manda: a ação é reclassificada no momento de agir.
-        action = classify_undo(step.destination, step.source)
+        action = classify_step(step)
+        if action in ("restore_sidecar", "remove_sidecar"):
+            if action == "restore_sidecar":
+                journal.restore_sidecar(run_id, step)
+            else:
+                journal.remove_sidecar(run_id, step)
+            return
         if action in ("restore", "remove_copy"):
             if step.status == "pending":
                 journal.resolve(step.operation_id, "done", "Confirmada pelo disco no desfazer.")

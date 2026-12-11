@@ -239,6 +239,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "preview_move_duplicates",
         "move_duplicates",
         "get_original_thumbnail",
+        "preview_sidecars",
+        "write_sidecars",
         "list_runs",
         "get_run_report",
         "preview_undo",

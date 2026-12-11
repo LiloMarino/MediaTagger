@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 
+import { ROLE_SUFFIX } from './operationRole'
+
 const OPERATION_STATUS = {
   skipped: { label: 'Pulada', variant: 'warning' },
   failed: { label: 'Falhou', variant: 'destructive' },
@@ -17,7 +19,7 @@ type RunReportTableProps = {
 }
 
 // O relatório de uma execução: as operações puladas, as que falharam e as que ficaram pendentes,
-// cada uma com o motivo.
+// cada uma com o motivo, e os sidecars gravados com o resultado de cada um.
 export function RunReportTable({ runId }: RunReportTableProps) {
   const { data: report, error } = useRunReport(runId)
 
@@ -29,7 +31,8 @@ export function RunReportTable({ runId }: RunReportTableProps) {
     )
   }
   if (!report) return <Skeleton className="h-16 w-full" />
-  if (report.issues.length === 0) {
+  const rows = [...report.issues, ...report.written].sort((first, second) => first.id - second.id)
+  if (rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">Nenhuma operação pulada ou com falha.</p>
     )
@@ -41,23 +44,23 @@ export function RunReportTable({ runId }: RunReportTableProps) {
         <TableRow>
           <TableHead>Arquivo</TableHead>
           <TableHead>Estado</TableHead>
-          <TableHead>Motivo</TableHead>
+          <TableHead>Detalhe</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {report.issues.map((issue) => {
-          const status = OPERATION_STATUS[issue.status]
+        {rows.map((row) => {
+          const status = OPERATION_STATUS[row.status]
           return (
-            <TableRow key={issue.id}>
+            <TableRow key={row.id}>
               <TableCell className="break-all whitespace-normal">
-                {issue.source}
-                {issue.role === 'sidecar' && ' (sidecar)'}
+                {row.source}
+                {ROLE_SUFFIX[row.role]}
               </TableCell>
               <TableCell>
                 <Badge variant={status.variant}>{status.label}</Badge>
               </TableCell>
               <TableCell className="whitespace-normal">
-                {issue.reason ?? 'Começou e não terminou: o desfazer confere o disco.'}
+                {row.reason ?? 'Começou e não terminou: o desfazer confere o disco.'}
               </TableCell>
             </TableRow>
           )

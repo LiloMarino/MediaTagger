@@ -4,6 +4,7 @@ import { useConfig } from '@/api/config'
 import { useQuickDiagnostics } from '@/api/diagnostics'
 import { AppLayout } from '@/components/AppLayout'
 import { Spinner } from '@/components/ui/spinner'
+import { ApplyPage } from '@/pages/apply/ApplyPage'
 import { ClassificationPage } from '@/pages/classification/ClassificationPage'
 import { ConfigPage } from '@/pages/config/ConfigPage'
 import { DiagnosticsPage } from '@/pages/diagnostics/DiagnosticsPage'
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="classification" element={<ClassificationPage />} />
         <Route path="review" element={<ReviewPage />} />
+        <Route path="apply" element={<ApplyPage />} />
         <Route path="duplicates" element={<DuplicatesPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="evaluation" element={<EvaluationPage />} />
