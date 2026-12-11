@@ -6,6 +6,7 @@ import threading
 import time
 import webbrowser
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, Protocol, cast
 
 import httpx
@@ -18,6 +19,8 @@ from .server import create_app
 
 WINDOW_TITLE = "MediaTagger"
 WINDOW_SIZE = (1280, 820)
+# O mesmo desenho do favicon do `web/`, nos tamanhos de 16 a 256 px que o Windows usa.
+ICON_PATH = Path(__file__).parent / "assets" / "icon.ico"
 READY_TIMEOUT_SECONDS = 15.0
 STOP_TIMEOUT_SECONDS = 5.0
 CLOSE_DIALOG_TITLE = "Fechar o MediaTagger?"
@@ -113,7 +116,7 @@ def open_window(url: str, toolkit: WindowToolkit | None, jobs: JobRunner | None 
         )
         if jobs is not None:
             guard_closing(window, jobs)
-        toolkit.start(gui="edgechromium")
+        toolkit.start(gui="edgechromium", icon=str(ICON_PATH))
     except Exception:
         return False
     return True

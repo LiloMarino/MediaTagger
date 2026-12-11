@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 import pytest
+from PIL import Image
 
 from mediatagger import app as app_module
 from mediatagger.jobs import JobContext, JobRunner
@@ -91,7 +92,7 @@ def test_window_opens_on_the_local_server_and_closing_it_stops_the_server() -> N
     title, url, _ = toolkit.windows[0]
     assert title == "MediaTagger"
     assert url.startswith("http://127.0.0.1:")
-    assert toolkit.started_with == {"gui": "edgechromium"}
+    assert toolkit.started_with == {"gui": "edgechromium", "icon": str(app_module.ICON_PATH)}
     assert toolkit.server_answered_during_window is True
     assert opened_in_browser == []
     assert server_is_down(url)
@@ -214,3 +215,9 @@ def test_the_window_opened_by_the_app_is_guarded(app_dirs) -> None:
     app_module.run(toolkit=toolkit, open_browser=lambda url: None, wait=lambda: None)
 
     assert len(toolkit.window.events.closing.handlers) == 1
+
+
+def test_window_icon_has_the_sizes_windows_uses() -> None:
+    with Image.open(app_module.ICON_PATH) as icon:
+        sizes = icon.info["sizes"]
+    assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= set(sizes)
