@@ -66,9 +66,10 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
                 arquivo tenha outro nome ou outros metadados.
               </p>
               <p>
-                Perceptual: a mesma foto recomprimida ou reduzida. A distância é quantos dos 64
-                bits da impressão digital das duas fotos diferem: 0 é idêntica, e quanto maior,
-                mais as duas se afastam (o limite da Configuração vale a partir de 0 até ele).
+                Perceptual: a mesma foto recomprimida ou reduzida, conferida pedaço a pedaço nas
+                miniaturas. A distância é quantos dos 64 bits da impressão digital das duas fotos
+                diferem: 0 é idêntica, e quanto maior, mais as duas se afastam. O limite da
+                Configuração é a maior distância que vira candidata.
               </p>
             </InfoHint>
           </div>

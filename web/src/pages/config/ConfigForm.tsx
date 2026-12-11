@@ -309,9 +309,13 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
                   diferentes, de 28 a 38 (perto de 32 é o acaso).
                 </p>
                 <p>
-                  Subir pega mais duplicatas, mas passa a juntar fotos parecidas de verdade, como
-                  duas fotos seguidas da mesma cena. Descer deixa escapar a cópia muito alterada. Em
-                  0, só conta a impressão digital idêntica.
+                  Esse número só aponta os candidatos: cada par apontado é conferido pedaço a
+                  pedaço nas miniaturas, e só vira duplicata se passar. Duas fotos seguidas da
+                  mesma cena (rajada) não contam como duplicata.
+                </p>
+                <p>
+                  Subir aponta mais candidatos para a conferência. Descer deixa escapar a cópia
+                  muito alterada. Em 0, só conta a impressão digital idêntica.
                 </p>
               </InfoHint>
             </div>

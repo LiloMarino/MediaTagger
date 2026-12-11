@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.orm import Session
 
-from ..config import AppConfig, state_dir
+from ..config import AppConfig
 from ..jobs import JobContext, Work
 from ..media import MediaError
 from ..mediafiles import MediaKind, SourceFile, iter_source_files
@@ -22,10 +22,9 @@ from .fingerprint import describe_failure, fingerprint_image, fingerprint_video
 from .library import sync_library
 from .models import InventoryItem
 from .photo import decode_photo, make_thumbnail
+from .thumbnails import thumbnail_path, write_thumbnail
 
 PHASE_INVENTORY = "Inventário da entrada"
-
-THUMBNAILS_DIR_NAME = "thumbnails"
 
 
 class InventoryItemInfo(BaseModel):
@@ -74,16 +73,6 @@ def item_info(item: InventoryItem, inbox: str) -> InventoryItemInfo:
         has_thumbnail=item.has_thumbnail,
         failure_reason=item.failure_reason,
     )
-
-
-def thumbnails_dir() -> Path:
-    path = state_dir() / THUMBNAILS_DIR_NAME
-    path.mkdir(exist_ok=True)
-    return path
-
-
-def thumbnail_path(item_id: int) -> Path:
-    return thumbnails_dir() / f"{item_id}.webp"
 
 
 @dataclass(frozen=True)
@@ -164,19 +153,12 @@ def _read_media(item: InventoryItem, file: SourceFile) -> datetime | None:
         item.phash = fingerprint.phash
         item.width = fingerprint.width
         item.height = fingerprint.height
-        _write_thumbnail(item.id, make_thumbnail(decoded.image))
+        write_thumbnail(thumbnail_path(item.id), make_thumbnail(decoded.image))
         item.has_thumbnail = True
         return decoded.exif_date
     except (MediaError, OSError) as error:
         item.failure_reason = describe_failure(error)
     return None
-
-
-def _write_thumbnail(item_id: int, content: bytes) -> None:
-    target = thumbnail_path(item_id)
-    temporary = target.with_suffix(".webp.tmp")
-    temporary.write_bytes(content)
-    os.replace(temporary, target)
 
 
 def process_file(database: StateDatabase, pending: PendingFile) -> None:

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400
 from ..inventory.models import DuplicateMark
+from ..inventory.thumbnails import original_thumbnail
 from ..jobs import JobBusyError, JobInfo, JobRunner
 from ..journal import Journal
 from ..media import MediaError
@@ -22,7 +23,6 @@ from .service import (
     build_preview,
     make_move_work,
 )
-from .thumbnails import original_thumbnail
 
 router = APIRouter(prefix="/api/duplicates", generate_unique_id_function=lambda route: route.name)
 

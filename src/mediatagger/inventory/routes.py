@@ -19,8 +19,8 @@ from .service import (
     make_work,
     plan_inventory,
     summarize,
-    thumbnail_path,
 )
+from .thumbnails import thumbnail_path
 
 router = APIRouter(prefix="/api/inventory", generate_unique_id_function=lambda route: route.name)
 

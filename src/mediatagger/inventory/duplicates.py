@@ -2,8 +2,9 @@
 outra da própria entrada. Nada é movido nem apagado: o resultado são só as marcas."""
 
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from pydantic import BaseModel
@@ -12,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from ..state import StateDatabase, utc_now
 from .models import DuplicateMark, DuplicateRound, InventoryItem, KeptDuplicate, LibraryHash
+from .similarity import ThumbnailComparer
+from .thumbnails import original_thumbnail_path, thumbnail_path
 
 PHASE_DUPLICATES = "Duplicatas"
 # Quantas comparações de pHash entram numa matriz de uma vez: poucos MB, mesmo com dezenas de
@@ -48,6 +51,12 @@ class MediaRecord:
     phash: str | None
     width: int
     height: int
+    # A miniatura que confere o par; `None` quando a mídia não tem.
+    thumbnail: Path | None = None
+
+
+# Decide se um par que o pHash apontou é mesmo a mesma foto.
+Confirm = Callable[[MediaRecord, MediaRecord], bool]
 
 
 @dataclass(frozen=True)
@@ -68,34 +77,33 @@ def _row_block(columns: int) -> int:
     return max(1, MATRIX_CELLS // max(columns, 1))
 
 
-def _nearest(
+def _neighbors(
     candidates: np.ndarray, targets: np.ndarray, limit: int
-) -> list[tuple[int, int] | None]:
-    """Para cada candidato, o índice e a distância de Hamming do alvo mais próximo, se a
-    distância não passa do limite. No empate, vale o primeiro alvo."""
-    found: list[tuple[int, int] | None] = []
+) -> list[list[tuple[int, int]]]:
+    """Para cada candidato, os alvos (índice e distância de Hamming) até o limite, do mais
+    próximo ao mais distante. No empate, vale o primeiro alvo."""
+    found: list[list[tuple[int, int]]] = []
     if len(targets) == 0:
-        return [None] * len(candidates)
+        return [[] for _ in candidates]
     block = _row_block(len(targets))
     for start in range(0, len(candidates), block):
         chunk = candidates[start : start + block]
         # O XOR deixa 1 nos bits que diferem; contá-los dá a distância de Hamming.
         distances = np.bitwise_count(chunk[:, None] ^ targets[None, :])
-        best = distances.argmin(axis=1)
-        best_distance = distances[np.arange(len(chunk)), best]
-        found.extend(
-            (int(index), int(distance)) if distance <= limit else None
-            for index, distance in zip(best, best_distance, strict=True)
-        )
+        for row in distances:
+            near = np.flatnonzero(row <= limit)
+            ordered = near[np.argsort(row[near], kind="stable")]
+            found.append([(int(index), int(row[index])) for index in ordered])
     return found
 
 
 def _mark_perceptual_in_inbox(
-    pool: Sequence[MediaRecord], limit: int, kept: frozenset[int]
+    pool: Sequence[MediaRecord], limit: int, kept: frozenset[int], confirm: Confirm
 ) -> list[tuple[MediaRecord, MediaRecord, int]]:
-    """Cada foto aponta para o vizinho (distância até o limite) de maior resolução; no empate, o
-    primeiro na ordem de caminho. A foto sem vizinho à frente dela nessa ordem fica como
-    original. A foto mantida (`kept`) entra no `pool` como possível original, mas não é marcada."""
+    """Cada foto aponta para o primeiro vizinho confirmado (distância até o limite) na ordem de
+    resolução, da maior para a menor, e no empate de caminho. O vizinho só vale se está à frente
+    da foto nessa ordem; a foto sem nenhum fica como original. A foto mantida (`kept`) entra no
+    `pool` como possível original, mas não é marcada."""
     hashes = _hash_array(pool)
     order = sorted(range(len(pool)), key=lambda i: (-pool[i].width * pool[i].height, pool[i].path))
     rank = np.empty(len(pool), dtype=np.int64)
@@ -105,20 +113,19 @@ def _mark_perceptual_in_inbox(
     block = _row_block(len(pool))
     for start in range(0, len(pool), block):
         chunk = hashes[start : start + block]
-        rows = np.arange(len(chunk))
         distances = np.bitwise_count(chunk[:, None] ^ hashes[None, :])
-        near = distances <= limit
-        near[rows, start + rows] = False
-        # A foto mais bem colocada entre os vizinhos: o menor `rank` que sobrou na linha.
-        best = np.where(near, rank[None, :], len(pool)).argmin(axis=1)
-        for row, neighbor in zip(rows, best, strict=True):
+        # Vizinho é quem está dentro do limite e à frente da foto na ordem (o `rank` menor).
+        ahead = rank[None, :] < rank[start : start + len(chunk), None]
+        near = (distances <= limit) & ahead
+        for row in np.flatnonzero(near.any(axis=1)):
             index = start + int(row)
-            if (
-                near[row, neighbor]
-                and rank[neighbor] < rank[index]
-                and pool[index].item_id not in kept
-            ):
-                pairs.append((pool[index], pool[int(neighbor)], int(distances[row, neighbor])))
+            if pool[index].item_id in kept:
+                continue
+            neighbors = np.flatnonzero(near[row])
+            for neighbor in neighbors[np.argsort(rank[neighbors])]:
+                if confirm(pool[index], pool[int(neighbor)]):
+                    pairs.append((pool[index], pool[int(neighbor)], int(distances[row, neighbor])))
+                    break
     return pairs
 
 
@@ -126,12 +133,15 @@ def compute_marks(
     inbox: Sequence[MediaRecord],
     library: Sequence[MediaRecord],
     limit: int,
+    confirm: Confirm,
     kept: frozenset[int] = frozenset(),
 ) -> list[Mark]:
     """O original é sempre o da Biblioteca; dentro da entrada, o primeiro na ordem de caminho
     (exata) ou o de maior resolução (perceptual). As exatas vêm antes das perceptuais, e a
-    perceptual só olha fotos que ainda não têm marca. A mídia mantida (`kept`, os ids dos itens)
-    nunca é marcada e segue valendo como original de outra."""
+    perceptual só olha fotos que ainda não têm marca. O pHash até o limite aponta os candidatos
+    e `confirm` decide: vale o primeiro candidato que passa, e a distância gravada é a do pHash.
+    A mídia mantida (`kept`, os ids dos itens) nunca é marcada e segue valendo como original de
+    outra."""
     inbox = sorted(inbox, key=lambda record: record.path)
     library = sorted(library, key=lambda record: record.path)
     marks: dict[str, Mark] = {}
@@ -159,19 +169,20 @@ def compute_marks(
         if original is not record:
             mark(record, original, INBOX, EXACT, 0)
 
-    # Perceptual contra a Biblioteca: a foto da Biblioteca mais próxima.
+    # Perceptual contra a Biblioteca: a foto mais próxima, entre as que a conferência aceita.
     photos = [r for r in inbox if r.kind == "photo" and r.phash and r.path not in marks]
     library_photos = [r for r in library if r.kind == "photo" and r.phash]
     candidates = [r for r in photos if r.item_id not in kept]
-    nearest = _nearest(_hash_array(candidates), _hash_array(library_photos), limit)
-    for record, hit in zip(candidates, nearest, strict=True):
-        if hit is not None:
-            index, distance = hit
-            mark(record, library_photos[index], LIBRARY, PERCEPTUAL, distance)
+    neighbors = _neighbors(_hash_array(candidates), _hash_array(library_photos), limit)
+    for record, near in zip(candidates, neighbors, strict=True):
+        for index, distance in near:
+            if confirm(record, library_photos[index]):
+                mark(record, library_photos[index], LIBRARY, PERCEPTUAL, distance)
+                break
 
     # Perceptual dentro da entrada: só as fotos que seguem sem marca.
     pool = [record for record in photos if record.path not in marks]
-    for record, original, distance in _mark_perceptual_in_inbox(pool, limit, kept):
+    for record, original, distance in _mark_perceptual_in_inbox(pool, limit, kept, confirm):
         mark(record, original, INBOX, PERCEPTUAL, distance)
     return list(marks.values())
 
@@ -187,6 +198,7 @@ def _inbox_records(session: Session, inbox: str) -> list[MediaRecord]:
             InventoryItem.phash,
             InventoryItem.width,
             InventoryItem.height,
+            InventoryItem.has_thumbnail,
         ).where(
             InventoryItem.path.startswith(prefix, autoescape=True),
             InventoryItem.missing.is_(False),
@@ -195,8 +207,17 @@ def _inbox_records(session: Session, inbox: str) -> list[MediaRecord]:
         )
     )
     return [
-        MediaRecord(item_id, path, kind, content_hash, phash, width or 0, height or 0)
-        for item_id, path, kind, content_hash, phash, width, height in rows
+        MediaRecord(
+            item_id,
+            path,
+            kind,
+            content_hash,
+            phash,
+            width or 0,
+            height or 0,
+            thumbnail_path(item_id) if has_thumbnail else None,
+        )
+        for item_id, path, kind, content_hash, phash, width, height, has_thumbnail in rows
         if content_hash is not None
     ]
 
@@ -210,11 +231,22 @@ def _library_records(session: Session, paths: frozenset[str]) -> list[MediaRecor
             LibraryHash.phash,
             LibraryHash.width,
             LibraryHash.height,
+            LibraryHash.size,
+            LibraryHash.mtime_ns,
         ).where(LibraryHash.content_hash.is_not(None))
     )
     return [
-        MediaRecord(None, path, kind, content_hash, phash, width or 0, height or 0)
-        for path, kind, content_hash, phash, width, height in rows
+        MediaRecord(
+            None,
+            path,
+            kind,
+            content_hash,
+            phash,
+            width or 0,
+            height or 0,
+            original_thumbnail_path(path, size, mtime_ns),
+        )
+        for path, kind, content_hash, phash, width, height, size, mtime_ns in rows
         if content_hash is not None and path in paths
     ]
 
@@ -238,7 +270,14 @@ def refresh_marks(
     with database.session() as session:
         inbox_records = _inbox_records(session, inbox)
         library_records = [] if library_paths is None else _library_records(session, library_paths)
-        marks = compute_marks(inbox_records, library_records, limit, _kept_item_ids(session))
+        comparer = ThumbnailComparer()
+        marks = compute_marks(
+            inbox_records,
+            library_records,
+            limit,
+            lambda first, second: comparer.confirms(first.thumbnail, second.thumbnail),
+            _kept_item_ids(session),
+        )
         session.execute(delete(DuplicateMark))
         session.execute(delete(DuplicateRound))
         session.add_all(

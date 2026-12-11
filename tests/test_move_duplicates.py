@@ -17,12 +17,12 @@ from mediatagger.config import (
     PathsConfig,
     save_config,
 )
-from mediatagger.inventory.duplicates import MediaRecord, compute_marks
+from mediatagger.inventory.duplicates import MediaRecord
 from mediatagger.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
 from mediatagger.jobs import Job
 from mediatagger.journal import Journal, JournalOperation, JournalRun
 from mediatagger.moves import MoveResult
-from test_duplicates import Workspace, run_entry, state
+from test_duplicates import Workspace, compute, run_entry, state
 
 PREVIEW = "/api/duplicates/preview"
 MOVE = "/api/duplicates/move"
@@ -389,10 +389,9 @@ def test_a_kept_photo_is_not_marked_but_stays_the_original_of_another() -> None:
     # `k` fica a 3 bits de `p` e a 4 bits de `x`; `x` fica a 7 bits de `p`.
     p, k, x = record("p.jpg", 1, 0, 300), record("k.jpg", 2, 3, 200), record("x.jpg", 3, 7, 100)
 
-    without_keep = {mark.item_id: mark.original_path for mark in compute_marks([p, k, x], [], 4)}
+    without_keep = {mark.item_id: mark.original_path for mark in compute([p, k, x], [], 4)}
     with_keep = {
-        mark.item_id: mark.original_path
-        for mark in compute_marks([p, k, x], [], 4, kept=frozenset({2}))
+        mark.item_id: mark.original_path for mark in compute([p, k, x], [], 4, kept=frozenset({2}))
     }
 
     assert without_keep == {2: "p.jpg", 3: "k.jpg"}

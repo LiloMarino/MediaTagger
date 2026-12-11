@@ -5,6 +5,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
+import imagehash
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +37,8 @@ from mediatagger.inventory.models import (
     InventoryItem,
     LibraryHash,
 )
+from mediatagger.inventory.similarity import ThumbnailComparer
+from mediatagger.inventory.thumbnails import original_thumbnail_path
 from mediatagger.jobs import Job
 from mediatagger.mediafiles import SourceFile
 from mediatagger.state import StateDatabase
@@ -97,6 +100,21 @@ def library_record(
     return record(f"Biblioteca/{name}", content=content, bits=bits, kind=kind, size=size)
 
 
+def accept_all(first: MediaRecord, second: MediaRecord) -> bool:
+    return True
+
+
+def compute(
+    inbox: list[MediaRecord],
+    library: list[MediaRecord],
+    limit: int,
+    confirm: duplicates.Confirm = accept_all,
+    kept: frozenset[int] = frozenset(),
+) -> list[duplicates.Mark]:
+    """`compute_marks` com a conferência que aceita todo par, salvo quando o teste passa a sua."""
+    return compute_marks(inbox, library, limit, confirm, kept)
+
+
 def by_id(marks: list[duplicates.Mark]) -> dict[int, tuple[str, str, str, int]]:
     return {
         mark.item_id: (mark.original_path, mark.original_location, mark.kind, mark.distance)
@@ -105,7 +123,7 @@ def by_id(marks: list[duplicates.Mark]) -> dict[int, tuple[str, str, str, int]]:
 
 
 def test_an_item_with_the_content_hash_of_the_library_is_an_exact_duplicate_of_it() -> None:
-    marks = compute_marks(
+    marks = compute(
         [inbox_record("a.jpg", 1, content="x", bits=30), inbox_record("b.jpg", 2, bits=40)],
         [library_record("2024/a.jpg", content="x", bits=0)],
         limit=4,
@@ -115,7 +133,7 @@ def test_an_item_with_the_content_hash_of_the_library_is_an_exact_duplicate_of_i
 
 
 def test_inside_the_inbox_the_first_by_path_is_the_original_of_an_exact_group() -> None:
-    marks = compute_marks(
+    marks = compute(
         [
             inbox_record("c.jpg", 3, content="x", bits=30),
             inbox_record("a.jpg", 1, content="x", bits=30),
@@ -132,7 +150,7 @@ def test_inside_the_inbox_the_first_by_path_is_the_original_of_an_exact_group() 
 
 
 def test_an_exact_group_that_matches_the_library_is_marked_against_it_first_included() -> None:
-    marks = compute_marks(
+    marks = compute(
         [inbox_record("a.jpg", 1, content="x"), inbox_record("b.jpg", 2, content="x")],
         [library_record("a.jpg", content="x")],
         limit=4,
@@ -145,7 +163,7 @@ def test_an_exact_group_that_matches_the_library_is_marked_against_it_first_incl
 
 
 def test_a_video_has_only_the_exact_comparison() -> None:
-    marks = compute_marks(
+    marks = compute(
         [
             inbox_record("a.mp4", 1, kind="video", bits=None, content="v"),
             inbox_record("b.mp4", 2, kind="video", bits=None, content="v"),
@@ -159,7 +177,7 @@ def test_a_video_has_only_the_exact_comparison() -> None:
 
 
 def test_a_photo_near_one_of_the_library_is_a_perceptual_duplicate_of_the_nearest() -> None:
-    marks = compute_marks(
+    marks = compute(
         [inbox_record("a.jpg", 1, bits=2), inbox_record("longe.jpg", 2, bits=20)],
         [library_record("perto.jpg", bits=0), library_record("mais_perto.jpg", bits=3)],
         limit=4,
@@ -169,13 +187,13 @@ def test_a_photo_near_one_of_the_library_is_a_perceptual_duplicate_of_the_neares
 
 
 def test_the_phash_limit_is_inclusive_and_a_tie_takes_the_first_by_path() -> None:
-    at_the_limit = compute_marks(
+    at_the_limit = compute(
         [inbox_record("a.jpg", 1, bits=4)], [library_record("x.jpg", bits=0)], limit=4
     )
-    past_the_limit = compute_marks(
+    past_the_limit = compute(
         [inbox_record("a.jpg", 1, bits=5)], [library_record("x.jpg", bits=0)], limit=4
     )
-    tied = compute_marks(
+    tied = compute(
         [inbox_record("a.jpg", 1, bits=2)],
         [library_record("b.jpg", bits=0), library_record("a.jpg", bits=0)],
         limit=4,
@@ -187,7 +205,7 @@ def test_the_phash_limit_is_inclusive_and_a_tie_takes_the_first_by_path() -> Non
 
 
 def test_the_library_photo_is_always_the_original_even_if_smaller() -> None:
-    marks = compute_marks(
+    marks = compute(
         [inbox_record("grande.jpg", 1, bits=1, size=(4000, 3000))],
         [library_record("pequena.jpg", bits=0, size=(100, 100))],
         limit=4,
@@ -197,7 +215,7 @@ def test_the_library_photo_is_always_the_original_even_if_smaller() -> None:
 
 
 def test_inside_the_inbox_a_photo_points_to_the_neighbor_of_highest_resolution() -> None:
-    marks = compute_marks(
+    marks = compute(
         [
             inbox_record("a_pequena.jpg", 1, bits=0, size=(800, 600)),
             inbox_record("b_grande.jpg", 2, bits=2, size=(4000, 3000)),
@@ -215,7 +233,7 @@ def test_inside_the_inbox_a_photo_points_to_the_neighbor_of_highest_resolution()
 
 
 def test_a_resolution_tie_inside_the_inbox_goes_to_the_first_by_path() -> None:
-    marks = compute_marks(
+    marks = compute(
         [inbox_record("b.jpg", 2, bits=1), inbox_record("a.jpg", 1, bits=0)], [], limit=4
     )
 
@@ -223,7 +241,7 @@ def test_a_resolution_tie_inside_the_inbox_goes_to_the_first_by_path() -> None:
 
 
 def test_the_perceptual_pass_only_looks_at_photos_with_no_mark_yet() -> None:
-    marks = compute_marks(
+    marks = compute(
         [
             # a e b são exatas entre si; c é só parecida com a. Só b leva a marca exata.
             inbox_record("a.jpg", 1, content="x", bits=0, size=(100, 100)),
@@ -238,6 +256,71 @@ def test_the_perceptual_pass_only_looks_at_photos_with_no_mark_yet() -> None:
         2: ("Entrada/a.jpg", "inbox", "exact", 0),
         3: ("Entrada/a.jpg", "inbox", "perceptual", 1),
     }
+
+
+def rejecting(*pairs: tuple[str, str]) -> duplicates.Confirm:
+    """Uma conferência que reprova só os pares dados (pelos caminhos) e aceita o resto."""
+    rejected = {frozenset(pair) for pair in pairs}
+
+    def confirm(first: MediaRecord, second: MediaRecord) -> bool:
+        return frozenset((first.path, second.path)) not in rejected
+
+    return confirm
+
+
+def test_the_first_library_candidate_that_passes_the_check_is_the_original() -> None:
+    inbox = [inbox_record("a.jpg", 1, bits=2)]
+    library = [library_record("perto.jpg", bits=1), library_record("segundo.jpg", bits=0)]
+
+    marks = compute(inbox, library, 4, rejecting(("Entrada/a.jpg", "Biblioteca/perto.jpg")))
+
+    # O mais próximo (distância 1) reprovou; vale o segundo, com a distância do pHash dele.
+    assert by_id(marks) == {1: ("Biblioteca/segundo.jpg", "library", "perceptual", 2)}
+
+
+def test_a_photo_with_no_library_candidate_that_passes_is_not_marked() -> None:
+    inbox = [inbox_record("a.jpg", 1, bits=2)]
+    library = [library_record("perto.jpg", bits=1), library_record("segundo.jpg", bits=0)]
+
+    marks = compute(inbox, library, 4, lambda first, second: False)
+
+    assert marks == []
+
+
+def test_inside_the_inbox_the_first_neighbor_that_passes_is_the_original() -> None:
+    pool = [
+        inbox_record("a_grande.jpg", 1, bits=2, size=(4000, 3000)),
+        inbox_record("b_media.jpg", 2, bits=1, size=(1600, 1200)),
+        inbox_record("c_pequena.jpg", 3, bits=0, size=(800, 600)),
+    ]
+
+    marks = compute(pool, [], 4, rejecting(("Entrada/a_grande.jpg", "Entrada/c_pequena.jpg")))
+
+    # A pequena não confere com a grande e aponta para a média; a média segue na grande.
+    assert by_id(marks) == {
+        2: ("Entrada/a_grande.jpg", "inbox", "perceptual", 1),
+        3: ("Entrada/b_media.jpg", "inbox", "perceptual", 1),
+    }
+
+
+def test_inside_the_inbox_no_neighbor_that_passes_leaves_the_photo_unmarked() -> None:
+    pool = [
+        inbox_record("a.jpg", 1, bits=0, size=(4000, 3000)),
+        inbox_record("b.jpg", 2, bits=1, size=(1600, 1200)),
+    ]
+
+    assert compute(pool, [], 4, lambda first, second: False) == []
+
+
+def test_the_exact_duplicates_do_not_go_through_the_check() -> None:
+    marks = compute(
+        [inbox_record("a.jpg", 1, content="x"), inbox_record("b.jpg", 2, content="x")],
+        [library_record("c.jpg", content="x")],
+        4,
+        lambda first, second: False,
+    )
+
+    assert set(by_id(marks)) == {1, 2}
 
 
 def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
@@ -255,10 +338,10 @@ def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
         MediaRecord(None, f"Biblioteca/{i:03}.jpg", "photo", f"l{i}", f"{v:016x}", 10, 10)
         for i, v in enumerate(library_values)
     ]
-    whole = compute_marks(inbox, library_records, limit=4)
+    whole = compute(inbox, library_records, limit=4)
 
     monkeypatch.setattr(duplicates, "MATRIX_CELLS", 7)
-    blocks = compute_marks(inbox, library_records, limit=4)
+    blocks = compute(inbox, library_records, limit=4)
 
     assert len(whole) >= 10
     assert by_id(blocks) == by_id(whole)
@@ -413,6 +496,31 @@ def test_the_recompressed_and_shrunk_copy_is_a_perceptual_duplicate_of_the_libra
     assert (summary["perceptual"], summary["new"]) == (1, 1)
 
 
+def library_thumbnail(row: LibraryHash) -> Path:
+    return original_thumbnail_path(row.path, row.size, row.mtime_ns)
+
+
+def test_the_round_writes_the_library_thumbnails_and_marks_the_copy_but_not_a_burst(
+    make_client, work: Workspace
+) -> None:
+    base = scene(9)
+    work.add_to_library("original.jpg", encode(base, quality=95))
+    work.put("copia.jpg", encode(base.resize((1600, 1200)), quality=75))
+    work.put("rajada.jpg", encode(scene(9, shift=(0.005, 0.0035), take=1), quality=95))
+    client = make_client()
+
+    run_entry(client)
+
+    assert set(marks_of(client)) == {"copia.jpg"}
+    with state(client).session() as session:
+        row = session.query(LibraryHash).one()
+        assert library_thumbnail(row).is_file()
+        burst = session.query(InventoryItem).filter_by(path=str(work.inbox / "rajada.jpg")).one()
+        # O pHash da rajada cai dentro do limite: só a conferência das miniaturas a descarta.
+        distance = imagehash.hex_to_hash(row.phash or "") - imagehash.hex_to_hash(burst.phash or "")
+        assert distance <= DEFAULT_PHASH_LIMIT
+
+
 def test_inside_the_inbox_the_exact_copy_and_the_smaller_version_point_to_the_best_one(
     make_client, work: Workspace
 ) -> None:
@@ -553,19 +661,29 @@ def test_the_marks_are_recalculated_from_scratch_each_round(make_client, work: W
     assert marks_of(client) == {"c.jpg": ("b.jpg", "inbox", "exact", 0)}
 
 
-def test_the_phash_limit_of_the_configuration_decides_the_perceptual_marks(
-    make_client, work: Workspace
+def test_a_burst_inside_the_phash_limit_is_checked_and_is_not_a_duplicate(
+    make_client, work: Workspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     work.put("a.jpg", encode(scene(9), quality=95))
     work.put("b.jpg", encode(scene(9, shift=(0.03, 0.02), brightness=1.04, take=1), quality=95))
+    checked: list[bool] = []
+    original = ThumbnailComparer.confirms
+
+    def spy(self: ThumbnailComparer, first: Path | None, second: Path | None) -> bool:
+        checked.append(original(self, first, second))
+        return checked[-1]
+
+    monkeypatch.setattr(ThumbnailComparer, "confirms", spy)
     client = make_client()
     run_entry(client)
-    assert marks_of(client) == {}
+    # O pHash dessas duas passa do limite padrão: não há candidato para conferir.
+    assert (marks_of(client), checked) == ({}, [])
 
     work.configure(limit=20)
     run_entry(client)
 
-    assert set(marks_of(client)) == {"b.jpg"}
+    # Com o limite largo o par vira candidato, e a conferência o reprova.
+    assert (marks_of(client), checked) == ({}, [False])
 
 
 # --- as fases e a parada --------------------------------------------------------------------
@@ -761,6 +879,35 @@ def test_the_library_cache_skips_what_did_not_change_and_redoes_what_changed(
     changed = cached_names(client)["muda.jpg"]
     assert changed.content_hash != first["muda.jpg"].content_hash
     assert (changed.width, changed.height) == (300, 100)
+
+
+def test_a_cached_photo_without_its_thumbnail_goes_back_to_the_queue(
+    make_client, work: Workspace
+) -> None:
+    work.add_to_library("a.jpg", encode(scene(1, (200, 100))))
+    work.add_to_library("quebrada.jpg", b"isto nao e uma imagem")
+    client = make_client()
+    run_entry(client)
+
+    def pending() -> list[str]:
+        with state(client).session() as session:
+            listing = library.list_library_files(work.database)
+            return [Path(file.path).name for file in library.plan_library(session, listing)]
+
+    # Com a miniatura no disco, a foto lida fica de fora; a que não abriu nunca teve miniatura.
+    assert pending() == []
+    with state(client).session() as session:
+        thumbnail = library_thumbnail(
+            session.query(LibraryHash).filter_by(failure_reason=None).one()
+        )
+    thumbnail.unlink()
+
+    assert pending() == ["a.jpg"]
+
+    run_entry(client)
+
+    assert thumbnail.is_file()
+    assert pending() == []
 
 
 def test_the_cache_row_is_deleted_when_the_path_leaves_the_library(

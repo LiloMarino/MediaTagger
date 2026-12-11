@@ -1,5 +1,6 @@
 """A fase "Hashes da Biblioteca": a impressão digital de cada foto e vídeo da coleção do digiKam,
-guardada no cache pelo caminho e refeita só no que mudou."""
+guardada no cache pelo caminho e refeita só no que mudou. Cada foto ganha a miniatura na mesma
+decodificação da impressão digital."""
 
 import os
 import sqlite3
@@ -15,8 +16,16 @@ from ..jobs import JobContext
 from ..media import MediaError
 from ..mediafiles import SourceFile
 from ..state import StateDatabase
-from .fingerprint import FFMPEG_MISSING_REASON, describe_failure, fingerprint_file
+from .fingerprint import (
+    FFMPEG_MISSING_REASON,
+    Fingerprint,
+    describe_failure,
+    fingerprint_image,
+    fingerprint_video,
+)
 from .models import LibraryHash
+from .photo import decode_photo
+from .thumbnails import original_thumbnail_path, store_original_thumbnail
 
 PHASE_LIBRARY = "Hashes da Biblioteca"
 DELETE_CHUNK = 500
@@ -56,7 +65,8 @@ def list_library_files(digikam_database: Path) -> LibraryListing:
 
 def plan_library(session: Session, listing: LibraryListing) -> list[SourceFile]:
     """Apaga do cache o caminho que saiu da Biblioteca e devolve o que precisa ser calculado:
-    o arquivo novo, o de tamanho ou mtime diferentes e o vídeo que ficou sem FFmpeg."""
+    o arquivo novo, o de tamanho ou mtime diferentes, o vídeo que ficou sem FFmpeg e a foto lida
+    cuja miniatura não está no disco."""
     cached = {
         path: (size, mtime_ns, content_hash, reason)
         for path, size, mtime_ns, content_hash, reason in session.execute(
@@ -81,9 +91,25 @@ def plan_library(session: Session, listing: LibraryListing) -> list[SourceFile]:
         row = cached.get(file.path)
         changed = row is None or row[:2] != (file.size, file.mtime_ns)
         waiting_for_ffmpeg = row is not None and row[2] is None and row[3] == FFMPEG_MISSING_REASON
-        if changed or waiting_for_ffmpeg:
+        without_thumbnail = (
+            row is not None
+            and file.kind == "photo"
+            and row[3] is None
+            and not original_thumbnail_path(file.path, file.size, file.mtime_ns).is_file()
+        )
+        if changed or waiting_for_ffmpeg or without_thumbnail:
             pending.append(file)
     return pending
+
+
+def _fingerprint_and_thumbnail(file: SourceFile) -> Fingerprint:
+    """A impressão digital do arquivo; na foto, a miniatura sai da mesma decodificação."""
+    if file.kind == "video":
+        return fingerprint_video(Path(file.path))
+    decoded = decode_photo(Path(file.path))
+    fingerprint = fingerprint_image(decoded.image)
+    store_original_thumbnail(file.path, file.size, file.mtime_ns, decoded.image)
+    return fingerprint
 
 
 def process_library_file(database: StateDatabase, file: SourceFile) -> None:
@@ -99,7 +125,7 @@ def process_library_file(database: StateDatabase, file: SourceFile) -> None:
         row.content_hash = row.phash = row.failure_reason = None
         row.width = row.height = None
         try:
-            fingerprint = fingerprint_file(Path(file.path), file.kind)
+            fingerprint = _fingerprint_and_thumbnail(file)
             row.content_hash = fingerprint.content_hash
             row.phash = fingerprint.phash
             row.width = fingerprint.width
