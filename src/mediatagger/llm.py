@@ -3,6 +3,7 @@
 import json
 import time
 from collections.abc import Sequence
+from datetime import datetime
 from typing import Annotated, Any, Literal
 
 import httpx
@@ -18,8 +19,16 @@ NONE_OF_THESE = "nenhuma destas"
 MAX_SUGGESTED_TAGS = 3
 CLASSIFICATION_SCHEMA_NAME = "classification"
 
+# O tipo que o modelo responde quando nenhum da lista serve ao evento, e o limite do nome sugerido.
+NEW_EVENT_TYPE = "novo"
+MAX_EVENT_NAME_LENGTH = 60
+EVENT_SCHEMA_NAME = "event_type"
+
 REASON_OUTSIDE_SCHEMA = "resposta fora do esquema"
 REASON_NONE_WITH_OTHER = "nenhuma destas junto com outra tag"
+REASON_INVALID_EVENT_NAME = (
+    f'nome do tipo novo inválido (de 1 a {MAX_EVENT_NAME_LENGTH} caracteres, sem "/")'
+)
 
 # De onde veio o erro: `connection` (o servidor não atendeu: conexão recusada, endereço inválido),
 # `http` (respondeu com status de erro), `timeout` (não respondeu a tempo) ou `response` (atendeu
@@ -296,3 +305,102 @@ def classify_image(
             kind="failure", reason=error.reason, raw_text=error.raw_text, error_kind=error.kind
         )
     return Classification(seconds=time.monotonic() - started, outcome=outcome)
+
+
+class EventSuggestion(BaseModel):
+    kind: Literal["suggestion"]
+    # O nome de um filho existente do ramo de eventos; vazio quando o tipo é novo.
+    event_type: str | None
+    # O nome do tipo novo; vazio quando o tipo é da lista.
+    name: str | None
+
+    @property
+    def is_new(self) -> bool:
+        return self.event_type is None
+
+
+class EventClassification(BaseModel):
+    # Duração da chamada ao modelo, incluindo a espera por ele.
+    seconds: float
+    outcome: Annotated[EventSuggestion | Failure, Field(discriminator="kind")]
+
+
+def event_schema(event_types: Sequence[str]) -> dict[str, Any]:
+    """O JSON Schema da resposta: um tipo da lista ou "novo", e o nome sugerido."""
+    return {
+        "type": "object",
+        "properties": {
+            "tipo": {"type": "string", "enum": [*event_types, NEW_EVENT_TYPE]},
+            "nome": {"type": "string"},
+        },
+        "required": ["tipo", "nome"],
+        "additionalProperties": False,
+    }
+
+
+def event_message(starts_at: datetime, ends_at: datetime, event_types: Sequence[str]) -> str:
+    """A instrução fixa do evento: o mosaico, o intervalo de datas e os tipos que já existem."""
+    interval = f"de {starts_at:%d/%m/%Y %H:%M} a {ends_at:%d/%m/%Y %H:%M}"
+    types = "\n".join(event_types) if event_types else "(nenhum tipo existe ainda)"
+    return (
+        "A imagem é um mosaico de fotos do mesmo evento, em ordem de tempo, tiradas "
+        f"{interval}. Diga que tipo de evento é. Escolha um dos tipos que já existem, listados "
+        f'abaixo, ou responda "{NEW_EVENT_TYPE}" se nenhum serve. No campo "nome", escreva um '
+        f'nome curto, em português, para o tipo novo; com um tipo da lista, deixe "nome" vazio.'
+        f"\n\nTipos que já existem:\n{types}"
+    )
+
+
+def validate_event_answer(text: str, event_types: Sequence[str]) -> EventSuggestion | Failure:
+    """Confere a resposta contra o esquema, mesmo que o servidor tenha ignorado o enum."""
+    try:
+        answer = json.loads(text)
+    except ValueError:
+        return _outside_schema(text)
+    if not isinstance(answer, dict):
+        return _outside_schema(text)
+    event_type, name = answer.get("tipo"), answer.get("nome")
+    if not isinstance(event_type, str) or not isinstance(name, str):
+        return _outside_schema(text)
+    if event_type != NEW_EVENT_TYPE:
+        if event_type not in event_types:
+            return _outside_schema(text)
+        return EventSuggestion(kind="suggestion", event_type=event_type, name=None)
+
+    name = name.strip()
+    if not name or "/" in name or len(name) > MAX_EVENT_NAME_LENGTH:
+        return Failure(kind="failure", reason=REASON_INVALID_EVENT_NAME, raw_text=text)
+    return EventSuggestion(kind="suggestion", event_type=None, name=name)
+
+
+def suggest_event_type(
+    base_url: str,
+    *,
+    model: str,
+    starts_at: datetime,
+    ends_at: datetime,
+    event_types: Sequence[str],
+    mosaic_jpeg: bytes,
+    timeout: float,
+    transport: httpx.BaseTransport | None = None,
+) -> EventClassification:
+    """Um evento por chamada. Falha do servidor ou da resposta é um resultado, não uma exceção."""
+    started = time.monotonic()
+    outcome: EventSuggestion | Failure
+    try:
+        text = complete_text(
+            base_url,
+            model=model,
+            prompt=event_message(starts_at, ends_at, event_types),
+            image_jpeg=mosaic_jpeg,
+            schema_name=EVENT_SCHEMA_NAME,
+            schema=event_schema(event_types),
+            timeout=timeout,
+            transport=transport,
+        )
+        outcome = validate_event_answer(text, event_types)
+    except LlmError as error:
+        outcome = Failure(
+            kind="failure", reason=error.reason, raw_text=error.raw_text, error_kind=error.kind
+        )
+    return EventClassification(seconds=time.monotonic() - started, outcome=outcome)

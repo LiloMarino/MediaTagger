@@ -23,6 +23,7 @@ type StartClassificationCardProps = {
   // Os últimos limites usados, já lidos da configuração.
   limits: AppConfig['classification']
   digikamDatabase: AppConfig['digikam']['database']
+  eventsBranch: AppConfig['events']['branch']
   modelName: AppConfig['model']['name']
   summary: ClassificationSummary
   // O trabalho em andamento, se houver: com ele, iniciar fica travado.
@@ -32,6 +33,7 @@ type StartClassificationCardProps = {
 export function StartClassificationCard({
   limits,
   digikamDatabase,
+  eventsBranch,
   modelName,
   summary,
   job,
@@ -50,6 +52,10 @@ export function StartClassificationCard({
         ? 'Escolha o modelo na Configuração.'
         : null
 
+  // Sem foto na fila, o lote segue direto para os eventos quando o ramo deles está escolhido.
+  const hasEventsStep = eventsBranch !== null && eventsBranch !== ''
+  const nothingToRun = summary.waiting === 0 && !hasEventsStep
+
   // Os dois botões levam os mesmos limites; o segundo manda as falhas de volta à fila.
   const run = (retryFailures: boolean) =>
     handleSubmit((values) => start.mutate({ ...values, retry_failures: retryFailures }))
@@ -60,8 +66,9 @@ export function StartClassificationCard({
         <CardTitle>Classificar em lote</CardTitle>
         <CardDescription>
           Roda o modelo em cada foto que ainda não tem resposta, uma por vez, e guarda cada resposta
-          assim que ela chega. Parar e rodar de novo continua de onde parou. Os dois limites são
-          opcionais e valem entre uma foto e outra: a foto em curso termina.
+          assim que ela chega. Com todas as fotos respondidas e o ramo de eventos escolhido, o lote
+          segue para os eventos. Parar e rodar de novo continua de onde parou. Os dois limites são
+          opcionais e valem entre uma mídia e outra: a que está em curso termina.
         </CardDescription>
         <CardAction>
           <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
@@ -123,7 +130,7 @@ export function StartClassificationCard({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
-                disabled={blockedReason !== null || summary.waiting === 0 || start.isPending}
+                disabled={blockedReason !== null || nothingToRun || start.isPending}
               >
                 {start.isPending && <Spinner />}
                 Classificar as fotos sem resposta
@@ -141,7 +148,11 @@ export function StartClassificationCard({
             </div>
             {blockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
             {!blockedReason && summary.waiting === 0 && (
-              <p className="text-sm text-muted-foreground">Nenhuma foto espera resposta.</p>
+              <p className="text-sm text-muted-foreground">
+                {hasEventsStep
+                  ? 'Nenhuma foto espera resposta: o lote vai direto aos eventos.'
+                  : 'Nenhuma foto espera resposta.'}
+              </p>
             )}
           </div>
 

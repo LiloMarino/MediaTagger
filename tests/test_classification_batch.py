@@ -591,7 +591,7 @@ def test_a_run_with_nothing_waiting_is_refused(make_client, inbox: Inbox) -> Non
     response = start(client)
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Nenhuma foto espera resposta."
+    assert response.json()["detail"] == "Nenhuma foto nem evento espera resposta."
 
 
 def test_a_run_while_another_job_runs_is_refused(make_client, inbox: Inbox) -> None:

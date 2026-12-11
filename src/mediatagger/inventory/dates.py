@@ -33,7 +33,8 @@ def date_from_exif(text: object) -> datetime | None:
         return None
 
 
-def date_from_filename(name: str) -> datetime | None:
+def _filename_date(name: str) -> tuple[datetime, bool] | None:
+    """A data do nome e se ele traz também a hora."""
     for pattern in (_DATE_AND_TIME, _DATE_ONLY):
         match = pattern.search(name)
         if match is None:
@@ -41,10 +42,26 @@ def date_from_filename(name: str) -> datetime | None:
         try:
             year, month, day, *time = (int(group) for group in match.groups())
             hour, minute, second = time or (0, 0, 0)
-            return datetime(year, month, day, hour, minute, second)
+            return datetime(year, month, day, hour, minute, second), bool(time)
         except ValueError:
             continue
     return None
+
+
+def date_from_filename(name: str) -> datetime | None:
+    found = _filename_date(name)
+    return None if found is None else found[0]
+
+
+def has_reliable_time(name: str, date_source: str | None) -> bool:
+    """O horário do dia de `taken_at` é o da câmera: vem do EXIF ou de um nome com data e hora.
+    O mtime e a data só do WhatsApp (que cai em 00:00) não dizem a hora em que a foto foi feita."""
+    if date_source == "exif":
+        return True
+    if date_source == "filename":
+        found = _filename_date(name)
+        return found is not None and found[1]
+    return False
 
 
 def date_from_mtime(mtime_ns: int) -> datetime:

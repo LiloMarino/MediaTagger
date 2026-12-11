@@ -1,6 +1,5 @@
 """A fila, o trabalho em segundo plano e o resumo da classificação em lote."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -17,13 +16,11 @@ from ..inventory.service import relative_to_inbox
 from ..jobs import Job, JobContext, JobInfo, Work
 from ..media import MediaError, prepare_image
 from ..state import StateDatabase, utc_now
+from .batch import PHOTOS, BatchGuard, BatchLimits, Clock, eligible_photos
+from .events import EventsSettings, drop_event_failures, run_events_phase
 from .models import ClassificationResult, ResultStatus
 
-# Quantas falhas seguidas do servidor (erro HTTP ou tempo esgotado) encerram o lote.
-SERVER_TROUBLE_LIMIT = 3
-
-# O relógio local, sem fuso: o horário de parada é o que o relógio da parede mostra.
-Clock = Callable[[], datetime]
+PHASE_PHOTOS = "Fotos"
 
 
 def local_now() -> datetime:
@@ -61,18 +58,6 @@ def next_stop_time(stop_at: str, now: datetime) -> datetime:
     return today if today > now else today + timedelta(days=1)
 
 
-def _eligible() -> list[ColumnElement[bool]]:
-    """As fotos que o lote considera: presentes, lidas por inteiro, com hash de conteúdo e fora
-    das marcas de duplicata."""
-    return [
-        InventoryItem.kind == "photo",
-        InventoryItem.missing.is_(False),
-        InventoryItem.failure_reason.is_(None),
-        InventoryItem.content_hash.is_not(None),
-        InventoryItem.id.not_in(select(DuplicateMark.item_id)),
-    ]
-
-
 def _answered() -> ColumnElement[bool]:
     """A foto tem resposta de quando o conteúdo era o de agora."""
     return exists().where(
@@ -102,16 +87,19 @@ class ClassificationPlan:
 def plan_classification(session: Session) -> ClassificationPlan:
     queue = list(
         session.scalars(
-            select(InventoryItem.id).where(*_eligible(), ~_answered()).order_by(InventoryItem.path)
+            select(InventoryItem.id)
+            .where(*eligible_photos(), ~_answered())
+            .order_by(InventoryItem.path)
         )
     )
-    return ClassificationPlan(queue, _count(session, *_eligible()))
+    return ClassificationPlan(queue, _count(session, *eligible_photos()))
 
 
 def drop_failures(session: Session) -> None:
-    """Tira as falhas da condição de respondidas: as fotos delas voltam à fila."""
+    """Tira as falhas da condição de respondidas: as fotos e os eventos delas voltam à fila."""
     session.execute(delete(ClassificationResult).where(ClassificationResult.status == "failure"))
     session.commit()
+    drop_event_failures(session)
 
 
 @dataclass(frozen=True)
@@ -124,15 +112,6 @@ class BatchSettings:
     max_side: int
     timeout: float
     tag_paths: list[str]
-
-
-@dataclass(frozen=True)
-class BatchLimits:
-    """Os limites opcionais do lote, conferidos entre uma foto e outra."""
-
-    max_items: int | None
-    # O instante local em que o lote para.
-    stop_at: datetime | None
 
 
 def _outcome_row(
@@ -213,13 +192,27 @@ def _classify_item(
     return failure
 
 
-def _limit_reason(limits: BatchLimits, classified: int, clock: Clock) -> str | None:
-    """O motivo de parar antes da próxima foto; `None` com o lote livre para seguir."""
-    if limits.max_items is not None and classified >= limits.max_items:
-        return f"Chegou no limite de {limits.max_items} mídias."
-    if limits.stop_at is not None and clock() >= limits.stop_at:
-        return f"Chegou no horário de parada, {limits.stop_at:%H:%M}."
-    return None
+def _run_photos(
+    context: JobContext,
+    guard: BatchGuard,
+    database: StateDatabase,
+    plan: ClassificationPlan,
+    settings: BatchSettings,
+    transport: httpx.BaseTransport | None,
+) -> bool:
+    """Classifica a fila em ordem, uma foto por vez. Devolve se a fila chegou ao fim."""
+    done = plan.done
+    for item_id in plan.queue:
+        if guard.must_stop():
+            return False
+        failure = _classify_item(database, item_id, settings, transport)
+        if guard.server_unreachable(failure, PHOTOS):
+            return False
+        done += 1
+        context.advance(done)
+        if guard.server_in_trouble(failure, PHOTOS):
+            return False
+    return True
 
 
 def make_work(
@@ -228,43 +221,29 @@ def make_work(
     settings: BatchSettings,
     limits: BatchLimits,
     *,
+    events: EventsSettings | None,
     clock: Clock,
     transport: httpx.BaseTransport | None,
 ) -> Work:
-    """O trabalho que classifica a fila em ordem, uma foto por vez, parando nos limites."""
+    """O trabalho do lote: as fotos da fila e, com a fila zerada nesta rodada, os eventos. A fase
+    de eventos só existe com o ramo de eventos configurado (`events`)."""
 
     def work(context: JobContext) -> None:
-        done = plan.done
-        trouble_streak = 0
-        for classified, item_id in enumerate(plan.queue):
-            # A parada, do pedido ou do limite, vale depois da foto em curso.
-            if context.stop_requested:
-                return
-            reason = _limit_reason(limits, classified, clock)
-            if reason is not None:
-                context.stop(reason)
-                return
-            failure = _classify_item(database, item_id, settings, transport)
-            if failure is not None and failure.error_kind == "connection":
-                context.stop(
-                    f"O servidor do modelo não respondeu: {failure.reason}. "
-                    "A foto em curso continua na fila."
-                )
-                return
-            done += 1
-            context.advance(done)
-            # Falhas seguidas do servidor (erro HTTP, tempo esgotado) contam juntas; qualquer outro
-            # desfecho zera a contagem.
-            if failure is None or failure.error_kind not in llm.SERVER_TROUBLE_KINDS:
-                trouble_streak = 0
-                continue
-            trouble_streak += 1
-            if trouble_streak >= SERVER_TROUBLE_LIMIT:
-                context.stop(
-                    f"O servidor do modelo parece com problema: {SERVER_TROUBLE_LIMIT} fotos "
-                    f"seguidas falharam. Último motivo: {failure.reason}."
-                )
-                return
+        guard = BatchGuard(context, limits, clock)
+        if not _run_photos(context, guard, database, plan, settings, transport):
+            return
+        if events is not None:
+            run_events_phase(
+                context,
+                guard,
+                database,
+                events,
+                base_url=settings.base_url,
+                model=settings.model,
+                max_side=settings.max_side,
+                timeout=settings.timeout,
+                transport=transport,
+            )
 
     return work
 
@@ -277,7 +256,7 @@ def _last_job(session: Session) -> JobInfo | None:
 
 
 def summarize(session: Session) -> ClassificationSummary:
-    eligible = _eligible()
+    eligible = eligible_photos()
 
     def count_status(status: ResultStatus) -> int:
         return (
@@ -319,7 +298,7 @@ def list_failures(session: Session, inbox: str, limit: int) -> list[FailureInfo]
         select(InventoryItem.id, InventoryItem.path, ClassificationResult.failure_reason)
         .join(ClassificationResult, ClassificationResult.item_id == InventoryItem.id)
         .where(
-            *_eligible(),
+            *eligible_photos(),
             ClassificationResult.content_hash == InventoryItem.content_hash,
             ClassificationResult.status == "failure",
         )

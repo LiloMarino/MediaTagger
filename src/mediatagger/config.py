@@ -16,6 +16,8 @@ DEFAULT_MAX_SIDE = 768
 DEFAULT_TIMEOUT_SECONDS = 300
 # Quantos dos 64 bits do pHash podem diferir para duas fotos contarem como a mesma imagem.
 DEFAULT_PHASH_LIMIT = 4
+DEFAULT_EVENT_GAP_HOURS = 3
+DEFAULT_EVENT_MIN_PHOTOS = 5
 DEFAULT_PROMPT = (
     "Você rotula as fotos de um acervo pessoal. "
     "Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. "
@@ -72,12 +74,25 @@ class ClassificationConfig(ConfigModel):
     stop_at: str | None = Field(default=None, pattern=STOP_AT_PATTERN)
 
 
+class EventsConfig(ConfigModel):
+    """Como as fotos viram eventos e de onde vêm os tipos de evento que o modelo sugere."""
+
+    # O caminho exato da tag do ramo de eventos na árvore do digiKam (`Evento`); os filhos dela
+    # são os tipos. Vazio, a fase de eventos não roda.
+    branch: str | None = None
+    # O maior intervalo, em horas, entre duas fotos seguidas do mesmo evento.
+    gap_hours: float = Field(default=DEFAULT_EVENT_GAP_HOURS, gt=0)
+    # Um grupo com menos fotos que isto fica como fotos avulsas.
+    min_photos: int = Field(default=DEFAULT_EVENT_MIN_PHOTOS, ge=2)
+
+
 class AppConfig(ConfigModel):
     digikam: DigikamConfig = Field(default_factory=DigikamConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)
     duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
+    events: EventsConfig = Field(default_factory=EventsConfig)
 
 
 def _env_dir(variable: str) -> Path:

@@ -9,6 +9,7 @@ from mediatagger.config import (
     ConfigError,
     DigikamConfig,
     DuplicatesConfig,
+    EventsConfig,
     ModelConfig,
     PathsConfig,
 )
@@ -114,3 +115,20 @@ def test_the_stop_time_must_be_hh_mm(stop_at: str) -> None:
 def test_the_max_items_limit_must_be_at_least_one() -> None:
     with pytest.raises(ValueError, match="max_items"):
         ClassificationConfig(max_items=0)
+
+
+def test_the_events_section_defaults_to_no_branch_and_survives_a_round_trip() -> None:
+    assert config.load_config().events == EventsConfig(branch=None, gap_hours=3, min_photos=5)
+
+    saved = AppConfig(events=EventsConfig(branch="Evento", gap_hours=1.5, min_photos=8))
+    config.save_config(saved)
+
+    assert config.load_config().events == saved.events
+
+
+@pytest.mark.parametrize(("gap_hours", "min_photos"), [(0, 5), (-1, 5), (3, 1), (3, 0)])
+def test_the_events_gap_must_be_positive_and_the_minimum_at_least_two(
+    gap_hours: float, min_photos: int
+) -> None:
+    with pytest.raises(ValueError, match=r"gap_hours|min_photos"):
+        EventsConfig(gap_hours=gap_hours, min_photos=min_photos)

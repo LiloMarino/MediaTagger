@@ -47,6 +47,7 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
         },
         "duplicates": {"phash_limit": 12},
         "classification": {"max_items": 50, "stop_at": "06:00"},
+        "events": {"branch": "Evento", "gap_hours": 2.5, "min_photos": 8},
     }
 
     assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
@@ -232,6 +233,9 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "start_classification",
         "get_classification_summary",
         "list_classification_failures",
+        "get_classification_events",
+        "get_event_mosaic",
+        "list_library_tags",
         "preview_move_duplicates",
         "move_duplicates",
         "get_original_thumbnail",

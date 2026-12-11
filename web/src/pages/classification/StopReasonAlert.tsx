@@ -17,12 +17,14 @@ export function StopReasonAlert({ job }: StopReasonAlertProps) {
   }
   if (!job.stop_reason) return null
 
+  const unit = job.phase === 'Eventos' ? 'eventos' : 'fotos'
+
   return (
     <Alert>
       <AlertTitle>O último lote parou</AlertTitle>
       <AlertDescription>
-        {job.stop_reason} Rodar de novo continua de onde parou: {job.done} de {job.total} fotos
-        tinham resposta.
+        {job.stop_reason} Rodar de novo continua de onde parou: {job.done} de {job.total}{' '}
+        {unit} tinham resposta.
       </AlertDescription>
     </Alert>
   )

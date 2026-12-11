@@ -11,8 +11,10 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
+from .classification.routes import events_router
 from .classification.routes import router as classification_router
 from .classification.service import local_now
+from .digikam.routes import router as library_router
 from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
 from .history import router as history_router
@@ -107,6 +109,8 @@ def create_app(
     app.include_router(evaluation_router)
     app.include_router(inventory_router)
     app.include_router(classification_router)
+    app.include_router(events_router)
+    app.include_router(library_router)
     app.include_router(duplicates_router)
     app.include_router(history_router)
 

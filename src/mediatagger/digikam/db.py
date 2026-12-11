@@ -219,6 +219,15 @@ def person_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[
     return tuple(tag for tag in tags if tag.id in person_ids)
 
 
+def branch_children(tags: tuple[Tag, ...], branch: str) -> list[str] | None:
+    """Os nomes dos filhos diretos da tag de caminho `branch`, na ordem da árvore; `None` quando a
+    tag não existe em `tags`."""
+    parent = next((tag for tag in tags if tag.path == branch), None)
+    if parent is None:
+        return None
+    return [tag.name for tag in tags if tag.pid == parent.id]
+
+
 def _volume_path(identifier: str, drives: DriveSerials) -> Path | None:
     """A raiz do volume que o `identifier` aponta, ou `None` se ele não está na máquina."""
     scheme, _, query = identifier.partition("?")

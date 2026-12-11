@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from .. import config as config_store
@@ -19,8 +19,17 @@ from ..api import (
 from ..config import STOP_AT_PATTERN, ClassificationConfig
 from ..jobs import JobBusyError, JobInfo, JobRunner
 from ..state import StateDatabase
+from .batch import BatchLimits
+from .events import (
+    EventsOverview,
+    event_mosaic,
+    events_settings,
+    pending_event_count,
+    summarize_events,
+)
+from .models import Event
 from .service import (
-    BatchLimits,
+    PHASE_PHOTOS,
     BatchSettings,
     ClassificationSummary,
     FailureInfo,
@@ -34,6 +43,10 @@ from .service import (
 
 router = APIRouter(
     prefix="/api/classification", generate_unique_id_function=lambda route: route.name
+)
+
+events_router = APIRouter(
+    prefix="/api/events", generate_unique_id_function=lambda route: route.name
 )
 
 FAILURES_LIMIT = 200
@@ -81,12 +94,14 @@ def start_classification(
             status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
         )
 
+    events = events_settings(config.events, library.suggestible_tags)
     with database.session() as session:
         if body.retry_failures:
             drop_failures(session)
         plan = plan_classification(session)
-    if not plan.queue:
-        raise HTTPException(status_code=409, detail="Nenhuma foto espera resposta.")
+        pending_events = 0 if events is None else pending_event_count(session, events)
+    if not plan.queue and not pending_events:
+        raise HTTPException(status_code=409, detail="Nenhuma foto nem evento espera resposta.")
 
     # O último valor usado fica na configuração, para a próxima vez.
     config.classification = ClassificationConfig(max_items=body.max_items, stop_at=body.stop_at)
@@ -110,7 +125,10 @@ def start_classification(
             None,
             done=plan.done,
             total=plan.total,
-            work=make_work(database, plan, settings, limits, clock=clock, transport=transport),
+            phase=PHASE_PHOTOS,
+            work=make_work(
+                database, plan, settings, limits, events=events, clock=clock, transport=transport
+            ),
         )
     except JobBusyError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
@@ -128,3 +146,23 @@ def list_classification_failures(database: Database) -> list[FailureInfo]:
     inbox = config_store.load_config().paths.inbox
     with database.session() as session:
         return list_failures(session, inbox, FAILURES_LIMIT)
+
+
+@router.get("/events")
+def get_classification_events(database: Database) -> EventsOverview:
+    """Os eventos achados pelo tempo e o tipo que o modelo sugeriu para cada um."""
+    with database.session() as session:
+        return summarize_events(session)
+
+
+@events_router.get("/{event_id}/mosaic", response_class=Response)
+def get_event_mosaic(event_id: int, database: Database) -> Response:
+    """O mosaico de miniaturas que o modelo vê do evento, montado na hora."""
+    max_side = config_store.load_config().model.max_side
+    with database.session() as session:
+        if session.get(Event, event_id) is None:
+            raise HTTPException(status_code=404, detail="Evento não encontrado.")
+        mosaic = event_mosaic(session, event_id, max_side)
+    if mosaic is None:
+        raise HTTPException(status_code=404, detail="O evento não tem miniatura.")
+    return Response(content=mosaic, media_type="image/jpeg")

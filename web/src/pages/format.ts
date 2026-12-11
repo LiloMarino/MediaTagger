@@ -35,3 +35,10 @@ const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeSty
 export function formatDateTime(value: string) {
   return DATE_TIME.format(new Date(value))
 }
+
+const DATE_TIME_SHORT = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+// "10/12/2026 14:32"
+export function formatDateTimeShort(value: string) {
+  return DATE_TIME_SHORT.format(new Date(value))
+}

@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { JobProgressCard } from '@/pages/JobProgressCard'
 
 import { ClassificationSummaryCard } from './ClassificationSummaryCard'
+import { EventsCard } from './EventsCard'
 import { FailuresTable } from './FailuresTable'
 import { PendingDuplicatesAlert } from './PendingDuplicatesAlert'
 import { StartClassificationCard } from './StartClassificationCard'
@@ -43,6 +44,7 @@ export function ClassificationPage() {
         <StartClassificationCard
           limits={config.config.classification}
           digikamDatabase={config.config.digikam.database}
+          eventsBranch={config.config.events.branch}
           modelName={config.config.model.name}
           summary={summary}
           job={job}
@@ -58,6 +60,15 @@ export function ClassificationPage() {
       )}
       {!summary && !error && <Skeleton className="h-40 w-full" />}
       {summary && <ClassificationSummaryCard summary={summary} />}
+
+      {/* Eventos */}
+      {config && summary && (
+        <EventsCard
+          branch={config.config.events.branch}
+          digikamDatabase={config.config.digikam.database}
+          running={summary.last_job?.status === 'running'}
+        />
+      )}
 
       {/* Listagem das falhas */}
       {summary && summary.failed > 0 && (

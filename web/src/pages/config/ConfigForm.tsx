@@ -5,8 +5,10 @@ import { useNavigate } from 'react-router'
 import { z } from 'zod'
 
 import { type AppConfig, type ConfigResponse, useModels, useSaveConfig } from '@/api/config'
+import { useLibraryTags } from '@/api/library'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Combobox } from '@/components/ui/combobox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -47,6 +49,16 @@ const configSchema = z.object({
       .min(0, 'O mínimo é 0 bits.')
       .max(64, 'O máximo é 64 bits.'),
   }),
+  events: z.object({
+    branch: z.custom<AppConfig['events']['branch']>(),
+    gap_hours: z
+      .number({ error: 'Informe um número.' })
+      .positive('O intervalo precisa ser maior que 0.'),
+    min_photos: z
+      .number({ error: 'Informe um número.' })
+      .int('Informe um número inteiro.')
+      .min(2, 'O mínimo é 2 fotos.'),
+  }),
   // Os limites do último lote: a tela Classificação os edita, o formulário os devolve como vieram.
   classification: z.custom<AppConfig['classification']>(),
 }) satisfies z.ZodType<AppConfig>
@@ -68,6 +80,13 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
     values: config,
   })
   const { errors } = formState
+
+  // Só as tags com filhos servem de ramo de eventos: os filhos são os tipos.
+  const hasDatabase = config.digikam.database !== ''
+  const libraryTags = useLibraryTags(hasDatabase)
+  const branchOptions = (libraryTags.data ?? [])
+    .filter((tag) => tag.has_children)
+    .map((tag) => tag.path)
 
   const modelNames = models.data?.models ?? []
   const modelsError = models.data?.error ?? models.error?.message
@@ -337,6 +356,105 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
               </FieldDescription>
             )}
           </Field>
+        </CardContent>
+      </Card>
+
+      {/* Eventos */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Eventos</CardTitle>
+          <CardDescription>
+            Como as fotos seguidas no tempo viram um evento, e onde ficam os tipos de evento.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <FieldGroup>
+            <Field>
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="events-branch">Ramo dos eventos</FieldLabel>
+                <InfoHint>
+                  <p>
+                    É a tag do digiKam cujos filhos são os tipos de evento que já existem. Com o
+                    ramo Evento e os filhos Natal e Aniversário, o modelo escolhe entre Natal,
+                    Aniversário ou propõe um tipo novo.
+                  </p>
+                  <p>Sem ramo escolhido, a etapa de eventos não roda.</p>
+                </InfoHint>
+              </div>
+              <Controller
+                name="events.branch"
+                control={control}
+                render={({ field }) => (
+                  <Combobox
+                    id="events-branch"
+                    items={branchOptions}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    placeholder="Busque uma tag"
+                    emptyText="Nenhuma tag com filhos encontrada."
+                    disabled={!hasDatabase || libraryTags.isError}
+                  />
+                )}
+              />
+              {!hasDatabase ? (
+                <FieldDescription>
+                  Escolha e salve o banco do digiKam para listar as tags.
+                </FieldDescription>
+              ) : libraryTags.isError ? (
+                <FieldDescription>{libraryTags.error.message}</FieldDescription>
+              ) : (
+                <FieldDescription>
+                  Só aparecem as tags que têm filhos. Os filhos do ramo são os tipos de evento.
+                </FieldDescription>
+              )}
+            </Field>
+
+            <Field data-invalid={errors.events?.gap_hours ? true : undefined}>
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="events-gap-hours">Intervalo entre eventos (horas)</FieldLabel>
+                <InfoHint>
+                  <p>
+                    Duas fotos seguidas no tempo ficam no mesmo evento se o intervalo entre elas
+                    for de até este tanto de horas; um intervalo maior abre outro evento.
+                  </p>
+                  <p>
+                    Com 3 horas, fotos às 19h, 20h e 22h30 são um evento só (a maior pausa é de
+                    2h30); a próxima, à 1h30 do dia seguinte, abre outro evento.
+                  </p>
+                </InfoHint>
+              </div>
+              <Input
+                id="events-gap-hours"
+                type="number"
+                step="any"
+                className="w-32"
+                aria-invalid={errors.events?.gap_hours ? true : undefined}
+                {...register('events.gap_hours', { valueAsNumber: true })}
+              />
+              <FieldError>{errors.events?.gap_hours?.message}</FieldError>
+            </Field>
+
+            <Field data-invalid={errors.events?.min_photos ? true : undefined}>
+              <div className="flex items-center gap-1.5">
+                <FieldLabel htmlFor="events-min-photos">Mínimo de fotos por evento</FieldLabel>
+                <InfoHint>
+                  <p>
+                    Um grupo de fotos seguidas só vira evento se tiver pelo menos este tanto de
+                    fotos; com menos, as fotos ficam avulsas, sem pergunta ao modelo.
+                  </p>
+                  <p>Com 5, um grupo de 4 fotos fica avulso e um de 5 vira evento.</p>
+                </InfoHint>
+              </div>
+              <Input
+                id="events-min-photos"
+                type="number"
+                className="w-32"
+                aria-invalid={errors.events?.min_photos ? true : undefined}
+                {...register('events.min_photos', { valueAsNumber: true })}
+              />
+              <FieldError>{errors.events?.min_photos?.message}</FieldError>
+            </Field>
+          </FieldGroup>
         </CardContent>
       </Card>
 

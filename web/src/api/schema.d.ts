@@ -363,6 +363,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/classification/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Classification Events
+         * @description Os eventos achados pelo tempo e o tipo que o modelo sugeriu para cada um.
+         */
+        get: operations["get_classification_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{event_id}/mosaic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Event Mosaic
+         * @description O mosaico de miniaturas que o modelo vê do evento, montado na hora.
+         */
+        get: operations["get_event_mosaic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/library/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Library Tags
+         * @description A árvore de tags do digiKam sem o ramo interno e sem as pessoas, em ordem de caminho.
+         */
+        get: operations["list_library_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/duplicates/preview": {
         parameters: {
             query?: never;
@@ -511,6 +571,7 @@ export interface components {
             model: components["schemas"]["ModelConfig"];
             duplicates: components["schemas"]["DuplicatesConfig"];
             classification: components["schemas"]["ClassificationConfig"];
+            events: components["schemas"]["EventsConfig"];
         };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
@@ -705,6 +766,75 @@ export interface components {
             /** Detail */
             detail: string;
             preview: components["schemas"]["DuplicateMovePreview"];
+        };
+        /** EventInfo */
+        EventInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Photo Count */
+            photo_count: number;
+            /** Status */
+            status: ("suggestion" | "failure") | null;
+            /** Event Type */
+            event_type: string | null;
+            /** Is New */
+            is_new: boolean;
+            /** Suggested Name */
+            suggested_name: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+        };
+        /**
+         * EventsConfig
+         * @description Como as fotos viram eventos e de onde vêm os tipos de evento que o modelo sugere.
+         */
+        EventsConfig: {
+            /** Branch */
+            branch: string | null;
+            /**
+             * Gap Hours
+             * @default 3
+             */
+            gap_hours: number;
+            /**
+             * Min Photos
+             * @default 5
+             */
+            min_photos: number;
+        };
+        /**
+         * EventsOverview
+         * @description Os eventos da última rodada de agrupamento e o que o modelo respondeu para cada um.
+         */
+        EventsOverview: {
+            /** Events */
+            events: number;
+            /** Waiting */
+            waiting: number;
+            /** Listed Type */
+            listed_type: number;
+            /** New Type */
+            new_type: number;
+            /** Failed */
+            failed: number;
+            /** Eligible Photos */
+            eligible_photos: number;
+            /** Photos In Events */
+            photos_in_events: number;
+            /** Standalone Photos */
+            standalone_photos: number;
+            /** Items */
+            items: components["schemas"]["EventInfo"][];
         };
         /** Failure */
         Failure: {
@@ -901,6 +1031,13 @@ export interface components {
             run: components["schemas"]["JournalRunInfo"];
             /** Issues */
             issues: components["schemas"]["OperationInfo"][];
+        };
+        /** LibraryTag */
+        LibraryTag: {
+            /** Path */
+            path: string;
+            /** Has Children */
+            has_children: boolean;
         };
         /** ModelConfig */
         ModelConfig: {
@@ -1691,6 +1828,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FailureInfo"][];
+                };
+            };
+        };
+    };
+    get_classification_events: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventsOverview"];
+                };
+            };
+        };
+    };
+    get_event_mosaic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_library_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryTag"][];
                 };
             };
         };
