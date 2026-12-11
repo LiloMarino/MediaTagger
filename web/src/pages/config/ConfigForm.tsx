@@ -47,6 +47,8 @@ const configSchema = z.object({
       .min(0, 'O mínimo é 0 bits.')
       .max(64, 'O máximo é 64 bits.'),
   }),
+  // Os limites do último lote: a tela Classificação os edita, o formulário os devolve como vieram.
+  classification: z.custom<AppConfig['classification']>(),
 }) satisfies z.ZodType<AppConfig>
 
 type ConfigFormProps = {

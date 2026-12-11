@@ -46,6 +46,7 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
             "timeout_seconds": 60,
         },
         "duplicates": {"phash_limit": 12},
+        "classification": {"max_items": 50, "stop_at": "06:00"},
     }
 
     assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
@@ -228,6 +229,9 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_inventory_summary",
         "list_inventory_failures",
         "get_inventory_thumbnail",
+        "start_classification",
+        "get_classification_summary",
+        "list_classification_failures",
         "preview_move_duplicates",
         "move_duplicates",
         "get_original_thumbnail",

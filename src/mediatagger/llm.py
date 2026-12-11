@@ -21,18 +21,33 @@ CLASSIFICATION_SCHEMA_NAME = "classification"
 REASON_OUTSIDE_SCHEMA = "resposta fora do esquema"
 REASON_NONE_WITH_OTHER = "nenhuma destas junto com outra tag"
 
+# De onde veio o erro: `connection` (o servidor não atendeu: conexão recusada, endereço inválido),
+# `http` (respondeu com status de erro), `timeout` (não respondeu a tempo) ou `response` (atendeu
+# e a resposta não vale).
+LlmErrorKind = Literal["connection", "http", "timeout", "response"]
+# Os tipos que, repetidos, indicam um servidor com problema.
+SERVER_TROUBLE_KINDS: tuple[LlmErrorKind, ...] = ("http", "timeout")
+
 
 class LlmError(Exception):
     """A chamada ao servidor do modelo falhou; a mensagem é para quem usa o app.
 
     `reason` é o motivo curto que a classificação guarda; `raw_text` é o que o servidor devolveu,
-    quando houve resposta.
+    quando houve resposta; `kind` diz de onde o erro veio.
     """
 
-    def __init__(self, message: str, *, reason: str | None = None, raw_text: str | None = None):
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: str | None = None,
+        raw_text: str | None = None,
+        kind: LlmErrorKind = "response",
+    ):
         super().__init__(message)
         self.reason = reason or message.rstrip(".")
         self.raw_text = raw_text
+        self.kind: LlmErrorKind = kind
 
 
 def _endpoint(base_url: str, path: str) -> str:
@@ -53,7 +68,9 @@ def _request(
         response.raise_for_status()
     except httpx.TimeoutException as error:
         raise LlmError(
-            f"O servidor do modelo não respondeu em {timeout:.0f} s.", reason="tempo esgotado"
+            f"O servidor do modelo não respondeu em {timeout:.0f} s.",
+            reason="tempo esgotado",
+            kind="timeout",
         ) from error
     except httpx.HTTPStatusError as error:
         status = error.response.status_code
@@ -61,11 +78,14 @@ def _request(
             f"O servidor do modelo respondeu com erro {status}.",
             reason=f"erro HTTP {status}",
             raw_text=error.response.text,
+            kind="http",
         ) from error
     except httpx.InvalidURL as error:
-        raise LlmError("O endereço do servidor do modelo é inválido.") from error
+        raise LlmError("O endereço do servidor do modelo é inválido.", kind="connection") from error
     except httpx.HTTPError as error:
-        raise LlmError("Não foi possível conectar ao servidor do modelo.") from error
+        raise LlmError(
+            "Não foi possível conectar ao servidor do modelo.", kind="connection"
+        ) from error
     try:
         return response.json()
     except ValueError as error:
@@ -185,6 +205,8 @@ class Failure(BaseModel):
     reason: str
     # O que o servidor devolveu, quando houve resposta.
     raw_text: str | None
+    # De onde a falha veio: a resposta que não vale é `response`.
+    error_kind: LlmErrorKind = "response"
 
 
 class Classification(BaseModel):
@@ -270,5 +292,7 @@ def classify_image(
         )
         outcome = validate_answer(text, tag_paths)
     except LlmError as error:
-        outcome = Failure(kind="failure", reason=error.reason, raw_text=error.raw_text)
+        outcome = Failure(
+            kind="failure", reason=error.reason, raw_text=error.raw_text, error_kind=error.kind
+        )
     return Classification(seconds=time.monotonic() - started, outcome=outcome)

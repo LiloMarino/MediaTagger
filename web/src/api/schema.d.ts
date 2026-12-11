@@ -306,6 +306,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/classification/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Classification
+         * @description Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez.
+         */
+        post: operations["start_classification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classification/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Classification Summary */
+        get: operations["get_classification_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/classification/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Classification Failures
+         * @description As fotos cuja classificação falhou, com o motivo.
+         */
+        get: operations["list_classification_failures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/duplicates/preview": {
         parameters: {
             query?: never;
@@ -453,6 +510,7 @@ export interface components {
             paths: components["schemas"]["PathsConfig"];
             model: components["schemas"]["ModelConfig"];
             duplicates: components["schemas"]["DuplicatesConfig"];
+            classification: components["schemas"]["ClassificationConfig"];
         };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
@@ -486,6 +544,35 @@ export interface components {
             seconds: number;
             /** Outcome */
             outcome: components["schemas"]["Suggestion"] | components["schemas"]["Failure"];
+        };
+        /**
+         * ClassificationConfig
+         * @description Os dois limites opcionais do lote; o último valor usado fica salvo.
+         */
+        ClassificationConfig: {
+            /** Max Items */
+            max_items: number | null;
+            /** Stop At */
+            stop_at: string | null;
+        };
+        /**
+         * ClassificationSummary
+         * @description As fotos que o lote considera, e o que cada uma tem agora.
+         */
+        ClassificationSummary: {
+            /** Eligible */
+            eligible: number;
+            /** Waiting */
+            waiting: number;
+            /** Suggestion */
+            suggestion: number;
+            /** None Of These */
+            none_of_these: number;
+            /** Failed */
+            failed: number;
+            /** Pending Duplicates */
+            pending_duplicates: number;
+            last_job: components["schemas"]["JobInfo"] | null;
         };
         /** ClassifyTestResponse */
         ClassifyTestResponse: {
@@ -630,6 +717,21 @@ export interface components {
             reason: string;
             /** Raw Text */
             raw_text: string | null;
+            /**
+             * Error Kind
+             * @default response
+             * @enum {string}
+             */
+            error_kind: "connection" | "http" | "timeout" | "response";
+        };
+        /** FailureInfo */
+        FailureInfo: {
+            /** Item Id */
+            item_id: number;
+            /** Relative Path */
+            relative_path: string;
+            /** Reason */
+            reason: string;
         };
         /** FailureReason */
         FailureReason: {
@@ -729,7 +831,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "evaluation" | "inventory" | "move_duplicates" | "undo";
+            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "undo";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -745,6 +847,8 @@ export interface components {
             phase: string | null;
             /** Error */
             error: string | null;
+            /** Stop Reason */
+            stop_reason: string | null;
             /**
              * Started At
              * Format: date-time
@@ -946,6 +1050,18 @@ export interface components {
         RunReport: {
             run: components["schemas"]["RunInfo"];
             report: components["schemas"]["Report"];
+        };
+        /** StartClassificationRequest */
+        StartClassificationRequest: {
+            /** Max Items */
+            max_items?: number | null;
+            /** Stop At */
+            stop_at?: string | null;
+            /**
+             * Retry Failures
+             * @default false
+             */
+            retry_failures: boolean;
         };
         /** StartRunRequest */
         StartRunRequest: {
@@ -1502,6 +1618,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_classification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartClassificationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_classification_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassificationSummary"];
+                };
+            };
+        };
+    };
+    list_classification_failures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FailureInfo"][];
                 };
             };
         };

@@ -1,15 +1,24 @@
+import { useClassificationSummary } from '@/api/classification'
 import { useInventorySummary } from '@/api/inventory'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
-import { formatCount, formatMediaCounts, formatOtherFiles } from '@/pages/format'
+import {
+  formatCount,
+  formatMediaCounts,
+  formatNumber,
+  formatOtherFiles,
+  formatProportion,
+} from '@/pages/format'
 
 import { StageCard } from './StageCard'
 
 // A contagem de mídias por etapa do fluxo; cada etapa entra aqui quando a tela dela existe.
 export function HomePage() {
   const { data: inventory, error } = useInventorySummary()
+  const { data: classification } = useClassificationSummary()
   const duplicates = inventory?.duplicates
   const exact = duplicates ? duplicates.exact_in_library + duplicates.exact_in_inbox : 0
+  const answered = classification ? classification.suggestion + classification.none_of_these : 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,6 +51,15 @@ export function HomePage() {
           count={exact + duplicates.perceptual}
           description={`${formatCount(exact, 'exata', 'exatas')} e ${formatCount(duplicates.perceptual, 'perceptual', 'perceptuais')}`}
           to="/duplicates"
+        />
+      )}
+      {classification && classification.eligible > 0 && (
+        <StageCard
+          title="Classificadas"
+          count={answered}
+          description={`${formatNumber(classification.suggestion)} com sugestão e ${formatNumber(classification.none_of_these)} "nenhuma destas"`}
+          note={`${formatProportion(answered, classification.eligible)} das fotos para classificar; ${formatCount(classification.waiting, 'espera', 'esperam')} resposta e ${formatCount(classification.failed, 'falhou', 'falharam')}.`}
+          to="/classification"
         />
       )}
     </div>

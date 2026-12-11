@@ -14,10 +14,11 @@ from .state import Base, StateDatabase, UtcDateTime, utc_now
 
 logger = logging.getLogger(__name__)
 
-JobKind = Literal["evaluation", "inventory", "move_duplicates", "undo"]
+JobKind = Literal["classification", "evaluation", "inventory", "move_duplicates", "undo"]
 JobStatus = Literal["running", "stopped", "interrupted", "done", "failed"]
 
 KIND_LABELS: dict[str, str] = {
+    "classification": "classificação",
     "evaluation": "avaliação",
     "inventory": "inventário",
     "move_duplicates": "mover duplicatas",
@@ -40,6 +41,8 @@ class Job(Base):
     # A fase em curso, nos trabalhos que têm mais de uma; `done` e `total` contam a fase.
     phase: Mapped[str | None]
     error: Mapped[str | None]
+    # Por que o trabalho parou sozinho (um limite, um horário); vazio quando a pessoa o parou.
+    stop_reason: Mapped[str | None]
     started_at: Mapped[datetime] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
@@ -55,6 +58,7 @@ class JobInfo(BaseModel):
     total: int
     phase: str | None
     error: str | None
+    stop_reason: str | None
     started_at: datetime
     finished_at: datetime | None
 
@@ -71,7 +75,8 @@ class JobBusyError(Exception):
 
 
 class JobContext:
-    """O que o trabalho enxerga do executor: o pedido de parada, a fase e o contador de feitos."""
+    """O que o trabalho enxerga do executor: o pedido de parada, a fase, o contador de feitos e a
+    parada por conta própria."""
 
     def __init__(self, database: StateDatabase, job_id: int, stop: threading.Event) -> None:
         self._database = database
@@ -91,6 +96,14 @@ class JobContext:
                 .values(phase=phase, done=done, total=total)
             )
             session.commit()
+
+    def stop(self, reason: str) -> None:
+        """O trabalho para por conta própria, com o motivo que a tela mostra. O trabalho termina
+        como `stopped` e sai do laço em seguida."""
+        with self._database.session() as session:
+            session.execute(update(Job).where(Job.id == self._job_id).values(stop_reason=reason))
+            session.commit()
+        self._stop.set()
 
     def advance(self, done: int) -> None:
         """Grava o contador de feitos."""
@@ -185,7 +198,7 @@ class JobRunner:
                 if error is not None:
                     job.status = "failed"
                     job.error = error
-                elif stop.is_set() and job.done < job.total:
+                elif job.stop_reason is not None or (stop.is_set() and job.done < job.total):
                     job.status = "stopped"
                 else:
                     job.status = "done"

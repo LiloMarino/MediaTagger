@@ -167,3 +167,34 @@ def test_a_job_without_phases_has_no_phase_and_a_phase_carries_its_own_counter(
     assert phased.phase == "Primeira"
     job = job_row(database, phased.id)
     assert (job.phase, job.done, job.total) == ("Segunda", 0, 1)
+
+
+def test_a_job_that_stops_itself_ends_as_stopped_with_the_reason(
+    runner: JobRunner, database: StateDatabase
+) -> None:
+    def work(context: JobContext) -> None:
+        context.advance(1)
+        context.stop("Chegou no limite.")
+
+    info = runner.start("classification", None, done=0, total=3, work=work)
+    runner.wait(5)
+
+    job = job_row(database, info.id)
+    assert (job.status, job.done, job.stop_reason) == ("stopped", 1, "Chegou no limite.")
+
+
+def test_a_job_stopped_by_the_user_has_no_stop_reason(
+    runner: JobRunner, database: StateDatabase
+) -> None:
+    release = threading.Event()
+
+    def work(context: JobContext) -> None:
+        release.wait(5)
+
+    info = runner.start("classification", None, done=0, total=3, work=work)
+    runner.request_stop()
+    release.set()
+    runner.wait(5)
+
+    job = job_row(database, info.id)
+    assert (job.status, job.stop_reason) == ("stopped", None)

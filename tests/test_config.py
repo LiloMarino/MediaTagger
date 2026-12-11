@@ -5,6 +5,7 @@ import pytest
 from mediatagger import config
 from mediatagger.config import (
     AppConfig,
+    ClassificationConfig,
     ConfigError,
     DigikamConfig,
     DuplicatesConfig,
@@ -91,3 +92,25 @@ def test_the_phash_limit_accepts_the_ends_of_the_range(limit: int) -> None:
 def test_the_phash_limit_outside_0_to_64_is_invalid(limit: int) -> None:
     with pytest.raises(ValueError, match="phash_limit"):
         DuplicatesConfig(phash_limit=limit)
+
+
+def test_the_classification_limits_default_to_empty_and_survive_a_round_trip() -> None:
+    assert config.load_config().classification == ClassificationConfig()
+
+    saved = AppConfig(classification=ClassificationConfig(max_items=30, stop_at="06:00"))
+    config.save_config(saved)
+    assert config.load_config().classification == saved.classification
+
+    config.save_config(AppConfig())
+    assert config.load_config().classification == ClassificationConfig()
+
+
+@pytest.mark.parametrize("stop_at", ["6:00", "24:00", "06:60", "amanhã", ""])
+def test_the_stop_time_must_be_hh_mm(stop_at: str) -> None:
+    with pytest.raises(ValueError, match="stop_at"):
+        ClassificationConfig(stop_at=stop_at)
+
+
+def test_the_max_items_limit_must_be_at_least_one() -> None:
+    with pytest.raises(ValueError, match="max_items"):
+        ClassificationConfig(max_items=0)

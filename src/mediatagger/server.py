@@ -3,6 +3,7 @@
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 import httpx
@@ -10,6 +11,8 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .api import router
+from .classification.routes import router as classification_router
+from .classification.service import local_now
 from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
 from .history import router as history_router
@@ -46,10 +49,12 @@ def create_app(
     *,
     dev: bool | None = None,
     transport: httpx.BaseTransport | None = None,
+    clock: Callable[[], datetime] = local_now,
     static_dir: Path = STATIC_DIR,
 ) -> FastAPI:
     """O app que atende em `127.0.0.1:<port>`. `transport` troca o transporte HTTP do cliente
-    do modelo; `dev` vem de MEDIATAGGER_DEV=1 quando não é dado."""
+    do modelo, `clock` o relógio local do horário de parada; `dev` vem de MEDIATAGGER_DEV=1
+    quando não é dado."""
     if dev is None:
         dev = os.environ.get("MEDIATAGGER_DEV") == "1"
     allowed_hosts = {f"{host}:{port}" for host in LOCAL_HOSTS}
@@ -80,6 +85,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.transport = transport
+    app.state.clock = clock
     app.state.database = database
     app.state.jobs = jobs
 
@@ -100,6 +106,7 @@ def create_app(
     app.include_router(router)
     app.include_router(evaluation_router)
     app.include_router(inventory_router)
+    app.include_router(classification_router)
     app.include_router(duplicates_router)
     app.include_router(history_router)
 

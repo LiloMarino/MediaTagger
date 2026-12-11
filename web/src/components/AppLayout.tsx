@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 const SCREENS = [
   { to: '/', label: 'Início', end: true },
   { to: '/inventory', label: 'Entrada' },
+  { to: '/duplicates', label: 'Duplicatas' },
+  { to: '/classification', label: 'Classificação' },
   { to: '/history', label: 'Histórico' },
   { to: '/config', label: 'Configuração' },
   { to: '/diagnostics', label: 'Diagnóstico' },

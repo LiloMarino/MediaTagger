@@ -19,6 +19,16 @@ export function formatOtherFiles(others: number) {
   return `${formatCount(others, 'outro arquivo', 'outros arquivos')} (documentos e o resto), só contados e fora do fluxo.`
 }
 
+export function formatPercent(count: number, of: number) {
+  return `${Math.round((count / of) * 100)}%`
+}
+
+// "160 de 200 (80%)": o tamanho da amostra vai junto de toda contagem.
+export function formatProportion(count: number, of: number) {
+  if (of === 0) return `${formatNumber(count)} de 0`
+  return `${formatNumber(count)} de ${formatNumber(of)} (${formatPercent(count, of)})`
+}
+
 const DATE_TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'medium' })
 
 // "10/12/2026 14:32:05"

@@ -6,16 +6,6 @@ const ONE_DECIMAL = new Intl.NumberFormat('pt-BR', {
 })
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
-export function formatPercent(count: number, of: number) {
-  return `${Math.round((count / of) * 100)}%`
-}
-
-// "160 de 200 (80%)": o tamanho da amostra vai junto de toda contagem.
-export function formatProportion(count: number, of: number) {
-  if (of === 0) return `${formatNumber(count)} de 0`
-  return `${formatNumber(count)} de ${formatNumber(of)} (${formatPercent(count, of)})`
-}
-
 export function formatSeconds(seconds: number) {
   return `${ONE_DECIMAL.format(seconds)} s`
 }

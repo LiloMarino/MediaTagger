@@ -1,6 +1,8 @@
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -33,9 +35,14 @@ def make_client() -> Iterator[ClientFactory]:
             *,
             dev: bool | None = None,
             static_dir: Path | None = None,
+            clock: Callable[[], datetime] | None = None,
         ) -> TestClient:
             transport = httpx.MockTransport(handler) if handler else None
-            extra = {"static_dir": static_dir} if static_dir else {}
+            extra: dict[str, Any] = {}
+            if static_dir:
+                extra["static_dir"] = static_dir
+            if clock:
+                extra["clock"] = clock
             app = create_app(PORT, dev=dev, transport=transport, **extra)
             return stack.enter_context(TestClient(app, base_url=BASE_URL))
 

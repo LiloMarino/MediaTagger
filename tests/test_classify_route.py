@@ -106,6 +106,7 @@ def test_a_model_failure_is_a_result_not_an_error(make_client, app_dirs: Path) -
         "kind": "failure",
         "reason": "erro HTTP 500",
         "raw_text": "quebrou",
+        "error_kind": "http",
     }
 
 

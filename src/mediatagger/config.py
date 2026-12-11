@@ -22,6 +22,8 @@ DEFAULT_PROMPT = (
     f'Se nenhuma tag da lista serve, responda só "{NONE_OF_THESE}". '
     'No campo "descricao", escreva uma frase curta, em português, que descreve a foto.'
 )
+# O horário de parada do lote, em hora local: "HH:MM".
+STOP_AT_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
 class ConfigError(Exception):
@@ -61,11 +63,21 @@ class DuplicatesConfig(ConfigModel):
     phash_limit: int = Field(default=DEFAULT_PHASH_LIMIT, ge=0, le=64)
 
 
+class ClassificationConfig(ConfigModel):
+    """Os dois limites opcionais do lote; o último valor usado fica salvo."""
+
+    # Quantas mídias o lote classifica; vazio, sem limite.
+    max_items: int | None = Field(default=None, ge=1)
+    # O horário local em que o lote para, "HH:MM"; vazio, sem horário.
+    stop_at: str | None = Field(default=None, pattern=STOP_AT_PATTERN)
+
+
 class AppConfig(ConfigModel):
     digikam: DigikamConfig = Field(default_factory=DigikamConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)
     duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
+    classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
 
 
 def _env_dir(variable: str) -> Path:
@@ -113,4 +125,5 @@ def save_config(config: AppConfig) -> None:
     path = config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as file:
-        tomli_w.dump(config.model_dump(), file)
+        # O TOML não tem nulo: o limite vazio some do arquivo e volta como vazio ao ler.
+        tomli_w.dump(config.model_dump(exclude_none=True), file)

@@ -163,7 +163,7 @@ def test_an_http_error_is_a_failure_with_the_status_and_the_body() -> None:
     result = classify(lambda request: httpx.Response(500, text="falha interna"))
 
     assert result.outcome == Failure(
-        kind="failure", reason="erro HTTP 500", raw_text="falha interna"
+        kind="failure", reason="erro HTTP 500", raw_text="falha interna", error_kind="http"
     )
 
 
@@ -173,7 +173,9 @@ def test_a_timeout_is_a_failure() -> None:
 
     result = classify(handler)
 
-    assert result.outcome == Failure(kind="failure", reason="tempo esgotado", raw_text=None)
+    assert result.outcome == Failure(
+        kind="failure", reason="tempo esgotado", raw_text=None, error_kind="timeout"
+    )
 
 
 def test_a_connection_error_is_a_failure_not_an_exception() -> None:
@@ -184,6 +186,7 @@ def test_a_connection_error_is_a_failure_not_an_exception() -> None:
 
     assert isinstance(outcome, Failure)
     assert outcome.raw_text is None
+    assert outcome.error_kind == "connection"
 
 
 def test_a_body_that_is_not_json_keeps_the_raw_text() -> None:

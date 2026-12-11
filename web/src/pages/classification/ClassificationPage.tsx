@@ -1,0 +1,68 @@
+import { useClassificationSummary } from '@/api/classification'
+import { useConfig } from '@/api/config'
+import { useCurrentJob } from '@/api/jobs'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Skeleton } from '@/components/ui/skeleton'
+import { JobProgressCard } from '@/pages/JobProgressCard'
+
+import { ClassificationSummaryCard } from './ClassificationSummaryCard'
+import { FailuresTable } from './FailuresTable'
+import { PendingDuplicatesAlert } from './PendingDuplicatesAlert'
+import { StartClassificationCard } from './StartClassificationCard'
+import { StopReasonAlert } from './StopReasonAlert'
+
+export function ClassificationPage() {
+  const { data: job } = useCurrentJob()
+  const { data: config } = useConfig()
+  const { data: summary, error } = useClassificationSummary()
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-xl font-semibold">Classificação</h1>
+        <p className="text-sm text-muted-foreground">
+          O modelo de visão responde a cada foto do inventário que ainda não tem resposta. Cada
+          resposta fica guardada assim que chega.
+        </p>
+      </div>
+
+      {/* Progresso do trabalho em curso */}
+      {job && <JobProgressCard job={job} />}
+
+      {/* Por que o último lote parou */}
+      {!job && summary?.last_job && <StopReasonAlert job={summary.last_job} />}
+
+      {/* Duplicatas ainda na entrada */}
+      {summary && summary.pending_duplicates > 0 && (
+        <PendingDuplicatesAlert count={summary.pending_duplicates} />
+      )}
+
+      {/* Início do lote */}
+      {config && summary && (
+        <StartClassificationCard
+          limits={config.config.classification}
+          digikamDatabase={config.config.digikam.database}
+          modelName={config.config.model.name}
+          summary={summary}
+          job={job}
+        />
+      )}
+
+      {/* Contagens */}
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível ler a classificação</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
+      {!summary && !error && <Skeleton className="h-40 w-full" />}
+      {summary && <ClassificationSummaryCard summary={summary} />}
+
+      {/* Listagem das falhas */}
+      {summary && summary.failed > 0 && (
+        <FailuresTable running={summary.last_job?.status === 'running'} />
+      )}
+    </div>
+  )
+}

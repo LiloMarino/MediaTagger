@@ -16,6 +16,11 @@ import { formatNumber } from '@/pages/format'
 
 // O que cada tipo de trabalho diz de si: o rótulo do título e as duas frases da descrição.
 const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stopping: string }> = {
+  classification: {
+    title: 'Classificando',
+    running: 'O lote segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: o lote termina a foto em curso e pode ser retomado depois.',
+  },
   evaluation: {
     title: 'Avaliando',
     running: 'A rodada segue em segundo plano. Dá para sair desta tela.',
@@ -72,6 +77,7 @@ export function JobProgressCard({ job }: JobProgressCardProps) {
           </Badge>
         )}
         <Progress value={(job.done / Math.max(job.total, 1)) * 100} />
+        {job.stop_reason && <p className="text-sm text-muted-foreground">{job.stop_reason}</p>}
         {stop.error && (
           <Alert variant="destructive">
             <AlertTitle>Não foi possível parar</AlertTitle>
