@@ -31,10 +31,9 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas | M3 | — | — | — | 🔍 |
-| [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | Baixo | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (23 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (24 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -61,6 +60,7 @@
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
+| [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -73,7 +73,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 · 11º | 0 | Baixo | Excelente | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 3º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -104,7 +103,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 10/12 concluídos
+> **Progresso:** 11/12 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -118,7 +117,7 @@
 | 8 | [**F10**](#f10) | Feature | Gravar os sidecars | — | ✅ Concluído |
 | 9 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | — | ✅ Concluído |
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | — | ✅ Concluído |
-| 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ⏳ Pendente |
+| 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ✅ Concluído |
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
 
 ### M3 — Vídeo
@@ -166,7 +165,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 | — | Baixo | Baixo | Médio | Excelente |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
@@ -176,9 +174,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f25"></a>
-**F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
 
 ---
 
@@ -242,6 +237,7 @@
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
+| **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -289,6 +285,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
+
+<a id="f25"></a>
+**F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
 
 ---
 
