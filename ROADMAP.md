@@ -21,7 +21,6 @@
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
-| [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | Médio | Bom | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | Baixo | Bom | ⏳ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | Médio | Bom | ⏳ |
@@ -37,7 +36,7 @@
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | Baixo | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (20 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (21 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +59,7 @@
 | [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | M2 | — | — | — | ✅ |
 | [**F9**](#f9) | Feature | Tela de revisão | M2 | — | — | — | ✅ |
 | [**F10**](#f10) | Feature | Gravar os sidecars | M2 | — | — | — | ✅ |
+| [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 
 </details>
@@ -73,11 +73,13 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 · 9º | 3 | Médio | Bom | ⏳ |
+| [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 · 10º | 0 | Baixo | Bom | ⏳ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 · 11º | 0 | Baixo | Excelente | ⏳ |
+| [**F20**](#f20) | Feature | Executável para Windows | M2 · 12º | 0 | Médio | Bom | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 3º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
+| [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 
 ---
 
@@ -104,7 +106,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 7/12 concluídos
+> **Progresso:** 8/12 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -116,7 +118,7 @@
 | 6 | [**F9**](#f9) | Feature | Tela de revisão | — | ✅ Concluído |
 | 7 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | — | ⏳ Pendente |
 | 8 | [**F10**](#f10) | Feature | Gravar os sidecars | — | ✅ Concluído |
-| 9 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | [F10](#f10) | ⏳ Pendente |
+| 9 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | — | ✅ Concluído |
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | [F11](#f11) | ⏳ Pendente |
 | 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ⏳ Pendente |
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | [F11](#f11) | ⏳ Pendente |
@@ -163,16 +165,12 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 | [F10](#f10) | Médio | Médio | Alto | Bom |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 | [F11](#f11) | Baixo | Baixo | Médio | Bom |
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 | — | Baixo | Baixo | Médio | Excelente |
-
-<a id="f11"></a>
-**F11 — Levar para a Biblioteca e conferir.** A prévia da tela Aplicar passa a mostrar também para onde cada mídia vai, e a confirmação, depois de gravar os sidecars, move cada mídia que já tem o sidecar escrito para a pasta do ano dela na Biblioteca, pela data da F5 (`Biblioteca/2024`): o sidecar primeiro, a mídia depois (D3). As rejeitadas vão para a pasta própria delas, escolhida na configuração e fora da coleção; as duplicatas já saíram da entrada na F22. Um nome que já existe no destino nunca é sobrescrito: se for a mesma mídia (mesmo hash), ela vai para as duplicatas; se não for, fica na entrada e aparece no relatório. Cada movimento entra no diário da F22 antes de acontecer, e o Histórico desfaz movimentos também (D9). Depois de o digiKam procurar itens novos, o botão Conferir olha no banco (F2) se cada mídia movida está lá com as tags que o sidecar levou, e lista as que faltam. Gatilho: depois da F10.
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
@@ -255,6 +253,7 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 | **F8** | Feature | Eventos pelo tempo, com nome sugerido | N1 | D5 | M2 |
 | **F9** | Feature | Tela de revisão | N1 | D6 | M2 |
 | **F10** | Feature | Gravar os sidecars | N1 | D3, D9, D7 | M2 |
+| **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 
 <a id="f1"></a>
@@ -286,6 +285,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f10"></a>
 **F10 — Gravar os sidecars.** Na tela Aplicar, a prévia mostra o que o rascunho aprovado na revisão (F9) vai escrever: quantos sidecars nascem, quantos ganham tags e quais. Com a confirmação, o trabalho roda em segundo plano (D7) e escreve o sidecar de cada mídia no formato da D3, ainda na pasta de entrada. `xmp.py` mantém um exiftool aberto em `-stay_open` e escreve os seis campos de tag; o sidecar novo nasce com o XMP que já estava embutido na mídia. Antes de cada escrita, o diário da F22 registra o que vai mudar e guarda uma cópia do sidecar anterior, se havia um, e o Histórico passa a desfazer escritas de sidecar, devolvendo cada um ao estado anterior (D9). Gatilho: depois da F12, que confirma o formato numa cópia.
+
+<a id="f11"></a>
+**F11 — Levar para a Biblioteca e conferir.** A prévia da tela Aplicar passa a mostrar também para onde cada mídia vai, e a confirmação, depois de gravar os sidecars, move cada mídia que já tem o sidecar escrito para a pasta do ano dela na Biblioteca, pela data da F5 (`Biblioteca/2024`): o sidecar primeiro, a mídia depois (D3). As rejeitadas vão para a pasta própria delas, escolhida na configuração e fora da coleção; as duplicatas já saíram da entrada na F22. Um nome que já existe no destino nunca é sobrescrito: se for a mesma mídia (mesmo hash), ela vai para as duplicatas; se não for, fica na entrada e aparece no relatório. Cada movimento entra no diário da F22 antes de acontecer, e o Histórico desfaz movimentos também (D9). Depois de o digiKam procurar itens novos, o botão Conferir olha no banco (F2) se cada mídia movida está lá com as tags que o sidecar levou, e lista as que faltam. Gatilho: depois da F10.
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
