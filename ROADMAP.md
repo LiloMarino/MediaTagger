@@ -36,10 +36,9 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
-| [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (15 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (16 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -58,6 +57,7 @@
 | [**F4**](#f4) | Feature | Avaliação: o quanto confiar no modelo | M1 | — | — | — | ✅ |
 | [**F5**](#f5) | Feature | Inventário com cache retomável | M2 | — | — | — | ✅ |
 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | M2 | — | — | — | ✅ |
+| [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -69,7 +69,6 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 · 3º | 6 | Médio | Excelente | ⏳ |
 | [**F7**](#f7) | Feature | Classificação em lote | M2 · 4º | 9 | Baixo | Excelente | ⏳ |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 7 | Baixo | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -99,13 +98,13 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 2/11 concluídos
+> **Progresso:** 3/11 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F5**](#f5) | Feature | Inventário com cache retomável | — | ✅ Concluído |
 | 2 | [**F6**](#f6) | Feature | Duplicatas, exatas e perceptuais | — | ✅ Concluído |
-| 3 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | [F6](#f6) | ⏳ Pendente |
+| 3 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | — | ✅ Concluído |
 | 4 | [**F7**](#f7) | Feature | Classificação em lote | [F3](#f3), [F5](#f5), [F6](#f6) | ⏳ Pendente |
 | 5 | [**F8**](#f8) | Feature | Eventos pelo tempo, com nome sugerido | [F7](#f7) | ⏳ Pendente |
 | 6 | [**F9**](#f9) | Feature | Tela de revisão | [F6](#f6), [F8](#f8) | ⏳ Pendente |
@@ -165,7 +164,6 @@
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
-| **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 | [F6](#f6) | Médio | Baixo | Alto | Excelente |
 
 <a id="f7"></a>
 **F7 — Classificação em lote.** Na tela Classificação, um botão roda a F3, em segundo plano (D7), em todas as fotos do inventário que ainda não têm resposta, e grava cada resposta no cache assim que ela chega. Parar e rodar de novo continua de onde parou. Dois limites opcionais deixam o lote rodar de madrugada sem passar da hora: um número máximo de mídias e um horário para parar. As duplicatas marcadas pela F6 são puladas. Uma resposta inválida fica registrada como falha, e a mídia vai para a revisão. Gatilho: depois da F6.
@@ -201,9 +199,6 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f20"></a>
 **F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
-
-<a id="f22"></a>
-**F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
 
 ---
 
@@ -251,6 +246,7 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 | **F4** | Feature | Avaliação: o quanto confiar no modelo | N1 | D8, D7 | M1 |
 | **F5** | Feature | Inventário com cache retomável | N1 | D6, D7 | M2 |
 | **F6** | Feature | Duplicatas, exatas e perceptuais | N1, N2 | — | M2 |
+| **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -269,6 +265,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f6"></a>
 **F6 — Duplicatas.** Acha mídia repetida dentro da entrada e contra a Biblioteca. A mesma foto costuma chegar com bytes diferentes: o programa que catalogou a cópia da Biblioteca pode ter regravado os metadados dentro do arquivo, e aí o SHA-256 do arquivo não bate, mesmo com a imagem idêntica. Por isso a comparação exata é pelo conteúdo: na foto, o SHA-256 dos pixels decodificados, já na orientação do EXIF (Pillow); no vídeo, o hash dos pacotes de cada stream, sem o contêiner (`ffmpeg -i <vídeo> -map 0 -c copy -f streamhash -`). A perceptual pega o mesmo conteúdo recomprimido ou redimensionado, como a foto que voltou de um aplicativo de mensagem: pHash pelo pacote `imagehash`, comparado pela distância de Hamming (quantos dos 64 bits dos dois hashes diferem: 0 é a mesma imagem) até um limite calibrado em pares conhecidos. Os hashes da Biblioteca são calculados uma vez, a partir da ligação item ↔ arquivo da F2, e ficam no cache. O resultado é uma marca no item ("duplicata de …", com o caminho do original e o tipo, exata ou perceptual), que a F22 mostra lado a lado e leva para a pasta de duplicatas antes da classificação, sem apagar nada. **Aceite:** num par sintético com a mesma imagem e metadados diferentes dentro do arquivo, a F6 marca duplicata exata. Gatilho: depois da F5.
+
+<a id="f22"></a>
+**F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
 
 ---
 
