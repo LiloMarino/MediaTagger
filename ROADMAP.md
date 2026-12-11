@@ -28,14 +28,13 @@
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
-| [**F20**](#f20) | Feature | Executável para Windows | M2 | — | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas | M3 | — | — | — | 🔍 |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | Baixo | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (22 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (23 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -60,6 +59,7 @@
 | [**F10**](#f10) | Feature | Gravar os sidecars | M2 | — | — | — | ✅ |
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
+| [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 
 </details>
@@ -74,7 +74,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 · 11º | 0 | Baixo | Excelente | ⏳ |
-| [**F20**](#f20) | Feature | Executável para Windows | M2 · 12º | 0 | Médio | Bom | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 3º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -105,7 +104,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 9/12 concluídos
+> **Progresso:** 10/12 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -120,7 +119,7 @@
 | 9 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | — | ✅ Concluído |
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | — | ✅ Concluído |
 | 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ⏳ Pendente |
-| 12 | [**F20**](#f20) | Feature | Executável para Windows | [F11](#f11) | ⏳ Pendente |
+| 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
 
 ### M3 — Vídeo
 
@@ -167,7 +166,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F20** | Feature | Executável para Windows | N1 | D6 | M2 | [F11](#f11) | Médio | Médio | Médio | Bom |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 | — | Baixo | Baixo | Médio | Excelente |
 
 <a id="f12"></a>
@@ -178,9 +176,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f20"></a>
-**F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
 
 <a id="f25"></a>
 **F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
@@ -245,6 +240,7 @@
 | **F10** | Feature | Gravar os sidecars | N1 | D3, D9, D7 | M2 |
 | **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 |
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 |
+| **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 
 <a id="f1"></a>
@@ -287,6 +283,9 @@
 - **Só chega mídia nova**: o caso comum depois da primeira vez, com o mesmo fluxo e sem duplicatas.
 
 O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber somente" com "Ignore Delete" no PC; mover a mídia para fora conta como mudança local, e "Reverter mudanças locais" baixa de novo tudo o que ainda está no celular), o que fazer no digiKam depois da mudança para a Biblioteca (o scan e o reconhecimento de rostos da mídia nova) e onde ficam as rejeitadas e as duplicatas. Uma seção final mostra o fluxo alternativo, sem o digiKam (F21), quando ele existir. Mora em `docs/flow.md`, com um link no README. Gatilho: depois da F11, quando o fluxo inteiro já roda e o guia descreve o que funcionou.
+
+<a id="f20"></a>
+**F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
