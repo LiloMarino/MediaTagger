@@ -1,5 +1,6 @@
 import { useClassificationSummary } from '@/api/classification'
 import { useInventorySummary } from '@/api/inventory'
+import { useReviewSummary } from '@/api/review'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -16,6 +17,7 @@ import { StageCard } from './StageCard'
 export function HomePage() {
   const { data: inventory, error } = useInventorySummary()
   const { data: classification } = useClassificationSummary()
+  const { data: review } = useReviewSummary()
   const duplicates = inventory?.duplicates
   const exact = duplicates ? duplicates.exact_in_library + duplicates.exact_in_inbox : 0
   const answered = classification ? classification.suggestion + classification.none_of_these : 0
@@ -60,6 +62,15 @@ export function HomePage() {
           description={`${formatNumber(classification.suggestion)} com sugestão e ${formatNumber(classification.none_of_these)} "nenhuma destas"`}
           note={`${formatProportion(answered, classification.eligible)} das fotos para classificar; ${formatCount(classification.waiting, 'espera', 'esperam')} resposta e ${formatCount(classification.failed, 'falhou', 'falharam')}.`}
           to="/classification"
+        />
+      )}
+      {review && review.answered > 0 && (
+        <StageCard
+          title="Revisadas"
+          count={review.approved + review.rejected}
+          description={`${formatNumber(review.approved)} aprovadas e ${formatNumber(review.rejected)} rejeitadas`}
+          note={`${formatProportion(review.approved + review.rejected, review.answered)} das fotos com resposta; ${formatCount(review.to_review + review.edited, 'espera', 'esperam')} a revisão.`}
+          to="/review"
         />
       )}
     </div>

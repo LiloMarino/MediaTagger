@@ -423,6 +423,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review Summary */
+        get: operations["get_review_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Review Groups
+         * @description Os grupos da revisão com as contagens e o cabeçalho do evento; as fotos vêm por página.
+         */
+        get: operations["list_review_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Review Photos
+         * @description Uma página das fotos de um grupo, em ordem de caminho.
+         */
+        get: operations["list_review_photos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Photos
+         * @description Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora.
+         */
+        post: operations["approve_photos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Photos
+         * @description Marca as fotos como rejeitadas; a pasta de rejeitadas é da etapa de levar para a
+         *     Biblioteca.
+         */
+        post: operations["reject_photos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revert Photos
+         * @description Desfaz a revisão das fotos: elas voltam a "a revisar" com a sugestão do modelo.
+         */
+        post: operations["revert_photos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Photo Tags
+         * @description Troca, acrescenta ou tira tags das fotos; cada tag precisa existir na árvore do digiKam.
+         */
+        post: operations["change_photo_tags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/events/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review Event
+         * @description A decisão sobre o evento: aprovar a sugestão, escolher ou digitar o tipo, "sem evento" ou
+         *     voltar para "a revisar".
+         */
+        post: operations["review_event"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/duplicates/preview": {
         parameters: {
             query?: never;
@@ -564,6 +723,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionRequest */
+        ActionRequest: {
+            target: components["schemas"]["ReviewTarget"];
+        };
         /** AppConfig */
         AppConfig: {
             digikam: components["schemas"]["DigikamConfig"];
@@ -598,6 +761,17 @@ export interface components {
             parent: string | null;
             /** Entries */
             entries: components["schemas"]["BrowseEntry"][];
+        };
+        /** ChangeTagsRequest */
+        ChangeTagsRequest: {
+            target: components["schemas"]["ReviewTarget"];
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "replace" | "add" | "remove";
+            /** Tags */
+            tags: string[];
         };
         /** Classification */
         Classification: {
@@ -793,6 +967,16 @@ export interface components {
             suggested_name: string | null;
             /** Failure Reason */
             failure_reason: string | null;
+        };
+        /** EventReviewRequest */
+        EventReviewRequest: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "approve_suggestion" | "set_type" | "no_event" | "revert";
+            /** Name */
+            name?: string | null;
         };
         /**
          * EventsConfig
@@ -1144,6 +1328,155 @@ export interface components {
             missing: number;
             /** Pending */
             pending: number;
+        };
+        /** ReviewActionResult */
+        ReviewActionResult: {
+            /** Changed */
+            changed: number;
+            /** Skipped */
+            skipped: number;
+            /**
+             * Event Approved
+             * @default false
+             */
+            event_approved: boolean;
+        };
+        /**
+         * ReviewEvent
+         * @description O cabeçalho do grupo de um evento: o período, o que o modelo respondeu e a decisão.
+         */
+        ReviewEvent: {
+            /** Id */
+            id: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Photo Count */
+            photo_count: number;
+            /** Status */
+            status: ("suggestion" | "failure") | null;
+            /** Event Type */
+            event_type: string | null;
+            /** Is New */
+            is_new: boolean;
+            /** Suggested Name */
+            suggested_name: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            decision: components["schemas"]["ReviewEventDecision"] | null;
+        };
+        /** ReviewEventDecision */
+        ReviewEventDecision: {
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "approved" | "no_event";
+            /** Tag Path */
+            tag_path: string | null;
+            /** Is New */
+            is_new: boolean;
+        };
+        /** ReviewGroup */
+        ReviewGroup: {
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "event" | "tag" | "none_of_these" | "failure";
+            /** Tag */
+            tag: string | null;
+            /** To Review */
+            to_review: number;
+            /** Edited */
+            edited: number;
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
+            event: components["schemas"]["ReviewEvent"] | null;
+            /** Total */
+            readonly total: number;
+        };
+        /** ReviewGroups */
+        ReviewGroups: {
+            /** Groups */
+            groups: components["schemas"]["ReviewGroup"][];
+        };
+        /** ReviewPhoto */
+        ReviewPhoto: {
+            /** Item Id */
+            item_id: number;
+            /** Relative Path */
+            relative_path: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "to_review" | "edited" | "approved" | "rejected";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggestion" | "none_of_these" | "failure";
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Suggested Tags */
+            suggested_tags: string[];
+            /** Tags */
+            tags: string[];
+        };
+        /** ReviewPhotoPage */
+        ReviewPhotoPage: {
+            /** Items */
+            items: components["schemas"]["ReviewPhoto"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * ReviewSummary
+         * @description As fotos da revisão e o estado de cada uma.
+         */
+        ReviewSummary: {
+            /** Eligible */
+            eligible: number;
+            /** Waiting */
+            waiting: number;
+            /** Answered */
+            answered: number;
+            /** To Review */
+            to_review: number;
+            /** Edited */
+            edited: number;
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
+        };
+        /**
+         * ReviewTarget
+         * @description Em quais fotos a ação vale: as `item_ids` escolhidas ou o grupo inteiro no recorte.
+         */
+        ReviewTarget: {
+            /** Group */
+            group?: string | null;
+            /**
+             * Filter
+             * @default pending
+             * @enum {string}
+             */
+            filter: "pending" | "approved" | "rejected";
+            /** Item Ids */
+            item_ids?: number[] | null;
         };
         /**
          * RunInfo
@@ -1897,6 +2230,258 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryTag"][];
+                };
+            };
+        };
+    };
+    get_review_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewSummary"];
+                };
+            };
+        };
+    };
+    list_review_groups: {
+        parameters: {
+            query?: {
+                filter?: "pending" | "approved" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewGroups"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_review_photos: {
+        parameters: {
+            query: {
+                group: string;
+                filter?: "pending" | "approved" | "rejected";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPhotoPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_photos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_photos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revert_photos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_photo_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_event: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                event_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewEvent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

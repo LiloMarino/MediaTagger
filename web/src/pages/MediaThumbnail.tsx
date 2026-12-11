@@ -32,7 +32,7 @@ export function MediaThumbnail({ src, video, caption }: MediaThumbnailProps) {
           </span>
         )}
       </div>
-      <figcaption className="text-xs text-muted-foreground">{caption}</figcaption>
+      <figcaption className="text-xs break-all text-muted-foreground">{caption}</figcaption>
     </figure>
   )
 }

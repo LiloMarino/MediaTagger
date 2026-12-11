@@ -1,8 +1,7 @@
 import type { ClassificationSummary } from '@/api/classification'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { CountRow } from '@/pages/CountRow'
 import { formatNumber } from '@/pages/format'
-
-import { CountRow } from './CountRow'
 
 type ClassificationSummaryCardProps = {
   summary: ClassificationSummary

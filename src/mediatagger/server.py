@@ -21,6 +21,7 @@ from .history import router as history_router
 from .inventory.routes import router as inventory_router
 from .jobs import JobRunner
 from .journal import mark_interrupted as mark_journal_interrupted
+from .review.routes import router as review_router
 from .state import StateDatabase
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -111,6 +112,7 @@ def create_app(
     app.include_router(classification_router)
     app.include_router(events_router)
     app.include_router(library_router)
+    app.include_router(review_router)
     app.include_router(duplicates_router)
     app.include_router(history_router)
 

@@ -8,6 +8,7 @@ from mediatagger import journal as _journal  # noqa: F401
 from mediatagger.classification import models as _classification_models  # noqa: F401
 from mediatagger.evaluation import models as _evaluation_models  # noqa: F401
 from mediatagger.inventory import models as _inventory_models  # noqa: F401
+from mediatagger.review import models as _review_models  # noqa: F401
 from mediatagger.state import Base, create_state_engine, state_database_path
 
 target_metadata = Base.metadata

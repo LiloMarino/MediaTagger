@@ -243,6 +243,14 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_run_report",
         "preview_undo",
         "undo_run",
+        "get_review_summary",
+        "list_review_groups",
+        "list_review_photos",
+        "approve_photos",
+        "reject_photos",
+        "revert_photos",
+        "change_photo_tags",
+        "review_event",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

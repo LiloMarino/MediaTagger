@@ -14,6 +14,7 @@ import { RunReportPage } from '@/pages/evaluation/RunReportPage'
 import { HistoryPage } from '@/pages/history/HistoryPage'
 import { HomePage } from '@/pages/home/HomePage'
 import { InventoryPage } from '@/pages/inventory/InventoryPage'
+import { ReviewPage } from '@/pages/review/ReviewPage'
 import { TestPage } from '@/pages/test/TestPage'
 
 // Sem config.toml o app abre na Configuração; com alguma checagem em erro, no Diagnóstico;
@@ -46,6 +47,7 @@ export default function App() {
         <Route path="test" element={<TestPage />} />
         <Route path="inventory" element={<InventoryPage />} />
         <Route path="classification" element={<ClassificationPage />} />
+        <Route path="review" element={<ReviewPage />} />
         <Route path="duplicates" element={<DuplicatesPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="evaluation" element={<EvaluationPage />} />

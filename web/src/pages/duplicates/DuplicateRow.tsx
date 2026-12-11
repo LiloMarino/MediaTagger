@@ -1,8 +1,7 @@
 import type { DuplicateMoveItem } from '@/api/duplicates'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
-
-import { MediaThumbnail } from './MediaThumbnail'
+import { MediaThumbnail } from '@/pages/MediaThumbnail'
 
 type DuplicateRowProps = {
   item: DuplicateMoveItem

@@ -1,43 +1,21 @@
 import { Link } from 'react-router'
 
-import { type ClassificationEvent, useClassificationEvents } from '@/api/classification'
+import { useClassificationEvents } from '@/api/classification'
 import type { AppConfig } from '@/api/config'
 import { useLibraryTags } from '@/api/library'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { CountRow } from '@/pages/CountRow'
+import { EventType } from '@/pages/EventType'
 import { formatCount, formatDateTimeShort, formatNumber } from '@/pages/format'
-
-import { CountRow } from './CountRow'
 
 type EventsCardProps = {
   branch: AppConfig['events']['branch']
   digikamDatabase: AppConfig['digikam']['database']
   // Com um lote rodando, as contagens e a lista são atualizadas a cada segundo.
   running: boolean
-}
-
-function EventType({ event }: { event: ClassificationEvent }) {
-  if (event.status === null) return <span className="text-muted-foreground">Aguardando</span>
-  if (event.status === 'failure') {
-    return (
-      <span className="flex flex-col items-start gap-1">
-        <Badge variant="destructive">Falhou</Badge>
-        <span className="text-xs text-muted-foreground">{event.failure_reason}</span>
-      </span>
-    )
-  }
-  if (event.is_new) {
-    return (
-      <span className="flex items-center gap-1.5">
-        <Badge variant="warning">Novo</Badge>
-        {event.suggested_name}
-      </span>
-    )
-  }
-  return <span>{event.event_type}</span>
 }
 
 // Por que a etapa de eventos não roda: sem ramo, ou com um ramo que a árvore do digiKam não tem.

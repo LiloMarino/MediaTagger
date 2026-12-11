@@ -1,0 +1,136 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+
+import { useConfig } from '@/api/config'
+import { type ReviewFilter, useReviewGroups, useReviewSummary } from '@/api/review'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { CountRow } from '@/pages/CountRow'
+import { formatCount } from '@/pages/format'
+
+import { ReviewGroupCard } from './ReviewGroupCard'
+
+const FILTERS: { value: ReviewFilter; label: string; empty: string }[] = [
+  { value: 'pending', label: 'A revisar', empty: 'Nada a revisar agora.' },
+  { value: 'approved', label: 'Aprovadas', empty: 'Nenhuma foto aprovada ainda.' },
+  { value: 'rejected', label: 'Rejeitadas', empty: 'Nenhuma foto rejeitada.' },
+]
+
+export function ReviewPage() {
+  const [filter, setFilter] = useState<ReviewFilter>('pending')
+  const { data: config } = useConfig()
+  const { data: summary, error: summaryError } = useReviewSummary()
+  const { data: groups, error: groupsError } = useReviewGroups(filter)
+  const branch = config?.config.events.branch?.trim() || null
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Cabeçalho */}
+      <div className="flex flex-col gap-1">
+        <h1 className="font-heading text-xl font-semibold">Revisão</h1>
+        <p className="text-sm text-muted-foreground">
+          Confira o que o modelo sugeriu, grupo a grupo: aprove, troque as tags ou rejeite. A
+          decisão fica guardada como rascunho; nenhum arquivo é movido.
+        </p>
+      </div>
+
+      {/* Fotos que ainda esperam resposta */}
+      {summary && summary.waiting > 0 && (
+        <Alert>
+          <AlertTitle>Há fotos sem resposta do modelo</AlertTitle>
+          <AlertDescription>
+            {formatCount(summary.waiting, 'foto espera', 'fotos esperam')} a resposta e ainda não
+            aparece na revisão.
+            <Button variant="link" nativeButton={false} render={<Link to="/classification" />}>
+              Abrir a Classificação
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Contagens */}
+      {summaryError && (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível ler a revisão</AlertTitle>
+          <AlertDescription>{summaryError.message}</AlertDescription>
+        </Alert>
+      )}
+      {!summary && !summaryError && <Skeleton className="h-32 w-full" />}
+      {summary && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Andamento</CardTitle>
+            <CardDescription>
+              Entram na revisão as fotos com resposta do modelo para o conteúdo de agora.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2 text-sm">
+            <CountRow
+              label="A revisar"
+              count={summary.to_review}
+              of={summary.answered}
+              hint={<p>Fotos com resposta que ainda não foram abertas na revisão. Quanto mais perto de 0, mais perto de terminar.</p>}
+            />
+            <CountRow
+              label="Editadas"
+              count={summary.edited}
+              of={summary.answered}
+              hint={<p>Fotos com as tags trocadas que ainda não foram aprovadas.</p>}
+            />
+            <CountRow
+              label="Aprovadas"
+              count={summary.approved}
+              of={summary.answered}
+              hint={<p>Fotos aprovadas, com as tags finais. Exemplo: 40 de 80 (50%) quer dizer que metade das fotos com resposta já está aprovada.</p>}
+            />
+            <CountRow
+              label="Rejeitadas"
+              count={summary.rejected}
+              of={summary.answered}
+              hint={<p>Fotos marcadas como rejeitadas. Nesta etapa é só uma marca: o arquivo não sai do lugar.</p>}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Filtro */}
+      <div className="flex items-center gap-1" role="group" aria-label="Filtro da revisão">
+        {FILTERS.map((option) => (
+          <Button
+            key={option.value}
+            variant={filter === option.value ? 'secondary' : 'ghost'}
+            aria-pressed={filter === option.value}
+            onClick={() => setFilter(option.value)}
+          >
+            {option.label}
+          </Button>
+        ))}
+      </div>
+
+      {/* Grupos */}
+      {groupsError && (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível ler os grupos</AlertTitle>
+          <AlertDescription>{groupsError.message}</AlertDescription>
+        </Alert>
+      )}
+      {!groups && !groupsError && <Skeleton className="h-40 w-full" />}
+      {groups && groups.groups.length === 0 && (
+        <p className="text-sm text-muted-foreground">
+          {FILTERS.find((option) => option.value === filter)?.empty}
+        </p>
+      )}
+      {groups?.groups.map((group, index) => (
+        <ReviewGroupCard
+          key={`${filter}:${group.key}`}
+          group={group}
+          filter={filter}
+          branch={branch}
+          defaultOpen={index === 0}
+        />
+      ))}
+    </div>
+  )
+}
