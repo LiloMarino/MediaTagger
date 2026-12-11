@@ -3,7 +3,6 @@ entrada e a Biblioteca usam esta mesma definição, e é ela que faz os hashes d
 encontrarem."""
 
 import hashlib
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -14,6 +13,7 @@ from PIL import Image
 
 from ..media import MediaError
 from ..mediafiles import MediaKind
+from ..tools import find_tool
 from .photo import decode_photo
 
 FFMPEG_MISSING_REASON = "O FFmpeg não foi encontrado; o Diagnóstico mostra como instalar."
@@ -46,7 +46,7 @@ def fingerprint_image(image: Image.Image) -> Fingerprint:
 def fingerprint_video(path: Path) -> Fingerprint:
     """O hash dos pacotes de cada stream, sem o contêiner: o mesmo vídeo remuxado com outro
     metadado dá o mesmo hash."""
-    ffmpeg = shutil.which("ffmpeg")
+    ffmpeg = find_tool("ffmpeg")
     if ffmpeg is None:
         raise MediaError(FFMPEG_MISSING_REASON)
     command = [

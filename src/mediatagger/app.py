@@ -2,6 +2,7 @@
 
 import contextlib
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -21,6 +22,7 @@ WINDOW_TITLE = "MediaTagger"
 WINDOW_SIZE = (1280, 820)
 # O mesmo desenho do favicon do `web/`, nos tamanhos de 16 a 256 px que o Windows usa.
 ICON_PATH = Path(__file__).parent / "assets" / "icon.ico"
+LOG_FILE_NAME = "mediatagger.log"
 READY_TIMEOUT_SECONDS = 15.0
 STOP_TIMEOUT_SECONDS = 5.0
 CLOSE_DIALOG_TITLE = "Fechar o MediaTagger?"
@@ -150,5 +152,21 @@ def run(
         server.stop()
 
 
+def ensure_output_streams() -> None:
+    """Sem console (executável com janela, `pythonw`), `sys.stdout` e `sys.stderr` são `None`: o
+    log do uvicorn e qualquer traceback precisam de um destino. Cada stream ausente vira o
+    `mediatagger.log` da pasta de estado, em append e gravado a cada linha."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    log = open(  # noqa: SIM115  (o arquivo vive até o fim do processo)
+        state_dir() / LOG_FILE_NAME, "a", encoding="utf-8", buffering=1
+    )
+    if sys.stdout is None:
+        sys.stdout = log
+    if sys.stderr is None:
+        sys.stderr = log
+
+
 def main() -> None:
+    ensure_output_streams()
     run()

@@ -1,7 +1,6 @@
 """Diagnóstico: cada pré-requisito do app vira uma linha com estado, mensagem e o que fazer."""
 
 import io
-import shutil
 import sqlite3
 import time
 from collections.abc import Callable
@@ -18,6 +17,7 @@ from .config import AppConfig, ConfigError, config_exists, load_config
 from .digikam.db import read_library
 from .digikam.volumes import DriveSerials
 from .digikamrc import WRITING_MODE_SIDECAR_ONLY, read_digikam_settings
+from .tools import find_tool, searched_places
 
 DiagnosticStatus = Literal["ok", "warning", "error"]
 
@@ -178,10 +178,12 @@ def check_model_response(
 
 
 def check_executable(name: str, title: str, how_to_install: str) -> DiagnosticCheck:
-    found = shutil.which(name)
+    found = find_tool(name)
     if found:
         return _ok(name, title, f"Encontrado em {found}.")
-    return _error(name, title, f"O {name} não está no PATH.", how_to_install)
+    return _error(
+        name, title, f"O {name} não foi encontrado; procurei {searched_places()}.", how_to_install
+    )
 
 
 def check_database(config: AppConfig, drives: DriveSerials | None = None) -> DiagnosticCheck:

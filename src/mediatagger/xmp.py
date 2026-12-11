@@ -7,7 +7,6 @@ seis campos de tag e o que o sidecar já tinha fica como estava."""
 import json
 import os
 import queue
-import shutil
 import subprocess
 import threading
 import xml.etree.ElementTree as ElementTree
@@ -15,6 +14,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import IO, Protocol
 from xml.sax.saxutils import escape
+
+from .tools import find_tool, searched_places
 
 READY = "{ready}"
 # O prazo de um comando: um lote de leitura de milhares de sidecars cabe folgado.
@@ -63,7 +64,7 @@ class ExifTool:
     """Um exiftool em `-stay_open`, aberto na primeira chamada e fechado por `close()`. Um
     comando por vez."""
 
-    def __init__(self, locate: Callable[[], str | None] = lambda: shutil.which("exiftool")) -> None:
+    def __init__(self, locate: Callable[[], str | None] = lambda: find_tool("exiftool")) -> None:
         self._locate = locate
         self._lock = threading.Lock()
         self._process: _Process | None = None
@@ -73,8 +74,8 @@ class ExifTool:
         found = self._locate()
         if found is None:
             raise ExifToolMissingError(
-                "O exiftool não está no PATH. Instale o ExifTool (exiftool.org) e confira no "
-                "Diagnóstico."
+                f"O exiftool não foi encontrado; procurei {searched_places()}. Instale o ExifTool "
+                "(exiftool.org) e confira no Diagnóstico."
             )
         return found
 

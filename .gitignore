@@ -9,6 +9,8 @@ htmlcov/
 build/
 dist/
 *.egg-info/
+# Ferramentas que o executável leva junto: o workflow ou quem builda localmente as baixa
+packaging/vendor/
 
 # Frontend
 web/node_modules/

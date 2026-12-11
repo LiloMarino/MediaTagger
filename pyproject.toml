@@ -30,6 +30,7 @@ dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "pyright>=1.1.390",
+    "pyinstaller>=6.22.3",
 ]
 
 [build-system]

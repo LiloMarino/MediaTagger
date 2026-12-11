@@ -21,6 +21,7 @@ from helpers import (
     encode,
     scene,
 )
+from mediatagger import tools
 from mediatagger.config import (
     DEFAULT_PHASH_LIMIT,
     AppConfig,
@@ -590,7 +591,7 @@ def test_a_video_without_ffmpeg_keeps_the_reason_and_is_retried_in_the_next_run(
     work.put("filme.mp4", make_video(tmp_path / "base.mp4"))
     client = make_client()
     with monkeypatch.context() as without:
-        without.setattr(fingerprint.shutil, "which", lambda name: None)
+        without.setattr(tools.shutil, "which", lambda name: None)
         run_entry(client)
 
     with state(client).session() as session:
@@ -986,7 +987,7 @@ def test_a_library_video_that_waited_for_ffmpeg_is_retried(
     work.add_to_library("filme.mp4", make_video(tmp_path / "base.mp4"), category=2)
     client = make_client()
     with monkeypatch.context() as without:
-        without.setattr(fingerprint.shutil, "which", lambda name: None)
+        without.setattr(tools.shutil, "which", lambda name: None)
         run_entry(client)
     assert cached_names(client)["filme.mp4"].failure_reason == fingerprint.FFMPEG_MISSING_REASON
 

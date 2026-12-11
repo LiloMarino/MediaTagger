@@ -1,0 +1,114 @@
+name: Release
+
+# Cada tag de versão (v0.1.0) gera o executável para Windows e o publica nos Releases.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  # O ExifTool e o FFmpeg entram no executável nestas versões, conferidas pelo SHA-256 do zip.
+  EXIFTOOL_VERSION: "13.68"
+  EXIFTOOL_SHA256: "5a8826d52ecbf52147ad97326b00b35e00168b83fa068931f11be3984295b7bf"
+  FFMPEG_VERSION: "9.1"
+  FFMPEG_SHA256: "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # A tag sem o `v` é a versão do pyproject.toml: o executável e o zip levam esse número.
+      - name: Conferir a versão da tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $projectVersion = uv run --no-project python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $tagVersion = $env:TAG -replace '^v', ''
+          if ($tagVersion -ne $projectVersion) {
+            Write-Error "A tag $env:TAG não bate com a versão $projectVersion do pyproject.toml."
+            exit 1
+          }
+          "VERSION=$projectVersion" >> $env:GITHUB_ENV
+
+      - name: Gerar o frontend
+        working-directory: web
+        run: |
+          npm ci
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          npm run build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # O ExifTool vem do SourceForge, que guarda todas as versões; o exiftool.org só guarda a atual.
+      - name: Baixar o ExifTool
+        run: |
+          $zip = "$env:RUNNER_TEMP/exiftool.zip"
+          curl.exe --fail --silent --show-error --location --retry 3 --output $zip "https://sourceforge.net/projects/exiftool/files/exiftool-$($env:EXIFTOOL_VERSION)_64.zip/download"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:EXIFTOOL_SHA256) {
+            Write-Error "O SHA-256 do ExifTool não bate com o fixado no workflow."
+            exit 1
+          }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/exiftool"
+          $source = "$env:RUNNER_TEMP/exiftool/exiftool-$($env:EXIFTOOL_VERSION)_64"
+          New-Item -ItemType Directory -Force packaging/vendor/tools, packaging/vendor/licenses | Out-Null
+          Copy-Item "$source/exiftool(-k).exe" packaging/vendor/tools/exiftool.exe
+          Copy-Item "$source/exiftool_files" packaging/vendor/tools/exiftool_files -Recurse
+          Copy-Item "$source/exiftool_files/LICENSE" packaging/vendor/licenses/exiftool-LICENSE.txt
+          Copy-Item "$source/exiftool_files/Licenses_Strawberry_Perl.zip" packaging/vendor/licenses/exiftool-Strawberry-Perl-licenses.zip
+
+      # O build "essentials" do gyan.dev, pelo release versionado do GitHub.
+      - name: Baixar o FFmpeg
+        run: |
+          $zip = "$env:RUNNER_TEMP/ffmpeg.zip"
+          curl.exe --fail --silent --show-error --location --retry 3 --output $zip "https://github.com/GyanD/codexffmpeg/releases/download/$($env:FFMPEG_VERSION)/ffmpeg-$($env:FFMPEG_VERSION)-essentials_build.zip"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $env:FFMPEG_SHA256) {
+            Write-Error "O SHA-256 do FFmpeg não bate com o fixado no workflow."
+            exit 1
+          }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/ffmpeg"
+          $source = "$env:RUNNER_TEMP/ffmpeg/ffmpeg-$($env:FFMPEG_VERSION)-essentials_build"
+          New-Item -ItemType Directory -Force packaging/vendor/tools, packaging/vendor/licenses | Out-Null
+          Copy-Item "$source/bin/ffmpeg.exe" packaging/vendor/tools/ffmpeg.exe
+          Copy-Item "$source/LICENSE" packaging/vendor/licenses/ffmpeg-LICENSE.txt
+          Copy-Item "$source/README.txt" packaging/vendor/licenses/ffmpeg-README.txt
+
+      - name: Instalar as dependências
+        run: |
+          uv sync --locked
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Gerar o executável
+        run: |
+          uv run pyinstaller packaging/mediatagger.spec --noconfirm
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Compactar a pasta
+        run: |
+          Compress-Archive -Path dist/MediaTagger -DestinationPath "dist/MediaTagger-$($env:VERSION)-windows-x64.zip"
+
+      # A release imutável não aceita arquivo depois de publicada: a action anexa o zip ainda no
+      # rascunho e só então publica.
+      - name: Publicar nos Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MediaTagger-${{ env.VERSION }}-windows-x64.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

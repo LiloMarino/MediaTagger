@@ -10,6 +10,7 @@ import pytest
 from PIL import Image
 
 from helpers import encode, scene
+from mediatagger import tools
 from mediatagger.config import DEFAULT_PHASH_LIMIT
 from mediatagger.inventory import fingerprint
 from mediatagger.inventory.fingerprint import fingerprint_file, fingerprint_image
@@ -207,7 +208,7 @@ def test_a_video_that_ffmpeg_cannot_read_raises_media_error(tmp_path: Path) -> N
 def test_without_ffmpeg_the_video_reports_where_to_install_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(fingerprint.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tools.shutil, "which", lambda name: None)
     path = write_photo(tmp_path, "filme.mp4", b"video")
 
     with pytest.raises(MediaError) as error:

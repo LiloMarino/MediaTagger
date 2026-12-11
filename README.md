@@ -67,11 +67,11 @@ O digiKam precisa estar configurado para ler os sidecars no formato `nome.ext.xm
 | Peça | Para quê |
 |---|---|
 | Windows 10 ou 11 | o app abre numa janela com o WebView2, que já vem no sistema |
-| [uv](https://docs.astral.sh/uv/), que traz o Python 3.13 | rodar pelo código, até sair o executável |
+| [uv](https://docs.astral.sh/uv/), que traz o Python 3.13 | rodar pelo código; o executável dispensa o Python |
 | [digiKam](https://www.digikam.org/) com uma árvore de tags em uso | o acervo, configurado para ler os sidecars XMP e, de preferência, gravar só neles |
 | Um servidor local de modelos com a API compatível com a da OpenAI: [LM Studio](https://lmstudio.ai/), [Ollama](https://ollama.com/) ou o `llama-server` do [llama.cpp](https://github.com/ggml-org/llama.cpp) | as sugestões de tag, com um modelo de visão carregado |
-| [ExifTool](https://exiftool.org/) | escrever os sidecars |
-| [FFmpeg](https://ffmpeg.org/) | os quadros dos vídeos |
+| [ExifTool](https://exiftool.org/) | escrever os sidecars. Já vem no executável; quem roda pelo código o instala e o põe no PATH |
+| [FFmpeg](https://ffmpeg.org/) | os quadros dos vídeos. Já vem no executável; quem roda pelo código o instala e o põe no PATH |
 
 O endereço do servidor fica na configuração. O padrão de cada um: `http://localhost:1234/v1` no LM Studio, `http://localhost:11434/v1` no Ollama e `http://localhost:8080/v1` no `llama-server`.
 
@@ -81,13 +81,43 @@ Depende da máquina e do acervo. Um modelo maior tende a acertar mais, mas pede 
 
 ## Como abrir
 
-Pelo código, o comando `mediatagger` sobe o app em `127.0.0.1` e o abre numa janela própria. Um executável para Windows, publicado nos Releases, vai dispensar o Python e o terminal. Na primeira vez, o app passa pela Configuração e pelo Diagnóstico.
+### Pelo executável
+
+1. Baixe o `MediaTagger-<versão>-windows-x64.zip` na página de [Releases](../../releases) e extraia a pasta.
+2. Abra o `MediaTagger.exe`. Na primeira vez, o app passa pela Configuração e pelo Diagnóstico.
+
+A pasta já leva o Python, o ExifTool e o FFmpeg (as licenças deles ficam em `licenses/`). O digiKam e o servidor do modelo continuam instalações à parte, e o Diagnóstico aponta quando faltam.
+
+O executável não tem assinatura de código. Por isso, o SmartScreen mostra "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads. Para abrir: **Mais informações → Executar assim mesmo**.
+
+Para conferir que o zip baixado é o da release, de um dos dois jeitos:
+
+```powershell
+Get-FileHash .\MediaTagger-<versão>-windows-x64.zip -Algorithm SHA256   # compare com o SHA-256 que o GitHub mostra ao lado do arquivo na release
+gh release verify-asset v<versão> .\MediaTagger-<versão>-windows-x64.zip   # confere a atestação da release imutável
+```
+
+### Pelo código
+
+O comando `mediatagger` sobe o app em `127.0.0.1` e o abre numa janela própria.
 
 ```powershell
 uv sync                          # instala as dependências do Python
 cd web; npm install; npm run build; cd ..   # gera o frontend, que o pacote serve
 uv run mediatagger               # abre o app
 ```
+
+### Gerar o executável localmente
+
+O PyInstaller empacota o app numa pasta, `dist/MediaTagger/`, com o `MediaTagger.exe`. O `packaging/mediatagger.spec` o descreve, e o build do `web/` vem antes:
+
+```powershell
+uv sync
+cd web; npm ci; npm run build; cd ..
+uv run pyinstaller packaging/mediatagger.spec --noconfirm
+```
+
+Para o executável levar o ExifTool e o FFmpeg, preencha antes o `packaging/vendor/` (fora do Git): os programas em `tools/` (`exiftool.exe` com a pasta `exiftool_files/`, e `ffmpeg.exe`) e as licenças em `licenses/`. O spec copia o conteúdo das duas pastas para a pasta final. Sem o `packaging/vendor/`, o executável usa o ExifTool e o FFmpeg do PATH. Cada tag `v*` faz o workflow `.github/workflows/release.yml` gerar o zip no GitHub e publicá-lo nos Releases.
 
 ### Desenvolvimento
 

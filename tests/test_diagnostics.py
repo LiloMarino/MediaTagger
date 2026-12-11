@@ -12,7 +12,7 @@ from helpers import (
     digikam_connection,
     write_digikamrc,
 )
-from mediatagger import diagnostics
+from mediatagger import tools
 from mediatagger.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
 from mediatagger.diagnostics import (
     check_config,
@@ -188,12 +188,13 @@ def test_model_response_waits_up_to_120_seconds() -> None:
 
 
 def test_executable_ok_and_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: f"C:/Ferramentas/{name}.exe")
+    monkeypatch.setattr(tools.shutil, "which", lambda name: f"C:/Ferramentas/{name}.exe")
     assert check_executable("exiftool", "ExifTool", "instale").status == "ok"
 
-    monkeypatch.setattr(diagnostics.shutil, "which", lambda name: None)
+    monkeypatch.setattr(tools.shutil, "which", lambda name: None)
     check = check_executable("ffmpeg", "FFmpeg", "instale o ffmpeg")
     assert check.status == "error"
+    assert check.message == "O ffmpeg não foi encontrado; procurei no PATH."
     assert check.action == "instale o ffmpeg"
 
 

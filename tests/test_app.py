@@ -1,4 +1,5 @@
 import socket
+import sys
 import threading
 from collections.abc import Callable
 from typing import Any
@@ -8,6 +9,7 @@ import pytest
 from PIL import Image
 
 from mediatagger import app as app_module
+from mediatagger.config import state_dir
 from mediatagger.jobs import JobContext, JobRunner
 from mediatagger.state import StateDatabase
 
@@ -221,3 +223,48 @@ def test_window_icon_has_the_sizes_windows_uses() -> None:
     with Image.open(app_module.ICON_PATH) as icon:
         sizes = icon.info["sizes"]
     assert {(16, 16), (32, 32), (48, 48), (256, 256)} <= set(sizes)
+
+
+def test_without_a_console_the_streams_become_the_log_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("sys.stdout", None)
+    monkeypatch.setattr("sys.stderr", None)
+
+    app_module.ensure_output_streams()
+    stream = sys.stdout
+    try:
+        assert stream is not None and sys.stderr is stream
+        print("primeira linha")
+        print("segunda linha", file=sys.stderr)
+        log = state_dir() / app_module.LOG_FILE_NAME
+        assert log.read_text(encoding="utf-8") == "primeira linha\nsegunda linha\n"
+    finally:
+        if stream is not None:
+            stream.close()
+
+
+def test_the_log_file_keeps_what_an_earlier_run_wrote(monkeypatch: pytest.MonkeyPatch) -> None:
+    log = state_dir() / app_module.LOG_FILE_NAME
+    log.write_text("antes\n", encoding="utf-8")
+    monkeypatch.setattr("sys.stdout", None)
+    monkeypatch.setattr("sys.stderr", None)
+
+    app_module.ensure_output_streams()
+    stream = sys.stdout
+    try:
+        print("depois")
+    finally:
+        if stream is not None:
+            stream.close()
+
+    assert log.read_text(encoding="utf-8") == "antes\ndepois\n"
+
+
+def test_the_streams_that_exist_are_left_alone() -> None:
+    stdout, stderr = sys.stdout, sys.stderr
+
+    app_module.ensure_output_streams()
+
+    assert (sys.stdout, sys.stderr) == (stdout, stderr)
+    assert not (state_dir() / app_module.LOG_FILE_NAME).exists()
