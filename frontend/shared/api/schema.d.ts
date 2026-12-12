@@ -944,6 +944,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Setup */
+        get: operations["get_setup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/inbox-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Inbox Counts
+         * @description As fotos, os vídeos e os outros arquivos que há na pasta de entrada agora, contados pelo
+         *     mesmo percurso do inventário e sem gravar nada; `None` quando a pasta não existe.
+         */
+        get: operations["get_inbox_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1434,6 +1472,15 @@ export interface components {
         HealthResponse: {
             /** Status */
             status: string;
+        };
+        /** InboxCounts */
+        InboxCounts: {
+            /** Photos */
+            photos: number;
+            /** Videos */
+            videos: number;
+            /** Others */
+            others: number;
         };
         /** InventedTag */
         InventedTag: {
@@ -1941,6 +1988,33 @@ export interface components {
         RunReport: {
             run: components["schemas"]["RunInfo"];
             report: components["schemas"]["Report"];
+        };
+        /** SetupRequirement */
+        SetupRequirement: {
+            /** Ok */
+            ok: boolean;
+            /** Message */
+            message: string | null;
+        };
+        /** SetupStatus */
+        SetupStatus: {
+            /** Needed */
+            needed: boolean;
+            steps: components["schemas"]["SetupSteps"];
+            /** Collection Roots */
+            collection_roots: string[];
+            sidecar: components["schemas"]["DiagnosticCheck"];
+            /** Missing Tools */
+            missing_tools: components["schemas"]["DiagnosticCheck"][];
+        };
+        /**
+         * SetupSteps
+         * @description Os pré-requisitos de configuração: sem eles o assistente abre e o passo não avança.
+         */
+        SetupSteps: {
+            database: components["schemas"]["SetupRequirement"];
+            inbox: components["schemas"]["SetupRequirement"];
+            library: components["schemas"]["SetupRequirement"];
         };
         /** SidecarPreview */
         SidecarPreview: {
@@ -3506,6 +3580,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlowCounts"];
+                };
+            };
+        };
+    };
+    get_setup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+        };
+    };
+    get_inbox_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxCounts"] | null;
                 };
             };
         };

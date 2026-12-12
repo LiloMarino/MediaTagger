@@ -1,6 +1,6 @@
 import { type ConfigResponse } from '@/shared/api/config'
 import { useConfigField } from '@/shared/api/configField'
-import { PathField } from '@/shared/components/PathField'
+import { FolderFields } from '@/shared/components/FolderFields'
 import {
   Card,
   CardContent,
@@ -8,7 +8,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
-import { FieldGroup } from '@/shared/components/ui/field'
 
 type FoldersCardProps = {
   paths: ConfigResponse['config']['paths']
@@ -27,25 +26,7 @@ export function FoldersCard({ paths, libraryOptions }: FoldersCardProps) {
         <CardDescription>De onde a mídia sai e para onde ela vai.</CardDescription>
       </CardHeader>
       <CardContent>
-        <FieldGroup>
-          <PathField
-            label="Pasta de entrada"
-            description="Onde chega a mídia nova, fora da coleção do digiKam."
-            kind="folder"
-            field={inbox}
-          />
-          <PathField
-            label="Biblioteca"
-            description={
-              libraryOptions.length > 1
-                ? 'A pasta da coleção do digiKam, com uma subpasta por ano. O banco tem mais de uma raiz de coleção: escolha uma.'
-                : 'A pasta da coleção do digiKam, com uma subpasta por ano.'
-            }
-            kind="folder"
-            field={library}
-            options={libraryOptions.length > 1 ? libraryOptions : undefined}
-          />
-        </FieldGroup>
+        <FolderFields inbox={inbox} library={library} libraryOptions={libraryOptions} />
       </CardContent>
     </Card>
   )

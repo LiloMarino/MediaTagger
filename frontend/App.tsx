@@ -1,6 +1,7 @@
-import { generatePath, Navigate, Route, Routes, useParams } from 'react-router'
+import { generatePath, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 
 import { AppLayout } from '@/layouts/AppLayout'
+import { SetupLayout } from '@/layouts/SetupLayout'
 import { ApplyPage } from '@/pages/ApplyPage'
 import { ClassificationLayout } from '@/pages/ClassificationLayout'
 import { ClassificationPage } from '@/pages/ClassificationPage'
@@ -14,30 +15,44 @@ import { HomePage } from '@/pages/HomePage'
 import { InventoryPage } from '@/pages/InventoryPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { RunReportPage } from '@/pages/RunReportPage'
+import { SetupDigikamPage } from '@/pages/SetupDigikamPage'
+import { SetupFirstMediaPage } from '@/pages/SetupFirstMediaPage'
+import { SetupFoldersPage } from '@/pages/SetupFoldersPage'
+import { SetupModelPage } from '@/pages/SetupModelPage'
 import { TestPage } from '@/pages/TestPage'
 import { TrashPage } from '@/pages/TrashPage'
-import { useConfig } from '@/shared/api/config'
 import { useQuickDiagnostics } from '@/shared/api/diagnostics'
+import { useSetup } from '@/shared/api/setup'
 import { Spinner } from '@/shared/components/ui/spinner'
 
-// Sem config.toml o app abre na Configuração; com alguma checagem em erro, no Diagnóstico;
-// senão, na tela Início.
+// Falta de configuração abre o assistente; com a configuração completa, alguma checagem em erro
+// leva ao Diagnóstico; senão, a tela Início. Quem conclui o assistente chega direto ao Início
+// (`setupDone`): o servidor do modelo fora do ar, que o assistente deixa passar, fica para o
+// Diagnóstico e a Classificação.
 function StartScreen() {
-  const { data: config } = useConfig()
-  const { data: diagnostics, error } = useQuickDiagnostics(config?.saved === true)
+  const { state } = useLocation()
+  const setupDone = state?.setupDone === true
+  const { data: setup, error: setupError, isFetching: checkingSetup } = useSetup()
+  // A resposta que o assistente deixou no cache vale só depois de lida de novo.
+  const setupReady = setup?.needed === false && !checkingSetup
+  const { data: diagnostics, error } = useQuickDiagnostics(setupReady && !setupDone)
 
-  if (!config) return null
-  if (!config.saved) return <Navigate to="/config" replace />
+  if (setupError) return <Navigate to="/diagnostics" replace />
+  if (!setup || checkingSetup) return <Checking />
+  if (setup.needed) return <Navigate to="/setup" replace />
+  if (setupDone) return <HomePage />
   if (error || diagnostics?.has_errors) return <Navigate to="/diagnostics" replace />
-  if (!diagnostics) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner />
-        Verificando o ambiente.
-      </p>
-    )
-  }
+  if (!diagnostics) return <Checking />
   return <HomePage />
+}
+
+function Checking() {
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted-foreground">
+      <Spinner />
+      Verificando o ambiente.
+    </p>
+  )
 }
 
 // Os endereços antigos de Testar e Avaliação levam à aba nova, com os parâmetros da rota.
@@ -49,6 +64,14 @@ function RedirectTo({ to }: { to: string }) {
 export default function App() {
   return (
     <Routes>
+      {/* Assistente de primeiro uso */}
+      <Route path="setup" element={<SetupLayout />}>
+        <Route index element={<Navigate to="model" replace />} />
+        <Route path="model" element={<SetupModelPage />} />
+        <Route path="digikam" element={<SetupDigikamPage />} />
+        <Route path="folders" element={<SetupFoldersPage />} />
+        <Route path="first-media" element={<SetupFirstMediaPage />} />
+      </Route>
       <Route element={<AppLayout />}>
         <Route index element={<StartScreen />} />
         <Route path="config" element={<ConfigPage />} />

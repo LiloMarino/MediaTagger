@@ -103,6 +103,7 @@ export function useConfigField<Key extends ConfigKey>(
       if (id !== latestRequest.current) return true
       queryClient.setQueryData(['config'], response)
       void queryClient.invalidateQueries({ queryKey: ['diagnostics'] })
+      void queryClient.invalidateQueries({ queryKey: ['setup'] })
       if (key.startsWith('model.'))
         void queryClient.invalidateQueries({ queryKey: ['model-in-use'] })
       setStatus('saved')

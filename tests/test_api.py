@@ -300,6 +300,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_config",
         "patch_config",
         "get_flow",
+        "get_setup",
+        "get_inbox_counts",
         "get_models",
         "get_model_in_use",
         "get_diagnostics",

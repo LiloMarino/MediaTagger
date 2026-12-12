@@ -1,4 +1,4 @@
-import { type ModelInUse, useConfig, useModelInUse } from '@/shared/api/config'
+import { MODEL_SOURCE_LABELS, useConfig, useModelInUse } from '@/shared/api/config'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import {
@@ -8,11 +8,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
-
-const SOURCE_LABELS: Record<ModelInUse['source'], string> = {
-  loaded: 'carregado no servidor',
-  pinned: 'fixado na configuração',
-}
 
 // O modelo e o prompt que a próxima chamada vai usar; o Avançado, acima das abas, os muda.
 export function ModelInUseCard() {
@@ -27,7 +22,7 @@ export function ModelInUseCard() {
           {model.data ? (
             <>
               Modelo: {model.data.name}
-              <Badge variant="secondary">{SOURCE_LABELS[model.data.source]}</Badge>
+              <Badge variant="secondary">{MODEL_SOURCE_LABELS[model.data.source]}</Badge>
             </>
           ) : (
             'Modelo'

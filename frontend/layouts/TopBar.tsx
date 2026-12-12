@@ -1,10 +1,4 @@
-import {
-  ChevronRightIcon,
-  HistoryIcon,
-  SlidersHorizontalIcon,
-  TagIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { ChevronRightIcon, HistoryIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 
@@ -13,6 +7,8 @@ import { buttonVariants } from '@/shared/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
 import { formatCount, formatNumber, formatPercent } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
+
+import { BrandMark } from './BrandMark'
 
 type FlowStep = {
   to: string
@@ -146,10 +142,7 @@ export function TopBar() {
         end
         className="flex items-center gap-2.5 rounded-lg pr-2.5 text-base font-bold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <span className="grid size-[30px] place-items-center rounded-[7px] bg-bar-2 text-foreground ring-1 ring-muted-foreground/40">
-          <TagIcon className="size-[17px]" />
-        </span>
-        MediaTagger
+        <BrandMark />
       </NavLink>
 
       {/* Etapas do fluxo */}

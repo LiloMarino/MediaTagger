@@ -24,6 +24,11 @@ export type ConfigValue<Key extends ConfigKey> = Key extends `${infer Section}.$
 export type ModelsResponse = components['schemas']['ModelsResponse']
 export type ModelInUse = components['schemas']['ResolvedModel']
 
+export const MODEL_SOURCE_LABELS: Record<ModelInUse['source'], string> = {
+  loaded: 'carregado no servidor',
+  pinned: 'fixado na configuração',
+}
+
 export function useConfig() {
   return useQuery({
     queryKey: ['config'],

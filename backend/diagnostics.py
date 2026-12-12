@@ -5,6 +5,7 @@ import sqlite3
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
@@ -54,8 +55,36 @@ def _error(check_id: str, title: str, message: str, action: str) -> DiagnosticCh
     return DiagnosticCheck(id=check_id, title=title, status="error", message=message, action=action)
 
 
+# Caminho vazio não existe: `Path("")` seria a pasta atual.
 def _is_dir(path: str) -> bool:
-    return Path(path).is_dir()
+    return bool(path.strip()) and Path(path).is_dir()
+
+
+def _is_file(path: str) -> bool:
+    return bool(path.strip()) and Path(path).is_file()
+
+
+@dataclass(frozen=True)
+class PathRequirement:
+    """Um caminho que a configuração precisa ter: a chave, o nome para as mensagens, o valor
+    salvo e se ele existe no disco (um valor vazio nunca existe)."""
+
+    key: Literal["database", "inbox", "library"]
+    label: str
+    value: str
+    exists: bool
+
+
+def path_requirements(config: AppConfig) -> list[PathRequirement]:
+    """Os três caminhos sem os quais o app não roda: o banco do digiKam, a entrada e a Biblioteca.
+    O Diagnóstico e o assistente de primeiro uso leem a regra daqui."""
+    paths = config.paths
+    database = config.digikam.database
+    return [
+        PathRequirement("database", "o banco do digiKam", database, _is_file(database)),
+        PathRequirement("inbox", "a pasta de entrada", paths.inbox, _is_dir(paths.inbox)),
+        PathRequirement("library", "a Biblioteca", paths.library, _is_dir(paths.library)),
+    ]
 
 
 def check_config(config: AppConfig, config_problem: str | None) -> DiagnosticCheck:
@@ -66,32 +95,14 @@ def check_config(config: AppConfig, config_problem: str | None) -> DiagnosticChe
     if not config_exists():
         return _error("config", title, "Ainda não há configuração salva.", action)
 
-    missing = [
-        label
-        for label, value in [
-            ("o banco do digiKam", config.digikam.database),
-            ("a pasta de entrada", config.paths.inbox),
-            ("a Biblioteca", config.paths.library),
-            ("o endereço do servidor do modelo", config.model.base_url),
-        ]
-        if not value.strip()
-    ]
+    requirements = path_requirements(config)
+    missing = [item.label for item in requirements if not item.value.strip()]
+    if not config.model.base_url.strip():
+        missing.append("o endereço do servidor do modelo")
     if missing:
         return _error("config", title, f"Falta preencher: {', '.join(missing)}.", action)
 
-    not_found = [
-        f"{label} ({value})"
-        for label, value, is_valid in [
-            (
-                "o banco do digiKam",
-                config.digikam.database,
-                Path(config.digikam.database).is_file(),
-            ),
-            ("a pasta de entrada", config.paths.inbox, _is_dir(config.paths.inbox)),
-            ("a Biblioteca", config.paths.library, _is_dir(config.paths.library)),
-        ]
-        if not is_valid
-    ]
+    not_found = [f"{item.label} ({item.value})" for item in requirements if not item.exists]
     if not_found:
         return _error("config", title, f"Não existe: {', '.join(not_found)}.", action)
     return _ok("config", title, "A configuração está completa e os caminhos existem.")
@@ -192,6 +203,16 @@ def check_executable(name: str, title: str, how_to_install: str) -> DiagnosticCh
     )
 
 
+def check_exiftool() -> DiagnosticCheck:
+    return check_executable(
+        "exiftool", "ExifTool", "Instale o ExifTool (exiftool.org) e ponha-o no PATH."
+    )
+
+
+def check_ffmpeg() -> DiagnosticCheck:
+    return check_executable("ffmpeg", "FFmpeg", "Instale o FFmpeg (ffmpeg.org) e ponha-o no PATH.")
+
+
 def check_database(config: AppConfig, drives: DriveSerials | None = None) -> DiagnosticCheck:
     title = "Banco do digiKam"
     path = Path(config.digikam.database) if config.digikam.database.strip() else None
@@ -285,12 +306,8 @@ def run_diagnostics(
         lambda: check_config(config, config_problem),
         lambda: check_model_server(config, transport),
         *([lambda: check_model_response(config, transport)] if probe_model else []),
-        lambda: check_executable(
-            "exiftool", "ExifTool", "Instale o ExifTool (exiftool.org) e ponha-o no PATH."
-        ),
-        lambda: check_executable(
-            "ffmpeg", "FFmpeg", "Instale o FFmpeg (ffmpeg.org) e ponha-o no PATH."
-        ),
+        check_exiftool,
+        check_ffmpeg,
         lambda: check_database(config),
         check_digikamrc,
     ]
