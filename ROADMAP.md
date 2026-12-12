@@ -22,7 +22,6 @@
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
-| [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 | — | Médio | Bom | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🔍 |
@@ -37,7 +36,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (36 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (37 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,6 +62,7 @@
 | [**F10**](#f10) | Feature | Gravar os sidecars | M2 | — | — | — | ✅ |
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
+| [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | — | — | ✅ |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | — | — | ✅ |
@@ -91,7 +91,6 @@
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 · 23º | 0 | Alto | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
-| [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 1º | 0 | Médio | Bom | ⏳ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 · 2º | 0 | Baixo | Bom | ⏳ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 · 3º | 0 | Baixo | Médio | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 4º | 0 | Médio | Excelente | ⏳ |
@@ -159,11 +158,11 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 0/4 concluídos
+> **Progresso:** 1/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | [F7](#f7), [F10](#f10) | ⏳ Pendente |
+| 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | — | ✅ Concluído |
 | 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ⏳ Pendente |
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ⏳ Pendente |
 | 4 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
@@ -197,7 +196,6 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
-| **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
@@ -207,9 +205,6 @@
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
-
-<a id="f14"></a>
-**F14 — Vídeo.** O inventário (F5) passa a tratar vídeo: a data vem do `creation_time` do contêiner, lido pelo `ffprobe`, e a miniatura é um quadro do meio. Na classificação por grupo (F35), o vídeo entra no mosaico do grupo pelo quadro do meio; um vídeo sozinho no grupo vai num mosaico 3×2 de 6 quadros espalhados pela duração, extraídos pelo `ffmpeg`, com a instrução de que é um vídeo. A Limpeza e a Revisão mostram a miniatura com a duração, e o sidecar segue a D3 (`video.mp4.xmp`). As duplicatas de vídeo já saem pela F6, pelo hash dos pacotes de cada stream. Vídeo está no escopo pela D1. Gatilho: abre a primeira versão, com o retrabalho do M2 pronto.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
@@ -306,6 +301,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F10** | Feature | Gravar os sidecars | N1 | D3, D9, D7 | M2 |
 | **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 |
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 |
+| **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 |
@@ -361,6 +357,9 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 - **Só chega mídia nova**: o caso comum depois da primeira vez, com o mesmo fluxo e sem duplicatas.
 
 O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber somente" com "Ignore Delete" no PC; mover a mídia para fora conta como mudança local, e "Reverter mudanças locais" baixa de novo tudo o que ainda está no celular), o que fazer no digiKam depois da mudança para a Biblioteca (o scan e o reconhecimento de rostos da mídia nova) e onde ficam as rejeitadas e as duplicatas. Uma seção final mostra o fluxo alternativo, sem o digiKam (F21), quando ele existir. Mora em `docs/flow.md`, com um link no README. Gatilho: depois da F11, quando o fluxo inteiro já roda e o guia descreve o que funcionou.
+
+<a id="f14"></a>
+**F14 — Vídeo.** O inventário (F5) passa a tratar vídeo: a data vem do `creation_time` do contêiner, lido pelo `ffprobe`, e a miniatura é um quadro do meio. Na classificação por grupo (F35), o vídeo entra no mosaico do grupo pelo quadro do meio; um vídeo sozinho no grupo vai num mosaico 3×2 de 6 quadros espalhados pela duração, extraídos pelo `ffmpeg`, com a instrução de que é um vídeo. A Limpeza e a Revisão mostram a miniatura com a duração, e o sidecar segue a D3 (`video.mp4.xmp`). As duplicatas de vídeo já saem pela F6, pelo hash dos pacotes de cada stream. Vídeo está no escopo pela D1. Gatilho: abre a primeira versão, com o retrabalho do M2 pronto.
 
 <a id="f20"></a>
 **F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
