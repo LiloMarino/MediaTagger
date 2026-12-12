@@ -482,7 +482,7 @@ def test_the_recompressed_and_shrunk_copy_is_a_perceptual_duplicate_of_the_libra
 ) -> None:
     base = scene(2)
     work.add_to_library("original.jpg", encode(base, quality=95))
-    work.put("whatsapp.jpg", encode(base.resize((1600, 1200)), quality=75))
+    work.put("whatsapp.jpg", encode(base.resize((800, 600)), quality=75))
     work.put("outra_foto.jpg", encode(scene(3), quality=95))
     client = make_client()
 
@@ -506,7 +506,7 @@ def test_the_round_writes_the_library_thumbnails_and_marks_the_copy_but_not_a_bu
 ) -> None:
     base = scene(9)
     work.add_to_library("original.jpg", encode(base, quality=95))
-    work.put("copia.jpg", encode(base.resize((1600, 1200)), quality=75))
+    work.put("copia.jpg", encode(base.resize((800, 600)), quality=75))
     work.put("rajada.jpg", encode(scene(9, shift=(0.005, 0.0035), take=1), quality=95))
     client = make_client()
 
@@ -529,7 +529,7 @@ def test_inside_the_inbox_the_exact_copy_and_the_smaller_version_point_to_the_be
     big = encode(base, quality=95)
     work.put("a_original.jpg", big)
     work.put("b_copia.jpg", big)
-    work.put("c_reduzida.jpg", encode(base.resize((1000, 750)), quality=85))
+    work.put("c_reduzida.jpg", encode(base.resize((500, 375)), quality=85))
     client = make_client()
 
     run_entry(client)

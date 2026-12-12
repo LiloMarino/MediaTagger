@@ -18,7 +18,8 @@ from backend.media import MediaError
 from helpers import encode, scene
 
 SEEDS = range(1, 7)
-WHATSAPP_SIDE = 1600
+# Os 80% do lado maior de uma foto de PHOTO_SIZE, a proporção em que o WhatsApp reduz.
+WHATSAPP_SIDE = 800
 
 
 def reopen(content: bytes) -> Image.Image:
@@ -227,8 +228,8 @@ def test_the_default_phash_limit_separates_the_same_photo_from_different_ones() 
     bursts: list[int] = []
     scenes = {seed: scene(seed) for seed in SEEDS}
     for seed, base in scenes.items():
-        # Recompressão (qualidade 95 e 60), a redução do WhatsApp (1600 px, qualidade 75) e a
-        # redução a 50%.
+        # Recompressão (qualidade 95 e 60), a redução do WhatsApp (80% do lado maior, qualidade
+        # 75) e a redução a 50%.
         same.append(distance(base, reopen(encode(base, quality=95))))
         same.append(distance(base, reopen(encode(base, quality=60))))
         same.append(distance(base, reopen(encode(shrink(base, WHATSAPP_SIDE), quality=75))))

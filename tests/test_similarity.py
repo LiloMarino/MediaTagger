@@ -62,7 +62,7 @@ def test_a_copy_reduced_to_half_passes(tmp_path: Path) -> None:
 
 def test_a_messaging_app_copy_passes(tmp_path: Path) -> None:
     base = scene(3)
-    shrunk = base.resize((1600, 1200), Image.Resampling.LANCZOS)
+    shrunk = base.resize((800, 600), Image.Resampling.LANCZOS)
     original = thumbnail_of(tmp_path, "original", base)
     copy = thumbnail_of(tmp_path, "copia", reopened(encode(shrunk, quality=70)))
 
@@ -88,8 +88,8 @@ def test_the_same_layout_with_another_number_does_not_pass(tmp_path: Path) -> No
 
 
 def test_a_different_aspect_does_not_pass_even_with_the_same_content(tmp_path: Path) -> None:
-    base = scene(4, (2000, 1500))
-    cropped = base.crop((0, 0, 2000, 1440))
+    base = scene(4)
+    cropped = base.crop((0, 0, 1000, 720))
     first = thumbnail_of(tmp_path, "inteira", base)
     second = thumbnail_of(tmp_path, "cortada", cropped)
 
@@ -98,10 +98,10 @@ def test_a_different_aspect_does_not_pass_even_with_the_same_content(tmp_path: P
 
 
 def test_the_aspect_tolerance_is_two_percent(tmp_path: Path) -> None:
-    base = scene(5, (2000, 1500))
+    base = scene(5)
     first = load_thumbnail(thumbnail_of(tmp_path, "a", base))
-    within = load_thumbnail(thumbnail_of(tmp_path, "b", base.resize((2000, 1480))))
-    beyond = load_thumbnail(thumbnail_of(tmp_path, "c", base.resize((2000, 1440))))
+    within = load_thumbnail(thumbnail_of(tmp_path, "b", base.resize((1000, 740))))
+    beyond = load_thumbnail(thumbnail_of(tmp_path, "c", base.resize((1000, 720))))
 
     assert block_difference(first, within) is not None
     assert block_difference(first, beyond) is None

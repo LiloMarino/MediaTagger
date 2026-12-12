@@ -71,9 +71,15 @@ class FakeToolkit:
 
 
 def server_is_down(url: str) -> bool:
+    """O servidor parou quando a porta volta a aceitar um bind: ninguém mais a escuta. O bind
+    responde na hora; o connect a uma porta fechada leva 2 s no Windows."""
     host, port = url.removeprefix("http://").split(":")
     with socket.socket() as probe:
-        return probe.connect_ex((host, int(port))) != 0
+        try:
+            probe.bind((host, int(port)))
+        except OSError:
+            return False
+        return True
 
 
 def test_bind_free_port_listens_only_on_loopback() -> None:

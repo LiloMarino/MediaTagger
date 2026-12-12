@@ -371,7 +371,7 @@ def test_a_name_that_appears_at_the_destination_during_the_execution_is_never_ov
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(content)
 
-    client.app.state.exiftool = SpyTool(before)  # type: ignore[attr-defined]
+    client.app.state.exiftool = SpyTool(client.app.state.exiftool, before)  # type: ignore[attr-defined]
 
     apply_now(client)
 

@@ -34,8 +34,8 @@ ANIVERSARIO = "Evento/Aniversário"
 class SpyTool:
     """O exiftool de verdade com um gancho: `before` vê cada comando antes de ele rodar."""
 
-    def __init__(self, before: Any = None) -> None:
-        self.real = ExifTool()
+    def __init__(self, real: ExifTool, before: Any = None) -> None:
+        self.real = real
         self.before = before
 
     def executable(self) -> str:
@@ -412,7 +412,7 @@ def test_the_operation_is_pending_and_the_backup_exists_before_the_sidecar_chang
             backup = operation.backup_path
             seen.append((operation.status, backup, sha(Path(backup)) if backup else None))
 
-    client.app.state.exiftool = SpyTool(before)  # type: ignore[attr-defined]
+    client.app.state.exiftool = SpyTool(tool(client), before)  # type: ignore[attr-defined]
 
     write(client)
 
@@ -450,7 +450,7 @@ def test_a_failure_on_one_media_is_recorded_and_the_others_continue(
         if "-overwrite_original" in args and str(sidecar_of(review, "a.jpg")) in args:
             raise XmpError("o disco recusou")
 
-    client.app.state.exiftool = SpyTool(before)  # type: ignore[attr-defined]
+    client.app.state.exiftool = SpyTool(tool(client), before)  # type: ignore[attr-defined]
 
     write(client)
 
@@ -496,7 +496,7 @@ def test_stopping_between_media_keeps_what_was_written(client: TestClient, revie
         if "-overwrite_original" in args:
             client.app.state.jobs.request_stop()  # type: ignore[attr-defined]
 
-    client.app.state.exiftool = SpyTool(before)  # type: ignore[attr-defined]
+    client.app.state.exiftool = SpyTool(tool(client), before)  # type: ignore[attr-defined]
 
     write(client)
 

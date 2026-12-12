@@ -105,51 +105,45 @@ def test_one_exiftool_process_answers_many_commands_and_reads_accents(tmp_path: 
 
 
 @requires_exiftool
-def test_a_sidecar_born_from_media_without_embedded_xmp_is_valid(tmp_path: Path) -> None:
+def test_a_sidecar_born_from_media_without_embedded_xmp_is_valid(
+    tmp_path: Path, exiftool: ExifTool
+) -> None:
     media = tmp_path / "a.jpg"
     media.write_bytes(image_bytes())
     sidecar = tmp_path / "a.jpg.xmp"
-    tool = ExifTool()
-    try:
-        create_sidecar(tool, str(media), str(sidecar))
-        listing = json.loads(tool.run(["-j", "-XMP:all", str(sidecar)]).stdout)
-    finally:
-        tool.close()
+    create_sidecar(exiftool, str(media), str(sidecar))
+    listing = json.loads(exiftool.run(["-j", "-XMP:all", str(sidecar)]).stdout)
 
     assert sidecar.read_text(encoding="utf-8").lstrip().startswith("<?xpacket")
     assert listing[0]["SourceFile"].endswith("a.jpg.xmp")
 
 
 @requires_exiftool
-def test_a_sidecar_born_from_media_with_embedded_xmp_inherits_it(tmp_path: Path) -> None:
+def test_a_sidecar_born_from_media_with_embedded_xmp_inherits_it(
+    tmp_path: Path, exiftool: ExifTool
+) -> None:
     media = tmp_path / "a.jpg"
     media.write_bytes(image_bytes())
     sidecar = tmp_path / "a.jpg.xmp"
-    tool = ExifTool()
-    try:
-        tool.run(["-overwrite_original", "-XMP-xmp:Rating=3", "-XMP-dc:Title=Praia", str(media)])
-        create_sidecar(tool, str(media), str(sidecar))
-        listing = json.loads(
-            tool.run(["-j", "-XMP-xmp:Rating", "-XMP-dc:Title", str(sidecar)]).stdout
-        )
-    finally:
-        tool.close()
+    exiftool.run(["-overwrite_original", "-XMP-xmp:Rating=3", "-XMP-dc:Title=Praia", str(media)])
+    create_sidecar(exiftool, str(media), str(sidecar))
+    listing = json.loads(
+        exiftool.run(["-j", "-XMP-xmp:Rating", "-XMP-dc:Title", str(sidecar)]).stdout
+    )
 
     assert listing[0]["Rating"] == 3
     assert listing[0]["Title"] == "Praia"
 
 
 @requires_exiftool
-def test_a_sidecar_that_exists_is_never_replaced_by_a_new_one(tmp_path: Path) -> None:
+def test_a_sidecar_that_exists_is_never_replaced_by_a_new_one(
+    tmp_path: Path, exiftool: ExifTool
+) -> None:
     media = tmp_path / "a.jpg"
     media.write_bytes(image_bytes())
     sidecar = tmp_path / "a.jpg.xmp"
     sidecar.write_text("conteúdo do usuário", encoding="utf-8")
-    tool = ExifTool()
-    try:
-        with pytest.raises(XmpError):
-            create_sidecar(tool, str(media), str(sidecar))
-    finally:
-        tool.close()
+    with pytest.raises(XmpError):
+        create_sidecar(exiftool, str(media), str(sidecar))
 
     assert sidecar.read_text(encoding="utf-8") == "conteúdo do usuário"

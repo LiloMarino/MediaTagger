@@ -37,6 +37,8 @@ CREATE TABLE Settings (keyword TEXT NOT NULL UNIQUE, value TEXT);
 def create_digikam_db(path: Path, *, version: str | None = "16", wal: bool = False) -> Path:
     """Um banco do digiKam mínimo, com o esquema das tabelas que o app lê e a DBVersion."""
     connection = sqlite3.connect(path)
+    # O banco sintético vive só durante o teste: sem fsync a cada commit.
+    connection.execute("PRAGMA synchronous = OFF")
     if wal:
         connection.execute("PRAGMA journal_mode=WAL")
     connection.executescript(DIGIKAM_SCHEMA)
@@ -51,6 +53,7 @@ def create_digikam_db(path: Path, *, version: str | None = "16", wal: bool = Fal
 def digikam_connection(path: Path) -> Iterator[sqlite3.Connection]:
     """Abre o banco sintético para escrita e grava ao sair."""
     with closing(sqlite3.connect(path)) as connection:
+        connection.execute("PRAGMA synchronous = OFF")
         yield connection
         connection.commit()
 
@@ -155,11 +158,14 @@ def image_bytes(
 
 
 SCENE_MARGIN = 150
+# O pHash e a miniatura de 320 px olham a imagem reduzida: 1000x750 separa cópia, rajada e foto
+# diferente com as mesmas margens que 2000x1500 e custa um quarto.
+PHOTO_SIZE = (1000, 750)
 
 
 def scene(
     seed: int,
-    size: tuple[int, int] = (2000, 1500),
+    size: tuple[int, int] = PHOTO_SIZE,
     *,
     shift: tuple[float, float] = (0, 0),
     brightness: float = 1.0,

@@ -31,6 +31,7 @@ dev = [
     "ruff>=0.8",
     "pyright>=1.1.390",
     "pyinstaller>=6.22.3",
+    "pytest-xdist>=3.9.0",
 ]
 
 [build-system]
@@ -56,6 +57,8 @@ pythonVersion = "3.13"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Um worker por núcleo: cada teste tem o próprio tmp_path, APPDATA e LOCALAPPDATA.
+addopts = "-n auto"
 filterwarnings = [
     # O TestClient do Starlette sugere trocar o httpx, que o app usa de propósito.
     "ignore:Using .httpx. with .starlette.testclient",
