@@ -30,13 +30,12 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
-| [**F37**](#f37) | Performance | Executável mais leve | M3 | — | Baixo | Bom | ⏳ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | Baixo | Médio | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (37 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (38 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,6 +76,7 @@
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | — | — | ✅ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | — | — | ✅ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | — | — | ✅ |
+| [**F37**](#f37) | Performance | Executável mais leve | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -91,7 +91,6 @@
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 · 23º | 0 | Alto | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
-| [**F37**](#f37) | Performance | Executável mais leve | M3 · 2º | 0 | Baixo | Bom | ⏳ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 · 3º | 0 | Baixo | Médio | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 4º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -158,12 +157,12 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 1/4 concluídos
+> **Progresso:** 2/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | — | ✅ Concluído |
-| 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ⏳ Pendente |
+| 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ✅ Concluído |
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ⏳ Pendente |
 | 4 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
 
@@ -199,7 +198,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
-| **F37** | Performance | Executável mais leve | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 | — | Baixo | Médio | Baixo | Médio |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 
@@ -225,9 +223,6 @@
 - saem da Configuração o intervalo, o mínimo de fotos e o ramo de eventos, e a fase de eventos separada se funde na chamada por grupo.
 
 O desenho fecha medindo variantes no Medir acerto, com o modelo real no LM Studio, lendo só tags e números: 4 ou 9 mídias por mosaico, e com ou sem o calendário. Ganha a que acerta mais mídias; no empate, a de menos chamadas. As respostas por foto já gravadas ficam no estado, e a classificação por grupo refaz a entrada; como cada chamada cobre várias mídias, refazer custa uma fração do lote por foto. Gatilho: depois da Limpeza (F34), com a entrada já sem o que não vai para o acervo.
-
-<a id="f37"></a>
-**F37 — Executável mais leve.** Hoje a pasta do executável ocupa uns 294 MB, e os maiores pedaços são o FFmpeg (95 MB), o ExifTool (39 MB), o scipy (67 MB), o libx265 do HEIC (22 MB) e o numpy (21 MB). O FFmpeg e o ExifTool continuam dentro, para o app funcionar ao abrir. O scipy entra só porque o pHash do `imagehash` usa a transformada do cosseno (DCT) dele: o pHash passa a ser calculado com numpy, com a DCT 2D de 32×32 feita como duas multiplicações por uma matriz fixa, e o `imagehash` sai das dependências, levando junto o PyWavelets. Antes da troca, o hash novo é conferido contra o do `imagehash` num conjunto de imagens sintéticas, para os hashes que já estão no cache continuarem valendo. Depois, o `.spec` exclui os módulos que o app não usa (o `tkinter` e os testes das bibliotecas), cada exclusão conferida com o executável abrindo e rodando o Diagnóstico. Como medir: o tamanho da pasta do executável e do `.zip` da release, antes e depois. A execução segue a skill performance-tuning. **Aceite:** a pasta do executável fica pelo menos 60 MB menor, e o pHash novo bate bit a bit com o do `imagehash` em todas as imagens do conjunto. Gatilho: depois do vídeo (F14), com as dependências da versão fechadas.
 
 <a id="f38"></a>
 **F38 — Migrações num ponto de partida só.** Hoje o banco de estado nasce rodando as migrações do Alembic em sequência, da `0001` até a cabeça, e o retrabalho ainda acrescenta algumas. Antes da primeira versão, elas viram uma migração só, que cria direto o esquema da cabeça: uma revision nova, com outro id, cria todas as tabelas, e as antigas saem do pacote.
@@ -316,6 +311,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 |
 | **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 |
 | **F36** | Correção | Correções da Revisão | N1 | — | M2 |
+| **F37** | Performance | Executável mais leve | N1 | — | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -486,6 +482,9 @@ A pré-marcação é só sugestão: nada sai sem quem usa confirmar. "Descartar 
 - **a busca de tag:** o seletor com busca passa a mostrar o caminho inteiro da tag (`Evento/Natal`), com o ramo como cabeçalho de cada bloco da lista, o filtro enquanto se digita e a navegação pelo teclado, no `Combobox` do `@base-ui/react` que já está em `shared/components/ui/`.
 
 Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação por grupo (F35), que muda o que a Revisão mostra.
+
+<a id="f37"></a>
+**F37 — Executável mais leve.** Hoje a pasta do executável ocupa uns 294 MB, e os maiores pedaços são o FFmpeg (95 MB), o ExifTool (39 MB), o scipy (67 MB), o libx265 do HEIC (22 MB) e o numpy (21 MB). O FFmpeg e o ExifTool continuam dentro, para o app funcionar ao abrir. O scipy entra só porque o pHash do `imagehash` usa a transformada do cosseno (DCT) dele: o pHash passa a ser calculado com numpy, com a DCT 2D de 32×32 feita pela FFT do numpy, o mesmo caminho do scipy (a versão por multiplicação de matriz deixa resíduos de arredondamento onde o scipy dá zero exato e trocava bits em 31 de 81 imagens), e o `imagehash` sai das dependências, levando junto o PyWavelets. Antes da troca, o hash novo é conferido contra o do `imagehash` num conjunto de imagens sintéticas, para os hashes que já estão no cache continuarem valendo. Depois, o `.spec` exclui os módulos que o app não usa (o `tkinter` e os testes das bibliotecas), cada exclusão conferida com o executável abrindo e rodando o Diagnóstico. Como medir: o tamanho da pasta do executável e do `.zip` da release, antes e depois. A execução segue a skill performance-tuning. **Aceite:** a pasta do executável fica pelo menos 60 MB menor, e o pHash novo bate bit a bit com o do `imagehash` em todas as imagens do conjunto. Resultado: a pasta caiu de 326,5 MB para 239,6 MB (87 MB a menos) e o `.zip` de 128,0 MB para 89,2 MB; o pHash novo bateu bit a bit nas 81 imagens do conjunto.
 
 ---
 
