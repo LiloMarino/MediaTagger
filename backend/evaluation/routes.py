@@ -45,7 +45,7 @@ class StartRunRequest(BaseModel):
     # Quantos grupos da Biblioteca entram no sorteio.
     sample_size: int = Field(default=DEFAULT_SAMPLE_SIZE, ge=1, le=100_000)
     # Os parâmetros da chamada que esta rodada mede: mídias por mosaico e calendário no pedido.
-    mosaic_size: Literal[4, 9] = 9
+    mosaic_size: Literal[1, 4, 9] = 9
     use_calendar: bool = True
 
 

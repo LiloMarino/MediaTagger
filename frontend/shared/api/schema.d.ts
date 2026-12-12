@@ -2555,7 +2555,7 @@ export interface components {
              * @default 9
              * @enum {integer}
              */
-            mosaic_size: 4 | 9;
+            mosaic_size: 1 | 4 | 9;
             /**
              * Use Calendar
              * @default true

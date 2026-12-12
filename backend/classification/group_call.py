@@ -16,9 +16,10 @@ from ..llm import NONE_OF_THESE, REASON_OUTSIDE_SCHEMA
 from .calendar import CalendarEntry
 from .mosaic import CellSource, build_mosaic, grid_columns, split_evenly
 
-# Quantas mídias do grupo cabem num mosaico: 4 (2 por 2) ou 9 (3 por 3).
+# Quantas mídias do grupo vão em cada chamada: 1 (cada mídia sozinha, com o contexto do grupo),
+# 4 (mosaico 2 por 2) ou 9 (3 por 3).
 MOSAIC_SIZE = 9
-MOSAIC_SIZES = (4, 9)
+MOSAIC_SIZES = (1, 4, 9)
 # O pedido leva o calendário do grupo.
 USE_CALENDAR = True
 # O grupo de um vídeo só vai num mosaico de 3 colunas por 2 linhas, com 6 quadros espalhados pela
@@ -45,7 +46,7 @@ class CallOptions:
 
     def __post_init__(self) -> None:
         if self.mosaic_size not in MOSAIC_SIZES:
-            raise ValueError(f"O mosaico leva {MOSAIC_SIZES[0]} ou {MOSAIC_SIZES[1]} mídias.")
+            raise ValueError(f"A chamada leva {', '.join(map(str, MOSAIC_SIZES))} mídias.")
 
 
 DEFAULT_OPTIONS = CallOptions()
@@ -371,9 +372,15 @@ def ask_group(
             sent = outcome.reason != NO_THUMBNAIL_REASON
             return GroupResult(calls=len(answers) + sent, seconds=seconds, failure=outcome)
         answers.append(outcome)
-        # Os quadros de um vídeo não são mídias diferentes: nenhum destoa.
-        found = [] if request.single_video else outcome.outliers
-        outliers.append({chunk.start + item.number - 1: item.tag for item in found})
+        if request.single_video:
+            # Os quadros de um vídeo não são mídias diferentes: nenhum destoa.
+            outliers.append({})
+        elif len(chunk) == 1:
+            # A mídia que vai sozinha tem a resposta só dela: a tag da chamada é a tag dela.
+            own = outcome.group_tag
+            outliers.append({} if own in (NEW_TAG, NONE_OF_THESE) else {chunk.start: own})
+        else:
+            outliers.append({chunk.start + item.number - 1: item.tag for item in outcome.outliers})
 
     winner = _vote(answers)
     # A tag de conteúdo é a de quem destoa do grupo: a mídia que já tem a tag do grupo não destoa.

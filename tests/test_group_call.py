@@ -357,6 +357,18 @@ def test_the_video_message_is_the_normal_one_for_a_group_of_media() -> None:
     assert "UM vídeo" not in text
 
 
-def test_the_mosaic_size_must_be_four_or_nine() -> None:
-    with pytest.raises(ValueError, match="4 ou 9"):
+def test_the_mosaic_size_must_be_one_four_or_nine() -> None:
+    with pytest.raises(ValueError, match="1, 4, 9"):
         CallOptions(mosaic_size=6)
+
+
+def test_with_one_media_per_call_each_media_gets_its_own_answer(tmp_path: Path) -> None:
+    answers = iter([answer(NATAL), answer(PRAIA), answer(NATAL), answer(NONE_OF_THESE)])
+
+    result = ask(photos(tmp_path, 4), lambda request: completion(next(answers)), mosaic_size=1)
+
+    # O grupo fica com a tag mais votada; a mídia cuja resposta difere leva a dela, e a que não
+    # teve tag da lista fica com a do grupo.
+    assert result.calls == 4
+    assert answered(result).tag == NATAL
+    assert answered(result).content_tags == {1: PRAIA}

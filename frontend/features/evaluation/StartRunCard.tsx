@@ -30,6 +30,7 @@ const DEFAULT_SAMPLE_SIZE = '200'
 const MAX_SAMPLE_SIZE = 100_000
 
 const MOSAIC_OPTIONS: { value: StartRunRequest['mosaic_size']; label: string }[] = [
+  { value: 1, label: '1 mídia por chamada' },
   { value: 4, label: '4 mídias por chamada' },
   { value: 9, label: '9 mídias por chamada' },
 ]
