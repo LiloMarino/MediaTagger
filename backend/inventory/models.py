@@ -59,25 +59,54 @@ class LibraryHash(Base):
     failure_reason: Mapped[str | None]
 
 
-class DuplicateMark(Base):
-    """Uma mídia da entrada marcada como duplicata de um original; recalculada do zero a cada
-    rodada completa."""
+class DuplicateGroup(Base):
+    """Um grupo de duplicatas: mídias ligadas por conteúdo igual ou por pHash dentro da tolerância.
+    Recalculado do zero a cada busca; a escolha de referência de quem usa vive à parte, em
+    `DuplicateReference`."""
 
-    __tablename__ = "duplicate_mark"
+    __tablename__ = "duplicate_group"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    item_id: Mapped[int] = mapped_column(ForeignKey("inventory_item.id"), unique=True)
-    # O caminho absoluto do original e onde ele está: `library` ou `inbox`.
-    original_path: Mapped[str]
-    original_location: Mapped[str]
-    # `exact` (mesmo conteúdo) ou `perceptual` (a mesma imagem recomprimida ou redimensionada).
+    # O SHA-256 dos caminhos dos membros em ordem: o mesmo grupo (as mesmas cópias) tem a mesma
+    # chave a cada busca.
+    key: Mapped[str] = mapped_column(unique=True)
+
+
+class DuplicateMember(Base):
+    """Uma mídia de um grupo. `reference` é a que fica; `copy` é a cópia da entrada que pode sair;
+    `protected` é a que o app nunca tira por aqui (a da Biblioteca e a cópia que a pessoa decidiu
+    manter)."""
+
+    __tablename__ = "duplicate_member"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(ForeignKey("duplicate_group.id"), index=True)
+    # O item da entrada; vazio na mídia da Biblioteca.
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("inventory_item.id"), unique=True)
+    # O caminho absoluto e onde a mídia está: `library` ou `inbox`.
+    path: Mapped[str]
+    location: Mapped[str]
+    role: Mapped[str]
+    # Em relação à referência: `exact` (mesmo conteúdo) ou `perceptual` (a mesma imagem
+    # recomprimida ou redimensionada); a própria referência é `exact`.
     kind: Mapped[str]
-    # A distância de Hamming entre os pHashes; 0 na exata.
+    # A distância de Hamming entre o pHash do membro e o da referência; 0 na exata.
     distance: Mapped[int]
 
 
+class DuplicateReference(Base):
+    """A referência que a pessoa escolheu para um grupo, válida enquanto o grupo tiver as mesmas
+    cópias (a mesma chave)."""
+
+    __tablename__ = "duplicate_reference"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_key: Mapped[str] = mapped_column(unique=True)
+    path: Mapped[str]
+
+
 class DuplicateRound(Base):
-    """A última rodada completa de marcação: uma única linha."""
+    """A última busca de duplicatas completa: uma única linha."""
 
     __tablename__ = "duplicate_round"
 
@@ -88,8 +117,8 @@ class DuplicateRound(Base):
 
 
 class KeptDuplicate(Base):
-    """Uma duplicata que a pessoa desmarcou na prévia de mover duplicatas: vira mídia comum
-    enquanto o hash de conteúdo for o de quando ela decidiu."""
+    """Uma cópia que a pessoa deixou desmarcada ao tirar as duplicatas: vira mídia comum enquanto o
+    hash de conteúdo for o de quando ela decidiu."""
 
     __tablename__ = "kept_duplicate"
 

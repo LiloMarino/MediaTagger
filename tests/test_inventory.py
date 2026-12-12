@@ -436,6 +436,8 @@ def test_the_summary_counts_photos_videos_and_others(make_client, inbox: Path) -
         "missing": 0,
         "running": False,
         "duplicates": {
+            "groups": 1,
+            "copies": 1,
             "exact_in_library": 0,
             "exact_in_inbox": 1,
             "perceptual": 0,

@@ -688,7 +688,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/duplicates/items/{item_id}/original-thumbnail": {
+    "/api/duplicates/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search Duplicates
+         * @description Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache (da
+         *     entrada e da Biblioteca), em segundo plano. Uma busca que ainda espera na fila é a mesma.
+         */
+        post: operations["search_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/groups": {
         parameters: {
             query?: never;
             header?: never;
@@ -696,10 +717,51 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Original Thumbnail
-         * @description A miniatura do original de uma marca existente: o caminho vem da marca, não da requisição.
+         * Get Duplicate Groups
+         * @description Os grupos de duplicatas da última busca, uma página por vez.
          */
-        get: operations["get_original_thumbnail"];
+        get: operations["get_duplicate_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/groups/{key}/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Group Reference
+         * @description Troca a cópia que fica num grupo sem mídia da Biblioteca. A escolha sobrevive a uma nova
+         *     busca enquanto o grupo tiver as mesmas cópias.
+         */
+        post: operations["set_group_reference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/members/{member_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Member Thumbnail
+         * @description A miniatura de uma mídia do grupo: o caminho vem do registro dela, não da requisição.
+         */
+        get: operations["get_member_thumbnail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1102,6 +1164,11 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["BrowseEntry"][];
         };
+        /** ChangeReferenceRequest */
+        ChangeReferenceRequest: {
+            /** Item Id */
+            item_id: number;
+        };
         /** ChangeTagsRequest */
         ChangeTagsRequest: {
             target: components["schemas"]["ReviewTarget"];
@@ -1215,6 +1282,26 @@ export interface components {
              */
             database: string;
         };
+        /** DuplicateGroupInfo */
+        DuplicateGroupInfo: {
+            /** Key */
+            key: string;
+            /** Reference Locked */
+            reference_locked: boolean;
+            /** Members */
+            members: components["schemas"]["GroupMemberInfo"][];
+        };
+        /** DuplicateGroupsPage */
+        DuplicateGroupsPage: {
+            /** Total */
+            total: number;
+            /** Searched */
+            searched: boolean;
+            /** Library Compared */
+            library_compared: boolean;
+            /** Groups */
+            groups: components["schemas"]["DuplicateGroupInfo"][];
+        };
         /** DuplicateMoveItem */
         DuplicateMoveItem: {
             /** Item Id */
@@ -1228,8 +1315,6 @@ export interface components {
              * @enum {string}
              */
             media_kind: "photo" | "video" | "other";
-            /** Has Thumbnail */
-            has_thumbnail: boolean;
             /** Has Sidecar */
             has_sidecar: boolean;
             /** Original Path */
@@ -1239,11 +1324,6 @@ export interface components {
              * @enum {string}
              */
             original_location: "library" | "inbox";
-            /**
-             * Original Kind
-             * @enum {string}
-             */
-            original_kind: "photo" | "video" | "other";
             /**
              * Kind
              * @enum {string}
@@ -1261,9 +1341,13 @@ export interface components {
         };
         /**
          * DuplicateSummary
-         * @description As marcas da última rodada completa.
+         * @description As cópias marcadas na última busca completa.
          */
         DuplicateSummary: {
+            /** Groups */
+            groups: number;
+            /** Copies */
+            copies: number;
             /** Exact In Library */
             exact_in_library: number;
             /** Exact In Inbox */
@@ -1489,6 +1573,49 @@ export interface components {
             total: number;
         };
         /**
+         * GroupMemberInfo
+         * @description Uma mídia do grupo como a tela a mostra.
+         */
+        GroupMemberInfo: {
+            /** Member Id */
+            member_id: number;
+            /** Item Id */
+            item_id: number | null;
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /**
+             * Location
+             * @enum {string}
+             */
+            location: "library" | "inbox";
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "photo" | "video" | "other";
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "reference" | "copy" | "protected";
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /** Size */
+            size: number;
+            /** Taken At */
+            taken_at: string | null;
+            /** Has Sidecar */
+            has_sidecar: boolean;
+            /** Similarity */
+            similarity: number | null;
+            /** Match */
+            match: ("identical" | "similar") | null;
+        };
+        /**
          * Groups
          * @description Os quatro grupos do grupo principal: cada foto com resposta válida cai em exatamente um.
          */
@@ -1581,7 +1708,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -3250,12 +3377,97 @@ export interface operations {
             };
         };
     };
-    get_original_thumbnail: {
+    search_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+        };
+    };
+    get_duplicate_groups: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DuplicateGroupsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_group_reference: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                item_id: number;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeReferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_member_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
             };
             cookie?: never;
         };

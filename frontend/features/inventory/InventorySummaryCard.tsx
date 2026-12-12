@@ -44,7 +44,7 @@ export function InventorySummaryCard({ summary }: InventorySummaryCardProps) {
           </p>
         )}
         {/* Duplicatas */}
-        {summary.duplicates && <DuplicatesSummary duplicates={summary.duplicates} />}
+        {media > 0 && <DuplicatesSummary duplicates={summary.duplicates} />}
       </CardContent>
     </Card>
   )

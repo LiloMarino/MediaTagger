@@ -22,6 +22,7 @@ JobKind = Literal[
     "classification",
     "evaluation",
     "inventory",
+    "find_duplicates",
     "move_duplicates",
     "apply",
     "undo",

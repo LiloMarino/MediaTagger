@@ -10,6 +10,8 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
+from sqlalchemy.orm import aliased
 
 from backend import tools
 from backend.config import (
@@ -20,10 +22,11 @@ from backend.config import (
     PathsConfig,
     save_config,
 )
+from backend.duplicates.service import similarity_percent
 from backend.inventory import duplicates, fingerprint, library, service
-from backend.inventory.duplicates import MediaRecord, compute_marks
+from backend.inventory.duplicates import MediaRecord, compute_groups
 from backend.inventory.models import (
-    DuplicateMark,
+    DuplicateMember,
     DuplicateRound,
     InventoryItem,
     LibraryHash,
@@ -49,7 +52,7 @@ SUMMARY = "/api/inventory/summary"
 PHASES = ["Inventário da entrada", "Hashes da Biblioteca", "Duplicatas"]
 
 
-# --- as marcas a partir de registros (as regras de quem é o original) ------------------------
+# --- os grupos a partir de registros (componentes, referência e papel de cada mídia) ---------
 
 
 def phash_with_bits(count: int) -> str:
@@ -65,6 +68,8 @@ def record(
     bits: int | None = 0,
     kind: str = "photo",
     size: tuple[int, int] = (100, 100),
+    bytes_size: int = 1000,
+    captured: float = 0.0,
 ) -> MediaRecord:
     return MediaRecord(
         item_id,
@@ -73,6 +78,9 @@ def record(
         content or f"conteudo-{path}",
         None if bits is None else phash_with_bits(bits),
         *size,
+        None,
+        bytes_size,
+        captured,
     )
 
 
@@ -84,9 +92,18 @@ def inbox_record(
     bits: int | None = 0,
     kind: str = "photo",
     size: tuple[int, int] = (100, 100),
+    bytes_size: int = 1000,
+    captured: float = 0.0,
 ) -> MediaRecord:
     return record(
-        f"Entrada/{name}", item_id=item_id, content=content, bits=bits, kind=kind, size=size
+        f"Entrada/{name}",
+        item_id=item_id,
+        content=content,
+        bits=bits,
+        kind=kind,
+        size=size,
+        bytes_size=bytes_size,
+        captured=captured,
     )
 
 
@@ -111,60 +128,124 @@ def compute(
     limit: int,
     confirm: duplicates.Confirm = accept_all,
     kept: frozenset[int] = frozenset(),
-) -> list[duplicates.Mark]:
-    """`compute_marks` com a conferência que aceita todo par, salvo quando o teste passa a sua."""
-    return compute_marks(inbox, library, limit, confirm, kept)
+    chosen: dict[str, str] | None = None,
+) -> list[duplicates.FoundGroup]:
+    """`compute_groups` com a conferência que aceita todo par, salvo quando o teste passa a sua."""
+    return compute_groups(inbox, library, limit, confirm, kept, chosen)
 
 
-def by_id(marks: list[duplicates.Mark]) -> dict[int, tuple[str, str, str, int]]:
+def by_id(groups: list[duplicates.FoundGroup]) -> dict[int, tuple[str, str, str, int]]:
+    """As cópias que podem sair: (caminho da referência, onde ela está, tipo, distância)."""
     return {
-        mark.item_id: (mark.original_path, mark.original_location, mark.kind, mark.distance)
-        for mark in marks
+        member.record.item_id: (
+            group.members[0].record.path,
+            group.members[0].location,
+            member.kind,
+            member.distance,
+        )
+        for group in groups
+        for member in group.members
+        if member.role == "copy" and member.record.item_id is not None
     }
 
 
-def test_an_item_with_the_content_hash_of_the_library_is_an_exact_duplicate_of_it() -> None:
-    marks = compute(
+def roles(group: duplicates.FoundGroup) -> dict[str, str]:
+    return {member.record.path: member.role for member in group.members}
+
+
+def test_an_item_with_the_content_hash_of_the_library_is_an_exact_copy_of_it() -> None:
+    groups = compute(
         [inbox_record("a.jpg", 1, content="x", bits=30), inbox_record("b.jpg", 2, bits=40)],
         [library_record("2024/a.jpg", content="x", bits=0)],
         limit=4,
     )
 
-    assert by_id(marks) == {1: ("Biblioteca/2024/a.jpg", "library", "exact", 0)}
+    assert by_id(groups) == {1: ("Biblioteca/2024/a.jpg", "library", "exact", 0)}
 
 
-def test_inside_the_inbox_the_first_by_path_is_the_original_of_an_exact_group() -> None:
-    marks = compute(
+def test_an_exact_group_inside_the_inbox_keeps_the_larger_resolution_first() -> None:
+    groups = compute(
         [
-            inbox_record("c.jpg", 3, content="x", bits=30),
-            inbox_record("a.jpg", 1, content="x", bits=30),
-            inbox_record("b.jpg", 2, content="x", bits=30),
+            inbox_record("a.jpg", 1, content="x", size=(100, 100)),
+            inbox_record("b.jpg", 2, content="x", size=(400, 300)),
+            inbox_record("c.jpg", 3, content="x", size=(200, 200)),
         ],
         [],
         limit=4,
     )
 
-    assert by_id(marks) == {
-        2: ("Entrada/a.jpg", "inbox", "exact", 0),
-        3: ("Entrada/a.jpg", "inbox", "exact", 0),
+    assert by_id(groups) == {
+        1: ("Entrada/b.jpg", "inbox", "exact", 0),
+        3: ("Entrada/b.jpg", "inbox", "exact", 0),
     }
 
 
-def test_an_exact_group_that_matches_the_library_is_marked_against_it_first_included() -> None:
-    marks = compute(
-        [inbox_record("a.jpg", 1, content="x"), inbox_record("b.jpg", 2, content="x")],
-        [library_record("a.jpg", content="x")],
+def test_a_resolution_tie_goes_to_the_larger_file_then_the_oldest_then_the_path() -> None:
+    bigger_file = compute(
+        [
+            inbox_record("a.jpg", 1, content="x", bytes_size=10),
+            inbox_record("b.jpg", 2, content="x", bytes_size=20),
+        ],
+        [],
+        limit=4,
+    )
+    oldest = compute(
+        [
+            inbox_record("a.jpg", 1, content="x", captured=500.0),
+            inbox_record("b.jpg", 2, content="x", captured=100.0),
+        ],
+        [],
+        limit=4,
+    )
+    path = compute(
+        [inbox_record("b.jpg", 2, content="x"), inbox_record("a.jpg", 1, content="x")],
+        [],
         limit=4,
     )
 
-    assert by_id(marks) == {
-        1: ("Biblioteca/a.jpg", "library", "exact", 0),
-        2: ("Biblioteca/a.jpg", "library", "exact", 0),
+    assert by_id(bigger_file) == {1: ("Entrada/b.jpg", "inbox", "exact", 0)}
+    assert by_id(oldest) == {1: ("Entrada/b.jpg", "inbox", "exact", 0)}
+    assert by_id(path) == {2: ("Entrada/a.jpg", "inbox", "exact", 0)}
+
+
+def test_the_library_copy_is_the_reference_even_if_smaller() -> None:
+    groups = compute(
+        [inbox_record("grande.jpg", 1, bits=1, size=(4000, 3000))],
+        [library_record("pequena.jpg", bits=0, size=(100, 100))],
+        limit=4,
+    )
+
+    assert by_id(groups) == {1: ("Biblioteca/pequena.jpg", "library", "perceptual", 1)}
+
+
+def test_a_group_with_only_library_copies_does_not_exist() -> None:
+    groups = compute(
+        [inbox_record("outra.jpg", 1, bits=40)],
+        [library_record("a.jpg", content="x"), library_record("b.jpg", content="x")],
+        limit=4,
+    )
+
+    assert groups == []
+
+
+def test_two_library_copies_in_a_group_stay_protected_and_one_of_them_is_the_reference() -> None:
+    # A foto da entrada fica a 2 bits das duas da Biblioteca, que entre si diferem em 4.
+    groups = compute(
+        [inbox_record("a.jpg", 1, bits=2)],
+        [library_record("b.jpg", bits=0), library_record("c.jpg", bits=4)],
+        limit=2,
+    )
+
+    assert len(groups) == 1
+    assert roles(groups[0]) == {
+        "Biblioteca/b.jpg": "reference",
+        "Biblioteca/c.jpg": "protected",
+        "Entrada/a.jpg": "copy",
     }
 
 
 def test_a_video_has_only_the_exact_comparison() -> None:
-    marks = compute(
+    groups = compute(
         [
             inbox_record("a.mp4", 1, kind="video", bits=None, content="v"),
             inbox_record("b.mp4", 2, kind="video", bits=None, content="v"),
@@ -174,78 +255,56 @@ def test_a_video_has_only_the_exact_comparison() -> None:
         limit=64,
     )
 
-    assert by_id(marks) == {2: ("Entrada/a.mp4", "inbox", "exact", 0)}
+    assert by_id(groups) == {2: ("Entrada/a.mp4", "inbox", "exact", 0)}
 
 
-def test_a_photo_near_one_of_the_library_is_a_perceptual_duplicate_of_the_nearest() -> None:
-    marks = compute(
-        [inbox_record("a.jpg", 1, bits=2), inbox_record("longe.jpg", 2, bits=20)],
-        [library_record("perto.jpg", bits=0), library_record("mais_perto.jpg", bits=3)],
-        limit=4,
-    )
-
-    assert by_id(marks) == {1: ("Biblioteca/mais_perto.jpg", "library", "perceptual", 1)}
-
-
-def test_the_phash_limit_is_inclusive_and_a_tie_takes_the_first_by_path() -> None:
+def test_the_phash_limit_is_inclusive() -> None:
     at_the_limit = compute(
         [inbox_record("a.jpg", 1, bits=4)], [library_record("x.jpg", bits=0)], limit=4
     )
     past_the_limit = compute(
         [inbox_record("a.jpg", 1, bits=5)], [library_record("x.jpg", bits=0)], limit=4
     )
-    tied = compute(
-        [inbox_record("a.jpg", 1, bits=2)],
-        [library_record("b.jpg", bits=0), library_record("a.jpg", bits=0)],
-        limit=4,
-    )
 
     assert by_id(at_the_limit) == {1: ("Biblioteca/x.jpg", "library", "perceptual", 4)}
     assert past_the_limit == []
-    assert by_id(tied)[1][0] == "Biblioteca/a.jpg"
 
 
-def test_the_library_photo_is_always_the_original_even_if_smaller() -> None:
-    marks = compute(
-        [inbox_record("grande.jpg", 1, bits=1, size=(4000, 3000))],
-        [library_record("pequena.jpg", bits=0, size=(100, 100))],
-        limit=4,
-    )
-
-    assert by_id(marks) == {1: ("Biblioteca/pequena.jpg", "library", "perceptual", 1)}
-
-
-def test_inside_the_inbox_a_photo_points_to_the_neighbor_of_highest_resolution() -> None:
-    marks = compute(
+def test_a_chain_of_close_photos_is_one_group_with_the_distance_to_the_reference() -> None:
+    # a e b diferem em 3 bits, b e c em 3, a e c em 6: acima do limite entre si, mas ligadas por b.
+    groups = compute(
         [
-            inbox_record("a_pequena.jpg", 1, bits=0, size=(800, 600)),
-            inbox_record("b_grande.jpg", 2, bits=2, size=(4000, 3000)),
-            inbox_record("c_media.jpg", 3, bits=1, size=(1600, 1200)),
-            inbox_record("d_outra.jpg", 4, bits=40),
+            inbox_record("a.jpg", 1, bits=0, size=(400, 300)),
+            inbox_record("b.jpg", 2, bits=3, size=(200, 200)),
+            inbox_record("c.jpg", 3, bits=6, size=(100, 100)),
+            inbox_record("d.jpg", 4, bits=40),
         ],
         [],
-        limit=4,
+        limit=3,
     )
 
-    assert by_id(marks) == {
-        1: ("Entrada/b_grande.jpg", "inbox", "perceptual", 2),
-        3: ("Entrada/b_grande.jpg", "inbox", "perceptual", 1),
+    assert len(groups) == 1
+    assert by_id(groups) == {
+        2: ("Entrada/a.jpg", "inbox", "perceptual", 3),
+        3: ("Entrada/a.jpg", "inbox", "perceptual", 6),
     }
 
 
-def test_a_resolution_tie_inside_the_inbox_goes_to_the_first_by_path() -> None:
-    marks = compute(
-        [inbox_record("b.jpg", 2, bits=1), inbox_record("a.jpg", 1, bits=0)], [], limit=4
+def test_a_photo_close_to_two_library_photos_joins_them_in_one_group() -> None:
+    groups = compute(
+        [inbox_record("a.jpg", 1, bits=2)],
+        [library_record("b.jpg", bits=0), library_record("c.jpg", bits=4)],
+        limit=2,
     )
 
-    assert by_id(marks) == {2: ("Entrada/a.jpg", "inbox", "perceptual", 1)}
+    assert [len(group.members) for group in groups] == [3]
 
 
-def test_the_perceptual_pass_only_looks_at_photos_with_no_mark_yet() -> None:
-    marks = compute(
+def test_an_exact_and_a_perceptual_neighbor_end_up_in_the_same_group() -> None:
+    groups = compute(
         [
-            # a e b são exatas entre si; c é só parecida com a. Só b leva a marca exata.
-            inbox_record("a.jpg", 1, content="x", bits=0, size=(100, 100)),
+            # a e b são exatas entre si; c é só parecida com a.
+            inbox_record("a.jpg", 1, content="x", bits=0, size=(200, 200)),
             inbox_record("b.jpg", 2, content="x", bits=0, size=(100, 100)),
             inbox_record("c.jpg", 3, bits=1, size=(50, 50)),
         ],
@@ -253,7 +312,7 @@ def test_the_perceptual_pass_only_looks_at_photos_with_no_mark_yet() -> None:
         limit=4,
     )
 
-    assert by_id(marks) == {
+    assert by_id(groups) == {
         2: ("Entrada/a.jpg", "inbox", "exact", 0),
         3: ("Entrada/a.jpg", "inbox", "perceptual", 1),
     }
@@ -269,62 +328,107 @@ def rejecting(*pairs: tuple[str, str]) -> duplicates.Confirm:
     return confirm
 
 
-def test_the_first_library_candidate_that_passes_the_check_is_the_original() -> None:
+def test_a_pair_the_check_rejects_does_not_link_the_photos() -> None:
     inbox = [inbox_record("a.jpg", 1, bits=2)]
     library = [library_record("perto.jpg", bits=1), library_record("segundo.jpg", bits=0)]
 
-    marks = compute(inbox, library, 4, rejecting(("Entrada/a.jpg", "Biblioteca/perto.jpg")))
+    groups = compute(inbox, library, 4, rejecting(("Entrada/a.jpg", "Biblioteca/perto.jpg")))
 
-    # O mais próximo (distância 1) reprovou; vale o segundo, com a distância do pHash dele.
-    assert by_id(marks) == {1: ("Biblioteca/segundo.jpg", "library", "perceptual", 2)}
-
-
-def test_a_photo_with_no_library_candidate_that_passes_is_not_marked() -> None:
-    inbox = [inbox_record("a.jpg", 1, bits=2)]
-    library = [library_record("perto.jpg", bits=1), library_record("segundo.jpg", bits=0)]
-
-    marks = compute(inbox, library, 4, lambda first, second: False)
-
-    assert marks == []
+    # A reprovada fica fora; a segunda liga a foto, com a distância do pHash dela.
+    assert by_id(groups) == {1: ("Biblioteca/segundo.jpg", "library", "perceptual", 2)}
+    assert [len(group.members) for group in groups] == [2]
 
 
-def test_inside_the_inbox_the_first_neighbor_that_passes_is_the_original() -> None:
-    pool = [
-        inbox_record("a_grande.jpg", 1, bits=2, size=(4000, 3000)),
-        inbox_record("b_media.jpg", 2, bits=1, size=(1600, 1200)),
-        inbox_record("c_pequena.jpg", 3, bits=0, size=(800, 600)),
-    ]
-
-    marks = compute(pool, [], 4, rejecting(("Entrada/a_grande.jpg", "Entrada/c_pequena.jpg")))
-
-    # A pequena não confere com a grande e aponta para a média; a média segue na grande.
-    assert by_id(marks) == {
-        2: ("Entrada/a_grande.jpg", "inbox", "perceptual", 1),
-        3: ("Entrada/b_media.jpg", "inbox", "perceptual", 1),
-    }
-
-
-def test_inside_the_inbox_no_neighbor_that_passes_leaves_the_photo_unmarked() -> None:
+def test_without_a_pair_that_passes_the_check_there_is_no_group() -> None:
     pool = [
         inbox_record("a.jpg", 1, bits=0, size=(4000, 3000)),
         inbox_record("b.jpg", 2, bits=1, size=(1600, 1200)),
     ]
 
-    assert compute(pool, [], 4, lambda first, second: False) == []
+    assert compute(pool, [library_record("c.jpg", bits=2)], 4, lambda first, second: False) == []
 
 
-def test_the_exact_duplicates_do_not_go_through_the_check() -> None:
-    marks = compute(
+def test_the_exact_copies_do_not_go_through_the_check() -> None:
+    groups = compute(
         [inbox_record("a.jpg", 1, content="x"), inbox_record("b.jpg", 2, content="x")],
         [library_record("c.jpg", content="x")],
         4,
         lambda first, second: False,
     )
 
-    assert set(by_id(marks)) == {1, 2}
+    assert set(by_id(groups)) == {1, 2}
 
 
-def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
+def test_the_check_only_runs_for_pairs_that_would_join_two_groups() -> None:
+    calls: list[tuple[str, str]] = []
+
+    def confirm(first: MediaRecord, second: MediaRecord) -> bool:
+        calls.append((first.path, second.path))
+        return True
+
+    compute(
+        [inbox_record(f"{name}.jpg", index, bits=index) for index, name in enumerate("abc", 1)],
+        [],
+        limit=4,
+        confirm=confirm,
+    )
+
+    # a-b e b-c ligam; a-c já estão no mesmo grupo e não precisam da conferência.
+    assert len(calls) == 2
+
+
+def test_a_kept_photo_is_never_a_copy_but_stays_in_the_group() -> None:
+    # `k` fica a 3 bits de `p` e a 4 bits de `x`; `x` fica a 7 bits de `p`.
+    p, k, x = (
+        record("p.jpg", item_id=1, bits=0, size=(300, 300)),
+        record("k.jpg", item_id=2, bits=3, size=(200, 200)),
+        record("x.jpg", item_id=3, bits=7, size=(100, 100)),
+    )
+
+    without_keep = compute([p, k, x], [], 4)
+    with_keep = compute([p, k, x], [], 4, kept=frozenset({2}))
+
+    assert set(by_id(without_keep)) == {2, 3}
+    assert by_id(with_keep) == {3: ("p.jpg", "inbox", "perceptual", 7)}
+    assert roles(with_keep[0]) == {"p.jpg": "reference", "k.jpg": "protected", "x.jpg": "copy"}
+
+
+def test_a_group_where_every_inbox_copy_was_kept_does_not_exist() -> None:
+    groups = compute(
+        [
+            inbox_record("a.jpg", 1, content="x", size=(200, 200)),
+            inbox_record("b.jpg", 2, content="x"),
+        ],
+        [],
+        limit=4,
+        kept=frozenset({2}),
+    )
+
+    assert groups == []
+
+
+def test_the_chosen_reference_wins_while_the_group_has_no_library_copy() -> None:
+    inbox = [
+        inbox_record("a.jpg", 1, content="x", size=(400, 300)),
+        inbox_record("b.jpg", 2, content="x"),
+    ]
+    key = duplicates.group_key(["Entrada/a.jpg", "Entrada/b.jpg"])
+
+    groups = compute(inbox, [], 4, chosen={key: "Entrada/b.jpg"})
+    with_library = compute(inbox, [library_record("c.jpg", content="x")], 4, chosen={key: "x"})
+    stale = compute(inbox, [], 4, chosen={key: "Entrada/outra.jpg"})
+
+    assert by_id(groups) == {1: ("Entrada/b.jpg", "inbox", "exact", 0)}
+    assert set(by_id(with_library)) == {1, 2}
+    assert by_id(stale) == {2: ("Entrada/a.jpg", "inbox", "exact", 0)}
+
+
+def test_the_group_key_depends_only_on_the_set_of_paths() -> None:
+    assert duplicates.group_key(["b", "a"]) == duplicates.group_key(["a", "b"])
+    assert duplicates.group_key(["a", "b"]) != duplicates.group_key(["a", "b", "c"])
+
+
+def test_the_matrix_blocks_give_the_same_groups_as_one_big_matrix(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     rng = np.random.default_rng(7)
@@ -333,7 +437,7 @@ def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
         MediaRecord(i, f"Entrada/{i:03}.jpg", "photo", f"c{i}", f"{v:016x}", 10 + i, 10)
         for i, v in enumerate(values[:40])
     ]
-    # Parte da Biblioteca fica a poucos bits de uma foto da entrada, para haver marcas.
+    # Parte da Biblioteca fica a poucos bits de uma foto da entrada, para haver grupos.
     library_values = values[40:] + [v ^ 0b101 for v in values[:10]]
     library_records = [
         MediaRecord(None, f"Biblioteca/{i:03}.jpg", "photo", f"l{i}", f"{v:016x}", 10, 10)
@@ -346,6 +450,14 @@ def test_the_matrix_blocks_give_the_same_marks_as_one_big_matrix(
 
     assert len(whole) >= 10
     assert by_id(blocks) == by_id(whole)
+
+
+def test_similarity_is_100_for_exact_and_falls_with_the_distance() -> None:
+    assert similarity_percent("exact", 0) == 100
+    assert similarity_percent("perceptual", 0) == 99
+    assert similarity_percent("perceptual", 2) == 97
+    assert similarity_percent("perceptual", 16) == 75
+    assert similarity_percent("perceptual", 64) == 0
 
 
 # --- a Entrada de ponta a ponta -------------------------------------------------------------
@@ -416,17 +528,26 @@ def state(client: TestClient) -> StateDatabase:
 
 
 def marks_of(client: TestClient) -> dict[str, tuple[str, str, str, int]]:
-    """As marcas pelo nome da mídia: (nome do original, onde está, tipo, distância)."""
+    """As cópias marcadas pelo nome da mídia: (nome da referência, onde ela está, tipo,
+    distância)."""
     with state(client).session() as session:
-        names = dict(session.query(InventoryItem.id, InventoryItem.path))
-        return {
-            Path(names[mark.item_id]).name: (
-                Path(mark.original_path).name,
-                mark.original_location,
-                mark.kind,
-                mark.distance,
+        reference = aliased(DuplicateMember)
+        rows = session.execute(
+            select(DuplicateMember, reference)
+            .join(
+                reference,
+                (reference.group_id == DuplicateMember.group_id) & (reference.role == "reference"),
             )
-            for mark in session.query(DuplicateMark)
+            .where(DuplicateMember.role == "copy")
+        )
+        return {
+            Path(member.path).name: (
+                Path(original.path).name,
+                original.location,
+                member.kind,
+                member.distance,
+            )
+            for member, original in rows
         }
 
 
@@ -466,9 +587,17 @@ def test_same_image_with_other_metadata_inside_the_file_is_marked_as_an_exact_du
         # O hash do arquivo segue sendo o dos bytes; o de conteúdo é o que casou.
         assert item.sha256 == hashlib.sha256(in_inbox).hexdigest()
         assert item.content_hash is not None
-        mark = session.query(DuplicateMark).filter_by(item_id=item.id).one()
-        assert mark.original_path == os.path.normpath(work.library / "original.jpg")
+        member = session.query(DuplicateMember).filter_by(item_id=item.id).one()
+        assert member.role == "copy"
+        reference = (
+            session.query(DuplicateMember)
+            .filter_by(group_id=member.group_id, role="reference")
+            .one()
+        )
+        assert reference.path == os.path.normpath(work.library / "original.jpg")
     assert client.get(SUMMARY).json()["duplicates"] == {
+        "groups": 1,
+        "copies": 2,
         "exact_in_library": 2,
         "exact_in_inbox": 0,
         "perceptual": 0,
@@ -582,7 +711,11 @@ def test_a_remuxed_video_with_other_metadata_is_an_exact_duplicate(
 
     run_entry(client)
 
-    assert marks_of(client) == {"b_remuxado.mp4": ("a_video.mp4", "inbox", "exact", 0)}
+    # Entre vídeos de mesmo conteúdo, fica o arquivo maior.
+    larger, smaller = sorted(
+        ("a_video.mp4", "b_remuxado.mp4"), key=lambda name: -(work.inbox / name).stat().st_size
+    )
+    assert marks_of(client) == {smaller: (larger, "inbox", "exact", 0)}
 
 
 def test_a_video_without_ffmpeg_keeps_the_reason_and_is_retried_in_the_next_run(
@@ -709,7 +842,7 @@ def test_the_job_reports_each_phase_while_it_runs(
 
     wrap(service, "process_file")
     wrap(library, "process_library_file")
-    wrap(service, "refresh_marks")
+    wrap(service, "refresh_groups")
     client = make_client()
     holder["client"] = client
 
@@ -731,14 +864,14 @@ def test_without_the_digikam_the_library_phase_is_skipped_and_the_summary_says_s
     work.put("a.jpg", content)
     work.put("b.jpg", content)
     phases: list[str | None] = []
-    original = service.refresh_marks
+    original = service.refresh_groups
     holder: dict[str, TestClient] = {}
 
     def spy(*args, **kwargs) -> None:  # type: ignore[no-untyped-def]
         phases.append(last_job(holder["client"]).phase)
         original(*args, **kwargs)
 
-    monkeypatch.setattr(service, "refresh_marks", spy)
+    monkeypatch.setattr(service, "refresh_groups", spy)
     client = make_client()
     holder["client"] = client
 

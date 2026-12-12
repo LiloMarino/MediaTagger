@@ -17,10 +17,16 @@ from ..mediafiles import MediaKind, SourceFile, iter_source_files
 from ..moves import sha256_of
 from ..state import StateDatabase
 from .dates import DateSource, resolve_date
-from .duplicates import PHASE_DUPLICATES, DuplicateSummary, refresh_marks, summarize_duplicates
+from .duplicates import (
+    PHASE_DUPLICATES,
+    DuplicateSummary,
+    prune_groups,
+    refresh_groups,
+    summarize_duplicates,
+)
 from .fingerprint import describe_failure, fingerprint_image, fingerprint_video
 from .library import sync_library
-from .models import DuplicateMark, InventoryItem
+from .models import DuplicateMember, InventoryItem
 from .photo import decode_photo, make_thumbnail
 from .thumbnails import thumbnail_path, write_thumbnail
 
@@ -192,12 +198,14 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
 
 
 def mark_moved(database: StateDatabase, item_id: int) -> None:
-    """A mídia que saiu da entrada fica ausente no inventário e perde a marca de duplicata."""
+    """A mídia que saiu da entrada fica ausente no inventário e deixa o grupo de duplicatas; o
+    grupo que fica sem cópia para tirar sai também."""
     with database.session() as session:
         session.execute(
             update(InventoryItem).where(InventoryItem.id == item_id).values(missing=True)
         )
-        session.execute(delete(DuplicateMark).where(DuplicateMark.item_id == item_id))
+        session.execute(delete(DuplicateMember).where(DuplicateMember.item_id == item_id))
+        prune_groups(session)
         session.commit()
 
 
@@ -252,7 +260,13 @@ def make_work(database: StateDatabase, plan: InventoryPlan, config: AppConfig) -
                 return
         # A fase de marcação é uma unidade só, sem ponto de parada.
         context.begin_phase(PHASE_DUPLICATES, done=0, total=1)
-        refresh_marks(database, config.paths.inbox, library_paths, config.duplicates.phash_limit)
+        refresh_groups(
+            database,
+            config.paths.inbox,
+            config.duplicates.phash_limit,
+            compare_library=library_paths is not None,
+            library_paths=library_paths,
+        )
         context.advance(1)
 
     return work

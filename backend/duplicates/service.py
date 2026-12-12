@@ -4,14 +4,33 @@ import hashlib
 import json
 import os
 from collections.abc import Sequence
-from typing import Literal
+from datetime import datetime
+from typing import Literal, cast
 
 from pydantic import BaseModel
-from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session, aliased
 
 from ..config import AppConfig
-from ..inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
+from ..inventory.duplicates import (
+    COPY,
+    EXACT,
+    INBOX,
+    LIBRARY,
+    NANOSECONDS,
+    PHASH_BITS,
+    PROTECTED,
+    REFERENCE,
+    prune_groups,
+)
+from ..inventory.models import (
+    DuplicateGroup,
+    DuplicateMember,
+    DuplicateRound,
+    InventoryItem,
+    KeptDuplicate,
+    LibraryHash,
+)
 from ..inventory.service import mark_moved, relative_to_inbox
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
@@ -26,11 +45,11 @@ class DuplicateMoveItem(BaseModel):
     path: str
     relative_path: str
     media_kind: MediaKind
-    has_thumbnail: bool
     has_sidecar: bool
+    # A referência do grupo, a que fica.
     original_path: str
     original_location: Literal["library", "inbox"]
-    original_kind: MediaKind
+    # `exact` (mesmo conteúdo) ou `perceptual` (pHash dentro da tolerância) em relação à referência.
     kind: Literal["exact", "perceptual"]
     # A distância de Hamming entre os pHashes; 0 na exata.
     distance: int
@@ -50,6 +69,50 @@ class DuplicatesPreviewChanged(BaseModel):
     preview: DuplicateMovePreview
 
 
+class GroupMemberInfo(BaseModel):
+    """Uma mídia do grupo como a tela a mostra."""
+
+    # O registro do membro: é por ele que a miniatura é pedida.
+    member_id: int
+    # O item da entrada; vazio na mídia da Biblioteca.
+    item_id: int | None
+    path: str
+    # Na entrada, o caminho a partir dela; na Biblioteca, o caminho inteiro.
+    relative_path: str
+    location: Literal["library", "inbox"]
+    media_kind: MediaKind
+    # `reference` fica; `copy` pode sair; `protected` nunca sai por aqui (a da Biblioteca e a
+    # cópia que a pessoa decidiu manter).
+    role: Literal["reference", "copy", "protected"]
+    width: int | None
+    height: int | None
+    size: int
+    taken_at: datetime | None
+    has_sidecar: bool
+    # Em relação à referência: 100 na idêntica e `100 * (1 - distância / 64)` na parecida; vazio
+    # na própria referência.
+    similarity: int | None
+    match: Literal["identical", "similar"] | None
+
+
+class DuplicateGroupInfo(BaseModel):
+    key: str
+    # O grupo tem mídia na Biblioteca: a referência é uma delas e não se troca.
+    reference_locked: bool
+    # A referência primeiro.
+    members: list[GroupMemberInfo]
+
+
+class DuplicateGroupsPage(BaseModel):
+    # Quantos grupos há, em todas as páginas.
+    total: int
+    # Já houve uma busca completa; antes dela não há grupo nenhum.
+    searched: bool
+    # A última busca comparou a entrada com a Biblioteca.
+    library_compared: bool
+    groups: list[DuplicateGroupInfo]
+
+
 def _fingerprint(items: Sequence[DuplicateMoveItem]) -> str:
     content = [item.model_dump(mode="json") for item in items]
     return hashlib.sha256(
@@ -57,43 +120,141 @@ def _fingerprint(items: Sequence[DuplicateMoveItem]) -> str:
     ).hexdigest()
 
 
+def similarity_percent(kind: str, distance: int) -> int:
+    """A semelhança com a referência: 100% só na exata; na perceptual, `100 * (1 - distância / 64)`
+    arredondada para inteiro e limitada a 99%, porque o conteúdo difere."""
+    if kind == EXACT:
+        return 100
+    return min(99, round(100 * (1 - distance / PHASH_BITS)))
+
+
 def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
-    """Cada mídia marcada e presente na entrada, com o original dela."""
+    """Cada cópia marcada e presente na entrada, com a referência do grupo dela."""
     inbox = config.paths.inbox
     prefix = os.path.join(os.path.normpath(inbox), "")
+    reference = aliased(DuplicateMember)
     rows = session.execute(
-        select(DuplicateMark, InventoryItem)
-        .join(InventoryItem, InventoryItem.id == DuplicateMark.item_id)
+        select(DuplicateMember, InventoryItem, reference)
+        .join(InventoryItem, InventoryItem.id == DuplicateMember.item_id)
+        .join(
+            reference,
+            (reference.group_id == DuplicateMember.group_id) & (reference.role == REFERENCE),
+        )
         .where(
+            DuplicateMember.role == COPY,
             InventoryItem.missing.is_(False),
             InventoryItem.path.startswith(prefix, autoescape=True),
         )
         .order_by(InventoryItem.path)
     )
-    items: list[DuplicateMoveItem] = []
-    for mark, item in rows:
-        relative = relative_to_inbox(item.path, inbox)
-        items.append(
-            DuplicateMoveItem(
-                item_id=item.id,
-                path=item.path,
-                relative_path=relative,
-                media_kind=media_kind(item.path),
-                has_thumbnail=item.has_thumbnail,
-                has_sidecar=os.path.isfile(item.path + SIDECAR_SUFFIX),
-                original_path=mark.original_path,
-                original_location="library" if mark.original_location == "library" else "inbox",
-                original_kind=media_kind(mark.original_path),
-                kind="exact" if mark.kind == "exact" else "perceptual",
-                distance=mark.distance,
-            )
+    items = [
+        DuplicateMoveItem(
+            item_id=item.id,
+            path=item.path,
+            relative_path=relative_to_inbox(item.path, inbox),
+            media_kind=media_kind(item.path),
+            has_sidecar=os.path.isfile(item.path + SIDECAR_SUFFIX),
+            original_path=original.path,
+            original_location="library" if original.location == LIBRARY else "inbox",
+            kind="exact" if member.kind == EXACT else "perceptual",
+            distance=member.distance,
         )
+        for member, item, original in rows
+    ]
     return DuplicateMovePreview(items=items, fingerprint=_fingerprint(items))
 
 
+def list_groups(
+    session: Session, config: AppConfig, offset: int, limit: int
+) -> DuplicateGroupsPage:
+    """Os grupos em ordem de caminho da referência, `limit` por vez a partir de `offset`."""
+    inbox = config.paths.inbox
+    last_round = session.scalars(select(DuplicateRound)).first()
+    reference = aliased(DuplicateMember)
+    total = session.scalar(select(func.count()).select_from(DuplicateGroup)) or 0
+    page = session.execute(
+        select(DuplicateGroup.id, DuplicateGroup.key)
+        .join(reference, (reference.group_id == DuplicateGroup.id) & (reference.role == REFERENCE))
+        .order_by(reference.path)
+        .offset(offset)
+        .limit(limit)
+    ).all()
+    group_ids = [group_id for group_id, _ in page]
+    members = session.scalars(
+        select(DuplicateMember).where(DuplicateMember.group_id.in_(group_ids))
+    ).all()
+    items = {
+        item.id: item
+        for item in session.scalars(
+            select(InventoryItem).where(
+                InventoryItem.id.in_([m.item_id for m in members if m.item_id is not None])
+            )
+        )
+    }
+    library = {
+        row.path: row
+        for row in session.scalars(
+            select(LibraryHash).where(
+                LibraryHash.path.in_([m.path for m in members if m.item_id is None])
+            )
+        )
+    }
+
+    def describe(member: DuplicateMember) -> GroupMemberInfo:
+        item = items.get(member.item_id) if member.item_id is not None else None
+        cached = library.get(member.path)
+        is_reference = member.role == REFERENCE
+        if item is not None:
+            size, width, height, taken_at = item.size, item.width, item.height, item.taken_at
+        elif cached is not None:
+            size, width, height = cached.size, cached.width, cached.height
+            taken_at = datetime.fromtimestamp(cached.mtime_ns / NANOSECONDS)
+        else:
+            size, width, height, taken_at = 0, None, None, None
+        return GroupMemberInfo(
+            member_id=member.id,
+            item_id=member.item_id,
+            path=member.path,
+            relative_path=relative_to_inbox(member.path, inbox)
+            if member.location == INBOX
+            else member.path,
+            location="library" if member.location == LIBRARY else "inbox",
+            media_kind=media_kind(member.path),
+            role=cast(Literal["reference", "copy", "protected"], member.role),
+            width=width,
+            height=height,
+            size=size,
+            taken_at=taken_at,
+            has_sidecar=member.location == INBOX and os.path.isfile(member.path + SIDECAR_SUFFIX),
+            similarity=None if is_reference else similarity_percent(member.kind, member.distance),
+            match=None if is_reference else ("identical" if member.kind == EXACT else "similar"),
+        )
+
+    by_group: dict[int, list[DuplicateMember]] = {group_id: [] for group_id in group_ids}
+    for member in members:
+        by_group[member.group_id].append(member)
+    groups = []
+    for group_id, key in page:
+        # A referência primeiro; as outras, em ordem de caminho.
+        ordered = sorted(by_group[group_id], key=lambda m: (m.role != REFERENCE, m.path))
+        groups.append(
+            DuplicateGroupInfo(
+                key=key,
+                reference_locked=any(m.location == LIBRARY for m in ordered),
+                members=[describe(member) for member in ordered],
+            )
+        )
+    return DuplicateGroupsPage(
+        total=total,
+        searched=last_round is not None,
+        library_compared=last_round is not None and last_round.library_compared,
+        groups=groups,
+    )
+
+
 def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
-    """O item que estava na prévia e não foi marcado perde a marca e vira mantido, com o hash de
-    conteúdo de agora."""
+    """A cópia que estava na prévia e não foi marcada vira mantida, com o hash de conteúdo de
+    agora: segue o fluxo comum e fica protegida no grupo."""
     if not item_ids:
         return
     with database.session() as session:
@@ -119,7 +280,12 @@ def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
                 existing[item_id].content_hash = content_hash
             else:
                 session.add(KeptDuplicate(item_id=item_id, content_hash=content_hash))
-        session.execute(delete(DuplicateMark).where(DuplicateMark.item_id.in_(item_ids)))
+        session.execute(
+            update(DuplicateMember)
+            .where(DuplicateMember.item_id.in_(item_ids), DuplicateMember.role == COPY)
+            .values(role=PROTECTED)
+        )
+        prune_groups(session)
         session.commit()
 
 

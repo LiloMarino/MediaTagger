@@ -43,6 +43,7 @@ export function formatDateTimeShort(value: string) {
   return DATE_TIME_SHORT.format(new Date(value))
 }
 
+const BYTES_PER_KB = 1024
 const BYTES_PER_MB = 1024 ** 2
 const BYTES_PER_GB = 1024 ** 3
 const DECIMAL = new Intl.NumberFormat('pt-BR', {
@@ -50,9 +51,10 @@ const DECIMAL = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 })
 
-// "1,4 GB"; abaixo de 1 GB o tamanho vem em MB inteiros: "850 MB".
+// "1,4 GB"; abaixo de 1 GB o tamanho vem em MB inteiros: "850 MB"; abaixo de 1 MB, em KB: "263 KB".
 export function formatSize(bytes: number) {
   if (bytes >= BYTES_PER_GB) return `${DECIMAL.format(bytes / BYTES_PER_GB)} GB`
+  if (bytes < BYTES_PER_MB) return `${formatNumber(Math.round(bytes / BYTES_PER_KB))} KB`
   return `${formatNumber(Math.round(bytes / BYTES_PER_MB))} MB`
 }
 

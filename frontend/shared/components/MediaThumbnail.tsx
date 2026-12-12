@@ -1,3 +1,4 @@
+import { cn } from 'cn'
 import { FilmIcon, ImageOffIcon } from 'lucide-react'
 import { useState } from 'react'
 
@@ -8,17 +9,31 @@ type MediaThumbnailProps = {
   src: string | null
   video: boolean
   caption: string
+  // A dica da legenda, para quando ela mostra só parte do que identifica a mídia.
+  captionTitle?: string
   selected?: boolean
+  className?: string
 }
 
 // A miniatura de uma mídia na moldura, com a legenda embaixo; vídeo e miniatura que não carrega
 // mostram um marcador no lugar.
-export function MediaThumbnail({ src, video, caption, selected }: MediaThumbnailProps) {
+export function MediaThumbnail({
+  src,
+  video,
+  caption,
+  captionTitle,
+  selected,
+  className,
+}: MediaThumbnailProps) {
   const [failed, setFailed] = useState(false)
   const showImage = src !== null && !video && !failed
 
   return (
-    <PhotoMount className="w-32 shrink-0" selected={selected} caption={caption}>
+    <PhotoMount
+      className={cn('w-32 shrink-0', className)}
+      selected={selected}
+      caption={captionTitle ? <span title={captionTitle}>{caption}</span> : caption}
+    >
       {showImage ? (
         <img
           src={src}

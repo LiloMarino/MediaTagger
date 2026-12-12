@@ -1,4 +1,5 @@
-"""Rotas de tirar duplicatas para a lixeira, sob `/api/duplicates` (D7: prévia e execução)."""
+"""Rotas das duplicatas, sob `/api/duplicates`: a busca de novo, os grupos, a troca de referência
+e tirar as cópias para a lixeira (D7: prévia e execução)."""
 
 import os
 from typing import Annotated
@@ -6,20 +7,30 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400, preview_changed_response
-from ..inventory.models import DuplicateMark
-from ..inventory.thumbnails import original_thumbnail
-from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
+from ..inventory.duplicates import (
+    INBOX,
+    PHASE_DUPLICATES,
+    GroupNotFound,
+    ReferenceNotAllowed,
+    change_reference,
+    has_library_cache,
+    refresh_groups,
+)
+from ..inventory.models import DuplicateMember
+from ..inventory.thumbnails import original_thumbnail, thumbnail_path
+from ..jobs import JobContext, JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal
 from ..media import MediaError
 from ..mediafiles import media_kind
 from ..state import StateDatabase
 from .service import (
+    DuplicateGroupsPage,
     DuplicateMovePreview,
     DuplicatesPreviewChanged,
     build_preview,
+    list_groups,
     make_move_work,
 )
 
@@ -27,6 +38,14 @@ router = APIRouter(prefix="/api/duplicates", generate_unique_id_function=lambda 
 
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
+
+
+GROUPS_PAGE_LIMIT = 50
+
+
+class ChangeReferenceRequest(BaseModel):
+    # A cópia da entrada que passa a ser a referência do grupo.
+    item_id: int
 
 
 class MoveDuplicatesRequest(BaseModel):
@@ -92,19 +111,83 @@ def move_duplicates(
         return preview_changed_response(changed)
 
 
-@router.get("/items/{item_id}/original-thumbnail", response_class=FileResponse)
-def get_original_thumbnail(item_id: int, database: Database) -> FileResponse:
-    """A miniatura do original de uma marca existente: o caminho vem da marca, não da requisição."""
+@router.post("/search", response_model=JobInfo)
+def search_duplicates(jobs: Jobs, database: Database) -> JobInfo:
+    """Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache (da
+    entrada e da Biblioteca), em segundo plano. Uma busca que ainda espera na fila é a mesma."""
+
+    # A configuração é a de quando a busca começa, não a de quando foi pedida.
+    def prepare() -> Prepared:
+        config = load_config_or_400()
+        inbox = config.paths.inbox.strip()
+        if not inbox:
+            raise HTTPException(
+                status_code=400, detail="Escolha a pasta de entrada na tela Entrada."
+            )
+        with database.session() as session:
+            compare_library = bool(config.digikam.database.strip()) and has_library_cache(session)
+
+        def work(context: JobContext) -> None:
+            refresh_groups(
+                database, inbox, config.duplicates.phash_limit, compare_library=compare_library
+            )
+            context.advance(1)
+
+        return Prepared(total=1, work=work, phase=PHASE_DUPLICATES)
+
+    return jobs.submit("find_duplicates", prepare, dedupe_key="find_duplicates")
+
+
+@router.get("/groups")
+def get_duplicate_groups(
+    database: Database, offset: int = 0, limit: int = GROUPS_PAGE_LIMIT
+) -> DuplicateGroupsPage:
+    """Os grupos de duplicatas da última busca, uma página por vez."""
+    config = load_config_or_400()
     with database.session() as session:
-        original = session.scalars(
-            select(DuplicateMark.original_path).where(DuplicateMark.item_id == item_id)
-        ).first()
-    if original is None:
-        raise HTTPException(status_code=404, detail="Não há marca de duplicata para este item.")
-    if media_kind(original) != "photo":
-        raise HTTPException(status_code=404, detail="O original não é uma foto.")
+        return list_groups(session, config, max(offset, 0), min(max(limit, 1), GROUPS_PAGE_LIMIT))
+
+
+@router.post("/groups/{key}/reference", status_code=204)
+def set_group_reference(
+    key: str, request: ChangeReferenceRequest, jobs: Jobs, database: Database
+) -> None:
+    """Troca a cópia que fica num grupo sem mídia da Biblioteca. A escolha sobrevive a uma nova
+    busca enquanto o grupo tiver as mesmas cópias."""
+    if jobs.current() is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Espere a tarefa em andamento terminar para trocar a referência.",
+        )
+    config = load_config_or_400()
     try:
-        path = original_thumbnail(os.path.normpath(original))
+        change_reference(database, config.paths.inbox, key, request.item_id)
+    except GroupNotFound as error:
+        raise HTTPException(
+            status_code=404, detail="O grupo mudou: abra a lista de novo."
+        ) from error
+    except ReferenceNotAllowed as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get("/members/{member_id}/thumbnail", response_class=FileResponse)
+def get_member_thumbnail(member_id: int, database: Database) -> FileResponse:
+    """A miniatura de uma mídia do grupo: o caminho vem do registro dela, não da requisição."""
+    with database.session() as session:
+        member = session.get(DuplicateMember, member_id)
+        found = None if member is None else (member.item_id, member.path, member.location)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Não há mídia de grupo com este id.")
+    item_id, member_path, location = found
+    if media_kind(member_path) != "photo":
+        raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+    if location == INBOX and item_id is not None:
+        path = thumbnail_path(item_id)
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="Miniatura não encontrada.")
+        return FileResponse(path, media_type="image/webp")
+    try:
+        path = original_thumbnail(os.path.normpath(member_path))
     except (OSError, MediaError) as error:
-        raise HTTPException(status_code=404, detail="Não foi possível ler o original.") from error
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
     return FileResponse(path, media_type="image/webp")

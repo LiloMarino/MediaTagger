@@ -8,11 +8,11 @@ from sqlalchemy import select
 
 from backend.classification.models import ClassificationResult, Event, EventMember
 from backend.config import EventsConfig, load_config, save_config
-from backend.inventory.models import DuplicateMark, InventoryItem
+from backend.inventory.models import InventoryItem
 from backend.review.models import EventReview, PhotoReview
 from backend.review.service import ReviewOutcome, review_outcome
 from backend.state import StateDatabase, utc_now
-from helpers import ORIGIN, add_tag, digikam_connection
+from helpers import ORIGIN, add_duplicate_mark, add_tag, digikam_connection
 from test_classification_batch import NATAL, Inbox, database_of
 
 SUMMARY = "/api/review/summary"
@@ -189,14 +189,13 @@ def test_a_marked_duplicate_stays_out_and_an_unmarked_one_enters(review: Review)
     kept = review.photo("a.jpg")
     marked = review.photo("b.jpg")
     with review.database.session() as session:
-        session.add(
-            DuplicateMark(
-                item_id=marked,
-                original_path="x.jpg",
-                original_location="inbox",
-                kind="exact",
-                distance=0,
-            )
+        add_duplicate_mark(
+            session,
+            item_id=marked,
+            original_path="x.jpg",
+            original_location="inbox",
+            kind="exact",
+            distance=0,
         )
         session.commit()
 

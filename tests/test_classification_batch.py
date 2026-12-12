@@ -20,12 +20,13 @@ from backend.config import (
     load_config,
     save_config,
 )
-from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
+from backend.inventory.models import InventoryItem, KeptDuplicate
 from backend.jobs import Job, JobRunner
 from backend.llm import NONE_OF_THESE
 from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
+    add_duplicate_mark,
     add_tag,
     blocked_until,
     create_digikam_db,
@@ -159,14 +160,13 @@ def test_the_queue_skips_marked_duplicates_failed_files_videos_and_missing_but_k
     inbox.add(database, "sumiu.jpg", missing=True)
     kept = inbox.add(database, "mantida.jpg")
     with database.session() as session:
-        session.add(
-            DuplicateMark(
-                item_id=marked,
-                original_path="x",
-                original_location="library",
-                kind="exact",
-                distance=0,
-            )
+        add_duplicate_mark(
+            session,
+            item_id=marked,
+            original_path="x",
+            original_location="library",
+            kind="exact",
+            distance=0,
         )
         session.add(KeptDuplicate(item_id=kept, content_hash="hash-7"))
         session.commit()
@@ -695,14 +695,13 @@ def test_the_summary_counts_each_answer_and_warns_about_marked_duplicates(
         inbox.add(database, name)
     marked = inbox.add(database, "marcada.jpg")
     with database.session() as session:
-        session.add(
-            DuplicateMark(
-                item_id=marked,
-                original_path="x",
-                original_location="library",
-                kind="exact",
-                distance=0,
-            )
+        add_duplicate_mark(
+            session,
+            item_id=marked,
+            original_path="x",
+            original_location="library",
+            kind="exact",
+            distance=0,
         )
         session.commit()
 

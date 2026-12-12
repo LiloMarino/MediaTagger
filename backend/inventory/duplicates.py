@@ -1,18 +1,29 @@
-"""A fase "Duplicatas": marca, entre as mídias da entrada, as que repetem uma da Biblioteca ou
-outra da própria entrada. Nada é movido nem apagado: o resultado são só as marcas."""
+"""A fase "Duplicatas": reúne, entre as mídias da entrada e da Biblioteca, os grupos de cópias
+(mesmo conteúdo, ou pHash dentro da tolerância e confirmado nas miniaturas) e guarda cada grupo com
+a sua referência. Nada é movido nem apagado: o resultado são só as marcas."""
 
+import hashlib
 import os
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, Select, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..state import StateDatabase, utc_now
-from .models import DuplicateMark, DuplicateRound, InventoryItem, KeptDuplicate, LibraryHash
+from .models import (
+    DuplicateGroup,
+    DuplicateMember,
+    DuplicateReference,
+    DuplicateRound,
+    InventoryItem,
+    KeptDuplicate,
+    LibraryHash,
+)
 from .similarity import ThumbnailComparer
 from .thumbnails import original_thumbnail_path, thumbnail_path
 
@@ -20,28 +31,38 @@ PHASE_DUPLICATES = "Duplicatas"
 # Quantas comparações de pHash entram numa matriz de uma vez: poucos MB, mesmo com dezenas de
 # milhares de fotos na Biblioteca.
 MATRIX_CELLS = 4_000_000
+PHASH_BITS = 64
+NANOSECONDS = 1_000_000_000
 
 LIBRARY = "library"
 INBOX = "inbox"
 EXACT = "exact"
 PERCEPTUAL = "perceptual"
+REFERENCE = "reference"
+COPY = "copy"
+PROTECTED = "protected"
+
+Role = Literal["reference", "copy", "protected"]
 
 
 class DuplicateSummary(BaseModel):
-    """As marcas da última rodada completa."""
+    """As cópias marcadas na última busca completa."""
 
+    # Grupos com ao menos uma cópia que pode sair, e quantas cópias são.
+    groups: int
+    copies: int
     exact_in_library: int
     exact_in_inbox: int
     perceptual: int
     # Mídias da entrada com hash de conteúdo que não foram marcadas.
     new: int
-    # A rodada comparou a entrada com a Biblioteca; sem o banco do digiKam, só a entrada entre si.
+    # A busca comparou a entrada com a Biblioteca; sem o banco do digiKam, só a entrada entre si.
     library_compared: bool
 
 
 @dataclass(frozen=True)
 class MediaRecord:
-    """Uma mídia (da entrada ou da Biblioteca) com a impressão digital que as marcas comparam."""
+    """Uma mídia (da entrada ou da Biblioteca) com a impressão digital que os grupos comparam."""
 
     # O id do item no inventário; `None` na Biblioteca.
     item_id: int | None
@@ -53,6 +74,9 @@ class MediaRecord:
     height: int
     # A miniatura que confere o par; `None` quando a mídia não tem.
     thumbnail: Path | None = None
+    size: int = 0
+    # Quando a mídia foi feita, em segundos: a data de captura do EXIF e, sem ela, o mtime.
+    captured: float = 0.0
 
 
 # Decide se um par que o pHash apontou é mesmo a mesma foto.
@@ -60,12 +84,23 @@ Confirm = Callable[[MediaRecord, MediaRecord], bool]
 
 
 @dataclass(frozen=True)
-class Mark:
-    item_id: int
-    original_path: str
-    original_location: str
+class GroupMember:
+    record: MediaRecord
+    role: Role
+    # Em relação à referência; a própria referência é exata com distância 0.
     kind: str
     distance: int
+
+    @property
+    def location(self) -> str:
+        return INBOX if self.record.item_id is not None else LIBRARY
+
+
+@dataclass(frozen=True)
+class FoundGroup:
+    key: str
+    # A referência primeiro, depois as outras cópias na ordem de caminho.
+    members: tuple[GroupMember, ...]
 
 
 def _hash_array(records: Sequence[MediaRecord]) -> np.ndarray:
@@ -77,118 +112,154 @@ def _row_block(columns: int) -> int:
     return max(1, MATRIX_CELLS // max(columns, 1))
 
 
-def _neighbors(
-    candidates: np.ndarray, targets: np.ndarray, limit: int
-) -> list[list[tuple[int, int]]]:
-    """Para cada candidato, os alvos (índice e distância de Hamming) até o limite, do mais
-    próximo ao mais distante. No empate, vale o primeiro alvo."""
-    found: list[list[tuple[int, int]]] = []
-    if len(targets) == 0:
-        return [[] for _ in candidates]
-    block = _row_block(len(targets))
-    for start in range(0, len(candidates), block):
-        chunk = candidates[start : start + block]
+def hamming(first: str, second: str) -> int:
+    return (int(first, 16) ^ int(second, 16)).bit_count()
+
+
+def group_key(paths: Sequence[str]) -> str:
+    """A identidade de um grupo: o mesmo conjunto de caminhos dá a mesma chave."""
+    return hashlib.sha256("\n".join(sorted(paths)).encode()).hexdigest()
+
+
+class _Components:
+    """Os componentes conexos dos pares marcados (união e busca)."""
+
+    def __init__(self, size: int) -> None:
+        self._parent = list(range(size))
+
+    def find(self, index: int) -> int:
+        while self._parent[index] != index:
+            self._parent[index] = self._parent[self._parent[index]]
+            index = self._parent[index]
+        return index
+
+    def union(self, first: int, second: int) -> None:
+        self._parent[self.find(first)] = self.find(second)
+
+
+def _link_by_content(nodes: Sequence[MediaRecord], components: _Components) -> None:
+    """Mesmo hash de conteúdo, mesmo grupo."""
+    first_of_hash: dict[str, int] = {}
+    for index, node in enumerate(nodes):
+        components.union(first_of_hash.setdefault(node.content_hash, index), index)
+
+
+def _link_by_phash(
+    nodes: Sequence[MediaRecord],
+    inbox_count: int,
+    limit: int,
+    confirm: Confirm,
+    components: _Components,
+) -> None:
+    """Cada foto da entrada se liga às fotos (da entrada e da Biblioteca) até o limite de pHash
+    que a conferência das miniaturas aceita. Só a ligação entre componentes ainda separados
+    precisa da conferência: o par dentro de um grupo já não muda o resultado."""
+    photos = [index for index, node in enumerate(nodes) if node.kind == "photo" and node.phash]
+    inbox_photos = [index for index in photos if index < inbox_count]
+    if not inbox_photos:
+        return
+    hashes = _hash_array([nodes[index] for index in photos])
+    inbox_hashes = hashes[: len(inbox_photos)]
+    block = _row_block(len(photos))
+    for start in range(0, len(inbox_photos), block):
+        chunk = inbox_hashes[start : start + block]
         # O XOR deixa 1 nos bits que diferem; contá-los dá a distância de Hamming.
-        distances = np.bitwise_count(chunk[:, None] ^ targets[None, :])
-        for row in distances:
-            near = np.flatnonzero(row <= limit)
-            ordered = near[np.argsort(row[near], kind="stable")]
-            found.append([(int(index), int(row[index])) for index in ordered])
-    return found
-
-
-def _mark_perceptual_in_inbox(
-    pool: Sequence[MediaRecord], limit: int, kept: frozenset[int], confirm: Confirm
-) -> list[tuple[MediaRecord, MediaRecord, int]]:
-    """Cada foto aponta para o primeiro vizinho confirmado (distância até o limite) na ordem de
-    resolução, da maior para a menor, e no empate de caminho. O vizinho só vale se está à frente
-    da foto nessa ordem; a foto sem nenhum fica como original. A foto mantida (`kept`) entra no
-    `pool` como possível original, mas não é marcada."""
-    hashes = _hash_array(pool)
-    order = sorted(range(len(pool)), key=lambda i: (-pool[i].width * pool[i].height, pool[i].path))
-    rank = np.empty(len(pool), dtype=np.int64)
-    rank[order] = np.arange(len(pool))
-
-    pairs: list[tuple[MediaRecord, MediaRecord, int]] = []
-    block = _row_block(len(pool))
-    for start in range(0, len(pool), block):
-        chunk = hashes[start : start + block]
         distances = np.bitwise_count(chunk[:, None] ^ hashes[None, :])
-        # Vizinho é quem está dentro do limite e à frente da foto na ordem (o `rank` menor).
-        ahead = rank[None, :] < rank[start : start + len(chunk), None]
-        near = (distances <= limit) & ahead
-        for row in np.flatnonzero(near.any(axis=1)):
-            index = start + int(row)
-            if pool[index].item_id in kept:
-                continue
-            neighbors = np.flatnonzero(near[row])
-            for neighbor in neighbors[np.argsort(rank[neighbors])]:
-                if confirm(pool[index], pool[int(neighbor)]):
-                    pairs.append((pool[index], pool[int(neighbor)], int(distances[row, neighbor])))
-                    break
-    return pairs
+        near = distances <= limit
+        # O par entre duas fotos da entrada entra uma vez só: o lado de índice maior.
+        near &= np.arange(len(photos))[None, :] > np.arange(start, start + len(chunk))[:, None]
+        for row, column in np.argwhere(near):
+            first_index = inbox_photos[start + int(row)]
+            second_index = photos[int(column)]
+            if components.find(first_index) != components.find(second_index) and confirm(
+                nodes[first_index], nodes[second_index]
+            ):
+                components.union(first_index, second_index)
 
 
-def compute_marks(
+def _reference_order(record: MediaRecord) -> tuple[int, int, float, str]:
+    """A cópia que fica vem primeiro: maior resolução, maior arquivo, mais antiga, caminho."""
+    return (-record.width * record.height, -record.size, record.captured, record.path)
+
+
+def _choose_reference(
+    members: Sequence[MediaRecord], key: str, chosen: Mapping[str, str]
+) -> MediaRecord:
+    """A da Biblioteca, quando o grupo tem uma; senão a escolha da pessoa, se ainda vale, ou a
+    primeira pelo critério."""
+    in_library = [record for record in members if record.item_id is None]
+    if in_library:
+        return min(in_library, key=_reference_order)
+    in_inbox = {record.path: record for record in members}
+    return in_inbox.get(chosen.get(key, ""), min(members, key=_reference_order))
+
+
+def _describe(reference: MediaRecord, record: MediaRecord) -> tuple[str, int]:
+    """O tipo e a distância de uma cópia em relação à referência."""
+    if record.content_hash == reference.content_hash:
+        return EXACT, 0
+    if record.phash is None or reference.phash is None:
+        return PERCEPTUAL, PHASH_BITS
+    return PERCEPTUAL, hamming(record.phash, reference.phash)
+
+
+def assemble_group(
+    members: Sequence[MediaRecord], kept: frozenset[int], chosen: Mapping[str, str]
+) -> FoundGroup | None:
+    """O grupo de um conjunto já ligado de mídias: a referência, o papel e a semelhança de cada
+    uma. `None` quando nenhuma cópia da entrada pode sair."""
+    key = group_key([record.path for record in members])
+    reference = _choose_reference(members, key, chosen)
+    found: list[GroupMember] = []
+    for record in sorted(members, key=lambda record: record.path):
+        if record is reference:
+            continue
+        kind, distance = _describe(reference, record)
+        protected = record.item_id is None or record.item_id in kept
+        found.append(GroupMember(record, PROTECTED if protected else COPY, kind, distance))
+    if all(member.role != COPY for member in found):
+        return None
+    return FoundGroup(key, (GroupMember(reference, REFERENCE, EXACT, 0), *found))
+
+
+def compute_groups(
     inbox: Sequence[MediaRecord],
     library: Sequence[MediaRecord],
     limit: int,
     confirm: Confirm,
     kept: frozenset[int] = frozenset(),
-) -> list[Mark]:
-    """O original é sempre o da Biblioteca; dentro da entrada, o primeiro na ordem de caminho
-    (exata) ou o de maior resolução (perceptual). As exatas vêm antes das perceptuais, e a
-    perceptual só olha fotos que ainda não têm marca. O pHash até o limite aponta os candidatos
-    e `confirm` decide: vale o primeiro candidato que passa, e a distância gravada é a do pHash.
-    A mídia mantida (`kept`, os ids dos itens) nunca é marcada e segue valendo como original de
-    outra."""
+    chosen: Mapping[str, str] | None = None,
+) -> list[FoundGroup]:
+    """Os grupos são os componentes conexos dos pares: conteúdo igual (exata) ou pHash até o
+    `limit` com a conferência de `confirm` (perceptual). O grupo só existe se tem ao menos uma
+    cópia da entrada que pode sair: a da Biblioteca e a mídia mantida (`kept`, os ids dos itens)
+    nunca saem. A referência é a da Biblioteca, quando há; senão a escolha da pessoa em `chosen`
+    (chave do grupo para o caminho), se vale, ou a primeira pelo critério de resolução, tamanho e
+    idade."""
+    chosen = chosen or {}
     inbox = sorted(inbox, key=lambda record: record.path)
     library = sorted(library, key=lambda record: record.path)
-    marks: dict[str, Mark] = {}
+    nodes = [*inbox, *library]
+    components = _Components(len(nodes))
+    _link_by_content(nodes, components)
+    _link_by_phash(nodes, len(inbox), limit, confirm, components)
 
-    def mark(record: MediaRecord, original: MediaRecord, location: str, kind: str, d: int) -> None:
-        assert record.item_id is not None
-        if record.item_id in kept:
-            return
-        marks[record.path] = Mark(record.item_id, original.path, location, kind, d)
+    by_root: dict[int, list[MediaRecord]] = {}
+    for index, node in enumerate(nodes):
+        by_root.setdefault(components.find(index), []).append(node)
 
-    # Exata contra a Biblioteca: o mesmo hash de conteúdo.
-    library_by_hash: dict[str, MediaRecord] = {}
-    for original in library:
-        library_by_hash.setdefault(original.content_hash, original)
-    for record in inbox:
-        if (original := library_by_hash.get(record.content_hash)) is not None:
-            mark(record, original, LIBRARY, EXACT, 0)
-
-    # Exata dentro da entrada: o primeiro do grupo fica como original.
-    first_of_hash: dict[str, MediaRecord] = {}
-    for record in inbox:
-        if record.path in marks:
-            continue
-        original = first_of_hash.setdefault(record.content_hash, record)
-        if original is not record:
-            mark(record, original, INBOX, EXACT, 0)
-
-    # Perceptual contra a Biblioteca: a foto mais próxima, entre as que a conferência aceita.
-    photos = [r for r in inbox if r.kind == "photo" and r.phash and r.path not in marks]
-    library_photos = [r for r in library if r.kind == "photo" and r.phash]
-    candidates = [r for r in photos if r.item_id not in kept]
-    neighbors = _neighbors(_hash_array(candidates), _hash_array(library_photos), limit)
-    for record, near in zip(candidates, neighbors, strict=True):
-        for index, distance in near:
-            if confirm(record, library_photos[index]):
-                mark(record, library_photos[index], LIBRARY, PERCEPTUAL, distance)
-                break
-
-    # Perceptual dentro da entrada: só as fotos que seguem sem marca.
-    pool = [record for record in photos if record.path not in marks]
-    for record, original, distance in _mark_perceptual_in_inbox(pool, limit, kept, confirm):
-        mark(record, original, INBOX, PERCEPTUAL, distance)
-    return list(marks.values())
+    groups: list[FoundGroup] = []
+    for members in by_root.values():
+        if len(members) >= 2 and (found := assemble_group(members, kept, chosen)) is not None:
+            groups.append(found)
+    return sorted(groups, key=lambda group: group.members[0].record.path)
 
 
-def _inbox_records(session: Session, inbox: str) -> list[MediaRecord]:
+def _inbox_records(
+    session: Session, inbox: str, item_ids: Sequence[int] | None = None
+) -> list[MediaRecord]:
     prefix = os.path.join(os.path.normpath(inbox), "")
+    filters = [] if item_ids is None else [InventoryItem.id.in_(item_ids)]
     rows = session.execute(
         select(
             InventoryItem.id,
@@ -199,11 +270,16 @@ def _inbox_records(session: Session, inbox: str) -> list[MediaRecord]:
             InventoryItem.width,
             InventoryItem.height,
             InventoryItem.has_thumbnail,
+            InventoryItem.size,
+            InventoryItem.mtime_ns,
+            InventoryItem.taken_at,
+            InventoryItem.date_source,
         ).where(
             InventoryItem.path.startswith(prefix, autoescape=True),
             InventoryItem.missing.is_(False),
             InventoryItem.kind.in_(("photo", "video")),
             InventoryItem.content_hash.is_not(None),
+            *filters,
         )
     )
     return [
@@ -216,13 +292,30 @@ def _inbox_records(session: Session, inbox: str) -> list[MediaRecord]:
             width or 0,
             height or 0,
             thumbnail_path(item_id) if has_thumbnail else None,
+            size,
+            # A data de captura do EXIF; sem ela, o mtime.
+            taken_at.timestamp() if date_source == "exif" and taken_at else mtime_ns / NANOSECONDS,
         )
-        for item_id, path, kind, content_hash, phash, width, height, has_thumbnail in rows
+        for (
+            item_id,
+            path,
+            kind,
+            content_hash,
+            phash,
+            width,
+            height,
+            has_thumbnail,
+            size,
+            mtime_ns,
+            taken_at,
+            date_source,
+        ) in rows
         if content_hash is not None
     ]
 
 
-def _library_records(session: Session, paths: frozenset[str]) -> list[MediaRecord]:
+def _library_records(session: Session, paths: frozenset[str] | None) -> list[MediaRecord]:
+    """As mídias da Biblioteca no cache; com `paths`, só as que a última leitura dela encontrou."""
     rows = session.execute(
         select(
             LibraryHash.path,
@@ -245,10 +338,23 @@ def _library_records(session: Session, paths: frozenset[str]) -> list[MediaRecor
             width or 0,
             height or 0,
             original_thumbnail_path(path, size, mtime_ns),
+            size,
+            mtime_ns / NANOSECONDS,
         )
         for path, kind, content_hash, phash, width, height, size, mtime_ns in rows
-        if content_hash is not None and path in paths
+        if content_hash is not None and (paths is None or path in paths)
     ]
+
+
+def has_library_cache(session: Session) -> bool:
+    return (
+        session.scalar(
+            select(func.count())
+            .select_from(LibraryHash)
+            .where(LibraryHash.content_hash.is_not(None))
+        )
+        or 0
+    ) > 0
 
 
 def _kept_item_ids(session: Session) -> frozenset[int]:
@@ -262,49 +368,147 @@ def _kept_item_ids(session: Session) -> frozenset[int]:
     )
 
 
-def refresh_marks(
-    database: StateDatabase, inbox: str, library_paths: frozenset[str] | None, limit: int
+def refresh_groups(
+    database: StateDatabase,
+    inbox: str,
+    limit: int,
+    *,
+    compare_library: bool,
+    library_paths: frozenset[str] | None = None,
+    comparer: ThumbnailComparer | None = None,
 ) -> None:
-    """Recalcula as marcas do zero e troca as da rodada anterior numa transação só. Sem
-    `library_paths` (banco do digiKam não configurado), a comparação é só dentro da entrada."""
+    """Recalcula os grupos do zero e troca os da busca anterior numa transação só. Sem
+    `compare_library` (banco do digiKam não configurado), a comparação é só dentro da entrada. Os
+    hashes vêm do cache do inventário e da Biblioteca: nenhuma mídia é lida, e as miniaturas são as
+    do cache. A referência que a pessoa escolheu segue valendo nos grupos que mantêm as mesmas
+    cópias."""
+    comparer = comparer or ThumbnailComparer()
     with database.session() as session:
         inbox_records = _inbox_records(session, inbox)
-        library_records = [] if library_paths is None else _library_records(session, library_paths)
-        comparer = ThumbnailComparer()
-        marks = compute_marks(
+        library_records = _library_records(session, library_paths) if compare_library else []
+        chosen = {
+            key: path
+            for key, path in session.execute(
+                select(DuplicateReference.group_key, DuplicateReference.path)
+            )
+        }
+        groups = compute_groups(
             inbox_records,
             library_records,
             limit,
             lambda first, second: comparer.confirms(first.thumbnail, second.thumbnail),
             _kept_item_ids(session),
+            chosen,
         )
-        session.execute(delete(DuplicateMark))
+        session.execute(delete(DuplicateMember))
+        session.execute(delete(DuplicateGroup))
         session.execute(delete(DuplicateRound))
-        session.add_all(
-            DuplicateMark(
-                item_id=item.item_id,
-                original_path=item.original_path,
-                original_location=item.original_location,
-                kind=item.kind,
-                distance=item.distance,
+        # A escolha de um grupo que deixou de existir com aquelas cópias sai junto.
+        session.execute(
+            delete(DuplicateReference).where(
+                DuplicateReference.group_key.not_in([group.key for group in groups])
             )
-            for item in marks
         )
-        session.add(
-            DuplicateRound(library_compared=library_paths is not None, finished_at=utc_now())
-        )
+        for found in groups:
+            _add_group(session, found)
+        session.add(DuplicateRound(library_compared=compare_library, finished_at=utc_now()))
         session.commit()
 
 
+def _add_group(session: Session, found: FoundGroup) -> None:
+    group = DuplicateGroup(key=found.key)
+    session.add(group)
+    session.flush()
+    session.add_all(_members_of(group.id, found))
+
+
+def _members_of(group_id: int, found: FoundGroup) -> list[DuplicateMember]:
+    return [
+        DuplicateMember(
+            group_id=group_id,
+            item_id=member.record.item_id,
+            path=member.record.path,
+            location=member.location,
+            role=member.role,
+            kind=member.kind,
+            distance=member.distance,
+        )
+        for member in found.members
+    ]
+
+
+def prune_groups(session: Session) -> None:
+    """O grupo sem nenhuma cópia que possa sair deixa de existir."""
+    with_copy = select(DuplicateMember.group_id).where(DuplicateMember.role == COPY)
+    orphans = select(DuplicateGroup.id).where(DuplicateGroup.id.not_in(with_copy))
+    session.execute(delete(DuplicateMember).where(DuplicateMember.group_id.in_(orphans)))
+    session.execute(delete(DuplicateGroup).where(DuplicateGroup.id.in_(orphans)))
+
+
+class GroupNotFound(LookupError):
+    """O grupo (as mesmas cópias) já não existe."""
+
+
+class ReferenceNotAllowed(ValueError):
+    """A mídia escolhida não pode ser a referência do grupo."""
+
+
+def change_reference(database: StateDatabase, inbox: str, key: str, item_id: int) -> None:
+    """Troca a referência de um grupo sem Biblioteca por outra cópia da entrada, remonta o grupo
+    com os dados do inventário e guarda a escolha, que vale enquanto o grupo tiver as mesmas
+    cópias."""
+    with database.session() as session:
+        group = session.scalars(select(DuplicateGroup).where(DuplicateGroup.key == key)).first()
+        if group is None:
+            raise GroupNotFound(key)
+        members = list(
+            session.scalars(select(DuplicateMember).where(DuplicateMember.group_id == group.id))
+        )
+        if any(member.location == LIBRARY for member in members):
+            raise ReferenceNotAllowed("A referência de um grupo com mídia da Biblioteca é a dela.")
+        target = next((member for member in members if member.item_id == item_id), None)
+        if target is None:
+            raise ReferenceNotAllowed("A mídia não é uma cópia deste grupo na entrada.")
+        records = _inbox_records(session, inbox, [m.item_id for m in members if m.item_id])
+        found = assemble_group(records, _kept_item_ids(session), {key: target.path})
+        if found is None:
+            raise ReferenceNotAllowed("Com esta referência o grupo ficaria sem cópia para tirar.")
+        reference = session.scalars(
+            select(DuplicateReference).where(DuplicateReference.group_key == key)
+        ).first()
+        if reference is None:
+            session.add(DuplicateReference(group_key=key, path=target.path))
+        else:
+            reference.path = target.path
+        session.execute(delete(DuplicateMember).where(DuplicateMember.group_id == group.id))
+        session.add_all(_members_of(group.id, found))
+        session.commit()
+
+
+def marked_items() -> Select[int | None]:
+    """Os itens das cópias marcadas (as que podem sair; a referência e as protegidas não entram),
+    que a classificação deixa de fora."""
+    return select(DuplicateMember.item_id).where(
+        DuplicateMember.role == COPY, DuplicateMember.item_id.is_not(None)
+    )
+
+
 def summarize_duplicates(session: Session) -> DuplicateSummary | None:
-    """`None` enquanto nenhuma rodada completa marcou."""
+    """`None` enquanto nenhuma busca completa marcou."""
     last_round = session.scalars(select(DuplicateRound)).first()
     if last_round is None:
         return None
 
-    def count_marks(*conditions: ColumnElement[bool]) -> int:
+    with_library = select(DuplicateMember.group_id).where(DuplicateMember.location == LIBRARY)
+
+    def count_copies(*conditions: ColumnElement[bool]) -> int:
         return (
-            session.scalar(select(func.count()).select_from(DuplicateMark).where(*conditions)) or 0
+            session.scalar(
+                select(func.count())
+                .select_from(DuplicateMember)
+                .where(DuplicateMember.role == COPY, *conditions)
+            )
+            or 0
         )
 
     unmarked = session.scalar(
@@ -314,17 +518,24 @@ def summarize_duplicates(session: Session) -> DuplicateSummary | None:
             InventoryItem.missing.is_(False),
             InventoryItem.kind.in_(("photo", "video")),
             InventoryItem.content_hash.is_not(None),
-            InventoryItem.id.not_in(select(DuplicateMark.item_id)),
+            InventoryItem.id.not_in(marked_items()),
+        )
+    )
+    groups = session.scalar(
+        select(func.count(func.distinct(DuplicateMember.group_id))).where(
+            DuplicateMember.role == COPY
         )
     )
     return DuplicateSummary(
-        exact_in_library=count_marks(
-            DuplicateMark.kind == EXACT, DuplicateMark.original_location == LIBRARY
+        groups=groups or 0,
+        copies=count_copies(),
+        exact_in_library=count_copies(
+            DuplicateMember.kind == EXACT, DuplicateMember.group_id.in_(with_library)
         ),
-        exact_in_inbox=count_marks(
-            DuplicateMark.kind == EXACT, DuplicateMark.original_location == INBOX
+        exact_in_inbox=count_copies(
+            DuplicateMember.kind == EXACT, DuplicateMember.group_id.not_in(with_library)
         ),
-        perceptual=count_marks(DuplicateMark.kind == PERCEPTUAL),
+        perceptual=count_copies(DuplicateMember.kind == PERCEPTUAL),
         new=unmarked or 0,
         library_compared=last_round.library_compared,
     )

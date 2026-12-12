@@ -11,7 +11,8 @@ from sqlalchemy import ColumnElement, delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from .. import llm
-from ..inventory.models import DuplicateMark, InventoryItem
+from ..inventory.duplicates import marked_items
+from ..inventory.models import InventoryItem
 from ..inventory.service import relative_to_inbox
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
 from ..media import MediaError, prepare_image
@@ -276,9 +277,12 @@ def summarize(session: Session) -> ClassificationSummary:
     pending_duplicates = (
         session.scalar(
             select(func.count())
-            .select_from(DuplicateMark)
-            .join(InventoryItem, InventoryItem.id == DuplicateMark.item_id)
-            .where(InventoryItem.kind == "photo", InventoryItem.missing.is_(False))
+            .select_from(InventoryItem)
+            .where(
+                InventoryItem.kind == "photo",
+                InventoryItem.missing.is_(False),
+                InventoryItem.id.in_(marked_items()),
+            )
         )
         or 0
     )

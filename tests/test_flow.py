@@ -3,9 +3,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.inventory.models import DuplicateMark, DuplicateRound
+from backend.inventory.models import DuplicateRound
 from backend.jobs import Job
 from backend.state import utc_now
+from helpers import add_duplicate_mark
 from test_move_duplicates import Env
 from test_review import PRAIA, Review, make_inbox
 from test_trash import three_in_the_trash
@@ -60,14 +61,13 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     review.act("approve", review.ids(approved))
     review.act("reject", review.ids(rejected))
     with review.database.session() as session:
-        session.add(
-            DuplicateMark(
-                item_id=marked,
-                original_path="x.jpg",
-                original_location="inbox",
-                kind="exact",
-                distance=0,
-            )
+        add_duplicate_mark(
+            session,
+            item_id=marked,
+            original_path="x.jpg",
+            original_location="inbox",
+            kind="exact",
+            distance=0,
         )
         session.add(DuplicateRound(library_compared=False, finished_at=utc_now()))
         session.commit()

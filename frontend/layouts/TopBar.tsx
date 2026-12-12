@@ -136,7 +136,7 @@ export function TopBar() {
   const { data: flow } = useFlow()
 
   return (
-    <header className="surface-bar sticky top-0 z-40 flex h-[58px] items-center gap-4 px-[18px]">
+    <header className="surface-bar sticky top-0 z-40 flex h-(--top-bar-height) items-center gap-4 px-[18px]">
       {/* Marca */}
       <NavLink
         to="/"

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from '@/shared/api/client'
 import type { JobInfo } from '@/shared/api/jobs'
@@ -6,10 +6,16 @@ import type { components } from '@/shared/api/schema'
 
 export type DuplicateMovePreview = components['schemas']['DuplicateMovePreview']
 export type DuplicateMoveItem = DuplicateMovePreview['items'][number]
+export type DuplicateGroupsPage = components['schemas']['DuplicateGroupsPage']
+export type DuplicateGroup = DuplicateGroupsPage['groups'][number]
+export type GroupMember = DuplicateGroup['members'][number]
 type DuplicatesPreviewChanged = components['schemas']['DuplicatesPreviewChanged']
 type MoveDuplicatesRequest = components['schemas']['MoveDuplicatesRequest']
+type ChangeReferenceRequest = components['schemas']['ChangeReferenceRequest']
 
 const PREVIEW_KEY = ['duplicates', 'preview']
+const GROUPS_KEY = ['duplicates', 'groups']
+const GROUPS_PAGE_SIZE = 10
 
 // A prévia é uma consulta que muda de valor só quando a execução a invalida: o foco da janela não
 // a refaz debaixo da seleção da pessoa.
@@ -20,6 +26,53 @@ export function useDuplicatesPreview(enabled: boolean) {
     enabled,
     refetchOnWindowFocus: false,
     retry: false,
+  })
+}
+
+// Os grupos vêm por página: a próxima só é pedida quando a pessoa pede.
+export function useDuplicateGroups(enabled: boolean) {
+  return useInfiniteQuery({
+    queryKey: GROUPS_KEY,
+    queryFn: ({ pageParam }) =>
+      apiFetch<DuplicateGroupsPage>(
+        `/duplicates/groups?offset=${pageParam}&limit=${GROUPS_PAGE_SIZE}`,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      const loaded = pages.reduce((sum, page) => sum + page.groups.length, 0)
+      return loaded < last.total ? loaded : undefined
+    },
+    enabled,
+    refetchOnWindowFocus: false,
+  })
+}
+
+function invalidateDuplicates(queryClient: ReturnType<typeof useQueryClient>) {
+  return Promise.all(
+    ['duplicates', 'inventory', 'jobs', 'history'].map((key) =>
+      queryClient.invalidateQueries({ queryKey: [key] }),
+    ),
+  )
+}
+
+// Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache.
+export function useSearchDuplicates() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => apiFetch<JobInfo>('/duplicates/search', { method: 'POST' }),
+    onSuccess: () => invalidateDuplicates(queryClient),
+  })
+}
+
+export function useChangeReference() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ key, ...request }: ChangeReferenceRequest & { key: string }) =>
+      apiFetch<void>(`/duplicates/groups/${encodeURIComponent(key)}/reference`, {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
+    onSuccess: () => invalidateDuplicates(queryClient),
   })
 }
 
@@ -35,12 +88,7 @@ export function useMoveDuplicates() {
   return useMutation({
     mutationFn: (request: MoveDuplicatesRequest) =>
       apiFetch<JobInfo>('/duplicates/move', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () =>
-      Promise.all(
-        ['duplicates', 'inventory', 'jobs', 'history'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
+    onSuccess: () => invalidateDuplicates(queryClient),
     onError: (error) => {
       const preview = changedPreview(error)
       if (preview) queryClient.setQueryData(PREVIEW_KEY, preview)

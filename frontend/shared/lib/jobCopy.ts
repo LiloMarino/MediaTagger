@@ -39,6 +39,14 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
     stopping: 'Parando: o inventário termina o arquivo em curso e pode ser retomado depois.',
     route: '/inventory',
   },
+  find_duplicates: {
+    title: 'Buscando duplicatas',
+    shortName: 'Duplicatas',
+    unit: 'busca',
+    running: 'A busca segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: a busca termina o que está comparando e pode ser repetida depois.',
+    route: '/duplicates',
+  },
   move_duplicates: {
     title: 'Movendo duplicatas',
     shortName: 'Duplicatas',

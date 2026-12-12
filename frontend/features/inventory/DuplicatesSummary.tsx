@@ -6,34 +6,47 @@ import { Button } from '@/shared/components/ui/button'
 import { formatCount } from '@/shared/lib/format'
 
 type DuplicatesSummaryProps = {
-  duplicates: NonNullable<InventorySummary['duplicates']>
+  // `null` enquanto nenhuma busca de duplicatas rodou.
+  duplicates: InventorySummary['duplicates']
 }
 
-// As marcas da última rodada completa: de onde vem cada duplicata e quantas mídias sobram novas.
+// Os grupos da última busca de duplicatas: quantos são, quantas cópias podem sair e de onde vêm.
 export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
+  if (duplicates === null) {
+    return (
+      <div className="mt-3 flex flex-col gap-1">
+        <p className="font-medium text-foreground">Duplicatas</p>
+        <p>Falta buscar: a busca de duplicatas ainda não rodou para esta entrada.</p>
+        <div>
+          <Button variant="outline" nativeButton={false} render={<Link to="/duplicates" />}>
+            Abrir as duplicatas
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="mt-3 flex flex-col gap-1">
       <p className="font-medium text-foreground">Duplicatas</p>
       <p>
-        {formatCount(duplicates.exact_in_library, 'exata', 'exatas')} contra a Biblioteca (mesmo
-        conteúdo).
+        {formatCount(duplicates.groups, 'grupo', 'grupos')}, com{' '}
+        {formatCount(duplicates.copies, 'cópia que pode sair', 'cópias que podem sair')}.
       </p>
       <p>
-        {formatCount(duplicates.exact_in_inbox, 'exata', 'exatas')} dentro da entrada (mesmo
-        conteúdo).
-      </p>
-      <p>
-        {formatCount(duplicates.perceptual, 'perceptual', 'perceptuais')} (a mesma foto recomprimida
-        ou reduzida).
+        {formatCount(duplicates.exact_in_library, 'idêntica', 'idênticas')} a mídia da Biblioteca e{' '}
+        {formatCount(duplicates.exact_in_inbox, 'idêntica', 'idênticas')} dentro da entrada;{' '}
+        {formatCount(duplicates.perceptual, 'parecida', 'parecidas')} (a mesma foto recomprimida ou
+        reduzida).
       </p>
       <p>
         {formatCount(duplicates.new, 'mídia sobra', 'mídias sobram')} como{' '}
         {duplicates.new === 1 ? 'nova' : 'novas'}.
       </p>
-      {duplicates.exact_in_library + duplicates.exact_in_inbox + duplicates.perceptual > 0 && (
+      {duplicates.copies > 0 && (
         <div>
           <Button variant="outline" nativeButton={false} render={<Link to="/duplicates" />}>
-            Revisar e mover as duplicatas
+            Ver os grupos de duplicatas
           </Button>
         </div>
       )}
@@ -41,7 +54,7 @@ export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
         <Alert>
           <AlertDescription>
             A comparação com a Biblioteca não aconteceu: o banco do digiKam não está configurado, e
-            as marcas valem só dentro da entrada.
+            os grupos valem só dentro da entrada.
             <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
               Abrir a Configuração
             </Button>

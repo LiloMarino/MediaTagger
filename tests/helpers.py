@@ -13,11 +13,50 @@ import httpx
 import numpy as np
 from PIL import ExifTags, Image, ImageDraw, ImageFilter
 
+from backend.inventory.models import DuplicateGroup, DuplicateMember
 from backend.jobs import JobContext, JobInfo, JobKind, JobRunner, Prepared, Work
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
 ORIGIN = {"Origin": BASE_URL}
+
+
+def add_duplicate_mark(
+    session: Any,
+    *,
+    item_id: int,
+    original_path: str,
+    original_location: str,
+    kind: str,
+    distance: int,
+) -> None:
+    """Uma cópia marcada: um grupo de dois, com a referência em `original_path` e a cópia em
+    `item_id`."""
+    group = DuplicateGroup(key=f"grupo-{item_id}")
+    session.add(group)
+    session.flush()
+    session.add_all(
+        [
+            DuplicateMember(
+                group_id=group.id,
+                item_id=None,
+                path=original_path,
+                location=original_location,
+                role="reference",
+                kind="exact",
+                distance=0,
+            ),
+            DuplicateMember(
+                group_id=group.id,
+                item_id=item_id,
+                path=f"copia-{item_id}",
+                location="inbox",
+                role="copy",
+                kind=kind,
+                distance=distance,
+            ),
+        ]
+    )
 
 
 DIGIKAM_SCHEMA = """

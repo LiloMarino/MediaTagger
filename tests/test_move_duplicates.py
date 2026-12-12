@@ -18,12 +18,19 @@ from backend.config import (
     save_config,
 )
 from backend.duplicates import service as duplicates_service
-from backend.inventory.duplicates import MediaRecord
-from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
+from backend.inventory.models import DuplicateMember, InventoryItem, KeptDuplicate
 from backend.journal import Journal, JournalOperation, JournalRun
 from backend.moves import MoveResult
-from helpers import ORIGIN, blocked_until, encode, image_bytes, scene, start_job
-from test_duplicates import Workspace, compute, run_entry, state
+from helpers import (
+    ORIGIN,
+    add_duplicate_mark,
+    blocked_until,
+    encode,
+    image_bytes,
+    scene,
+    start_job,
+)
+from test_duplicates import Workspace, run_entry, state
 
 PREVIEW = "/api/duplicates/preview"
 MOVE = "/api/duplicates/move"
@@ -129,8 +136,11 @@ def missing_by_name(client: TestClient) -> dict[str, bool]:
 
 def marked_names(client: TestClient) -> set[str]:
     with state(client).session() as session:
-        names = dict(session.query(InventoryItem.id, InventoryItem.path))
-        return {Path(names[mark.item_id]).name for mark in session.query(DuplicateMark)}
+        return {
+            Path(member.path).name
+            for member in session.query(DuplicateMember).filter_by(role="copy")
+            if member.location == "inbox"
+        }
 
 
 def operations(client: TestClient, run_id: int) -> list[JournalOperation]:
@@ -378,25 +388,6 @@ def test_the_unticked_duplicate_becomes_kept_and_returns_marked_only_if_its_cont
     assert marked_names(client) == {"z.jpg"}
 
 
-def record(path: str, item_id: int, bits: int, side: int) -> MediaRecord:
-    return MediaRecord(
-        item_id, path, "photo", f"conteudo-{path}", f"{(1 << bits) - 1:016x}", side, side
-    )
-
-
-def test_a_kept_photo_is_not_marked_but_stays_the_original_of_another() -> None:
-    # `k` fica a 3 bits de `p` e a 4 bits de `x`; `x` fica a 7 bits de `p`.
-    p, k, x = record("p.jpg", 1, 0, 300), record("k.jpg", 2, 3, 200), record("x.jpg", 3, 7, 100)
-
-    without_keep = {mark.item_id: mark.original_path for mark in compute([p, k, x], [], 4)}
-    with_keep = {
-        mark.item_id: mark.original_path for mark in compute([p, k, x], [], 4, kept=frozenset({2}))
-    }
-
-    assert without_keep == {2: "p.jpg", 3: "k.jpg"}
-    assert with_keep == {3: "k.jpg"}
-
-
 # --- desfazer com o disco em outro estado ---------------------------------------------------
 
 
@@ -559,13 +550,16 @@ def test_the_preview_and_the_move_need_only_the_inbox(make_client, env: Env) -> 
 # --- a miniatura do original ----------------------------------------------------------------
 
 
-def original_thumbnail_url(item_id: int) -> str:
-    return f"/api/duplicates/items/{item_id}/original-thumbnail"
+def member_thumbnail_url(member_id: int) -> str:
+    return f"/api/duplicates/members/{member_id}/thumbnail"
 
 
-def item_id_of(client: TestClient, name: str) -> int:
+def member_id_of(client: TestClient, name: str) -> int:
+    """O registro do grupo da mídia que termina em `name`."""
     with state(client).session() as session:
-        return next(item.id for item in session.query(InventoryItem) if item.path.endswith(name))
+        return next(
+            member.id for member in session.query(DuplicateMember) if member.path.endswith(name)
+        )
 
 
 def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
@@ -578,10 +572,10 @@ def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
     env.configure(digikam=True)
     client = make_client()
     run_entry(client)
-    item_id = item_id_of(client, "copia.jpg")
+    member_id = member_id_of(client, "original.jpg")
     original_before = (env.library / "original.jpg").stat().st_mtime_ns
 
-    response = client.get(original_thumbnail_url(item_id))
+    response = client.get(member_thumbnail_url(member_id))
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/webp"
@@ -592,7 +586,7 @@ def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
         (app_dirs / "localappdata" / "mediatagger" / "thumbnails" / "originals").glob("*")
     )
     assert len(cached) == 1
-    assert client.get(original_thumbnail_url(item_id)).status_code == 200
+    assert client.get(member_thumbnail_url(member_id)).status_code == 200
     assert (env.library / "original.jpg").stat().st_mtime_ns == original_before
     assert (env.library / "original.jpg").read_bytes() == content
 
@@ -603,7 +597,7 @@ def _orientation(value: int) -> Image.Exif:
     return exif
 
 
-def test_the_original_thumbnail_serves_only_the_original_of_an_existing_mark(
+def test_the_member_thumbnail_serves_only_members_of_an_existing_group(
     make_client, env: Env
 ) -> None:
     content = photo(1)
@@ -612,38 +606,38 @@ def test_the_original_thumbnail_serves_only_the_original_of_an_existing_mark(
     env.put("outra.jpg", photo(2))
     client = make_client()
     run_entry(client)
+    reference = member_id_of(client, "a.jpg")
+    copy = member_id_of(client, "z.jpg")
 
-    assert client.get(original_thumbnail_url(item_id_of(client, "z.jpg"))).status_code == 200
-    # `a.jpg` é original, e `outra.jpg` não é duplicata: nenhum dos dois tem marca.
-    assert client.get(original_thumbnail_url(item_id_of(client, "a.jpg"))).status_code == 404
-    assert client.get(original_thumbnail_url(item_id_of(client, "outra.jpg"))).status_code == 404
-    assert client.get(original_thumbnail_url(987654)).status_code == 404
+    # Os dois lados do grupo têm miniatura; `outra.jpg` não é duplicata e não tem registro.
+    assert client.get(member_thumbnail_url(reference)).status_code == 200
+    assert client.get(member_thumbnail_url(copy)).status_code == 200
+    assert client.get(member_thumbnail_url(987654)).status_code == 404
 
     move_all(client)
 
-    assert client.get(original_thumbnail_url(item_id_of(client, "z.jpg"))).status_code == 404
+    assert client.get(member_thumbnail_url(copy)).status_code == 404
 
 
-def test_a_video_original_has_no_thumbnail(make_client, env: Env) -> None:
+def test_a_video_member_has_no_thumbnail(make_client, env: Env) -> None:
     video = env.root / "filme.mp4"
     video.write_bytes(b"video")
     env.put("copia.jpg", image_bytes())
     client = make_client()
     run_entry(client)
-    item_id = item_id_of(client, "copia.jpg")
     with state(client).session() as session:
-        session.add(
-            DuplicateMark(
-                item_id=item_id,
-                original_path=str(video),
-                original_location="library",
-                kind="exact",
-                distance=0,
-            )
+        item_id = session.query(InventoryItem).one().id
+        add_duplicate_mark(
+            session,
+            item_id=item_id,
+            original_path=str(video),
+            original_location="library",
+            kind="exact",
+            distance=0,
         )
         session.commit()
 
-    assert client.get(original_thumbnail_url(item_id)).status_code == 404
+    assert client.get(member_thumbnail_url(member_id_of(client, "filme.mp4"))).status_code == 404
 
 
 # --- Host e Origin --------------------------------------------------------------------------
@@ -675,7 +669,7 @@ def test_the_new_mutating_routes_check_the_origin(make_client, method: str, path
         ("get", f"{RUNS}/1/report"),
         ("post", f"{RUNS}/1/undo/preview"),
         ("post", f"{RUNS}/1/undo"),
-        ("get", original_thumbnail_url(1)),
+        ("get", member_thumbnail_url(1)),
     ],
 )
 def test_the_new_routes_check_the_host(make_client, method: str, path: str) -> None:

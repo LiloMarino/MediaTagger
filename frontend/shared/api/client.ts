@@ -30,5 +30,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers: typeof init?.body === 'string' ? { 'Content-Type': 'application/json' } : undefined,
   })
   if (!response.ok) throw await readError(response)
+  // A resposta 204 não tem corpo: quem a chama espera `void`.
+  if (response.status === 204) return undefined as T
   return response.json()
 }

@@ -87,6 +87,8 @@
   --input: #dcdfda;
   --ring: #e3a008;
   --radius: 0.4375rem;
+  /* A altura da barra de cima: o que gruda abaixo dela parte daqui. */
+  --top-bar-height: 58px;
 
   /* Estados */
   --destructive: #c2412d;

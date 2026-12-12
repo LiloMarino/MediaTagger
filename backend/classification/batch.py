@@ -5,10 +5,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, select
+from sqlalchemy import ColumnElement
 
 from .. import llm
-from ..inventory.models import DuplicateMark, InventoryItem
+from ..inventory.duplicates import marked_items
+from ..inventory.models import InventoryItem
 from ..jobs import JobContext
 
 # Quantas falhas seguidas do servidor (erro HTTP ou tempo esgotado) encerram o lote.
@@ -26,7 +27,7 @@ def eligible_photos() -> list[ColumnElement[bool]]:
         InventoryItem.missing.is_(False),
         InventoryItem.failure_reason.is_(None),
         InventoryItem.content_hash.is_not(None),
-        InventoryItem.id.not_in(select(DuplicateMark.item_id)),
+        InventoryItem.id.not_in(marked_items()),
     ]
 
 
