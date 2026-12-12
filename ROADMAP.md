@@ -30,7 +30,6 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | Baixo | Excelente | ⏳ |
@@ -40,7 +39,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (33 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (34 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,6 +76,7 @@
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | — | — | ✅ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | — | — | ✅ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 | — | — | — | ✅ |
+| [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -89,7 +89,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 · 21º | 0 | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 · 22º | 0 | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 · 23º | 0 | Alto | Bom | ⏳ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 · 24º | 0 | Baixo | Excelente | ⏳ |
@@ -126,7 +125,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 19/25 concluídos
+> **Progresso:** 20/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -150,7 +149,7 @@
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | — | ✅ Concluído |
 | 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ✅ Concluído |
 | 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ✅ Concluído |
-| 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | [F32](#f32) | ⏳ Pendente |
+| 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | — | ✅ Concluído |
 | 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | [F32](#f32) | ⏳ Pendente |
 | 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | [F30](#f30) | ⏳ Pendente |
 | 24 | [**F36**](#f36) | Correção | Correções da Revisão | — | ⏳ Pendente |
@@ -203,7 +202,6 @@
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 | [F32](#f32) | Médio | Baixo | Alto | Bom |
 | **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 | [F32](#f32) | Médio | Médio | Alto | Bom |
 | **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
 | **F36** | Correção | Correções da Revisão | N1 | — | M2 | — | Baixo | Baixo | Alto | Excelente |
@@ -222,18 +220,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f33"></a>
-**F33 — Duplicatas como no digiKam.** Hoje a Entrada detecta as duplicatas e a tela Duplicatas leva as marcadas para a pasta de duplicatas; a tolerância do pHash mora na Configuração. No uso, detectar pareceu já decidir o destino dos arquivos, e ajustar a tolerância obrigava a sair da tela. O que muda, seguindo a busca de duplicatas do digiKam:
-
-- detectar só marca: nenhum arquivo se mexe até quem usa pedir;
-- a tela mostra grupos, e não pares: cada grupo tem a cópia de referência (a que fica) e as outras, com a miniatura, o caminho, a resolução, o tamanho, a data e a semelhança em % (100% é idêntica; na perceptual, `100 × (1 − distância/64)`, pela distância de Hamming do pHash);
-- qual cópia fica: a da Biblioteca, quando há; entre cópias da entrada, a de maior resolução, depois o arquivo maior, depois a mais antiga, como o critério "mais antiga ou maior" do digiKam; quem usa pode trocar a referência de um grupo;
-- a tolerância fica na própria tela, com um "Buscar de novo" que refaz só a comparação, com os hashes que já estão no cache;
-- "Tirar as cópias" manda as que não são referência para a lixeira (F32), com prévia (D7) e desfazer; as exatas vêm marcadas e as perceptuais, desmarcadas, como hoje;
-- a cópia que fica desmarcada segue o fluxo comum.
-
-Gatilho: depois da lixeira (F32).
 
 <a id="f34"></a>
 **F34 — Limpeza.** Uma etapa nova entre Duplicatas e Classificação, para tirar da entrada o que não vai para o acervo antes de gastar o modelo com isso: prints de tela, memes, fotos tremidas, fotos de documento. A tela mostra a entrada numa grade por dia, com atalhos de teclado como as bandeiras do digiKam: setas para andar, `X` para descartar, `P` para manter, espaço para ampliar e Shift para escolher várias. O app deixa pré-marcados para descarte:
@@ -350,6 +336,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 |
 | **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 |
 | **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 |
+| **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -486,6 +473,18 @@ O limite de mídias e o horário de parar da classificação continuam, e a tare
 - limpar o banco de estado não apaga a lixeira.
 
 **Aceite:** num lote sintético, mandar três mídias para a lixeira e desfazer devolve cada uma ao caminho original com o mesmo hash; esvaziar remove os arquivos, e o Histórico deixa de oferecer o desfazer daquela execução. Gatilho: antes das duplicatas (F33) e da Limpeza (F34), que mandam para ela.
+
+<a id="f33"></a>
+**F33 — Duplicatas como no digiKam.** Hoje a Entrada detecta as duplicatas e a tela Duplicatas leva as marcadas para a pasta de duplicatas; a tolerância do pHash mora na Configuração. No uso, detectar pareceu já decidir o destino dos arquivos, e ajustar a tolerância obrigava a sair da tela. O que muda, seguindo a busca de duplicatas do digiKam:
+
+- detectar só marca: nenhum arquivo se mexe até quem usa pedir;
+- a tela mostra grupos, e não pares: cada grupo tem a cópia de referência (a que fica) e as outras, com a miniatura, o caminho, a resolução, o tamanho, a data e a semelhança em % (100% é idêntica; na perceptual, `100 × (1 − distância/64)`, pela distância de Hamming do pHash);
+- qual cópia fica: a da Biblioteca, quando há; entre cópias da entrada, a de maior resolução, depois o arquivo maior, depois a mais antiga, como o critério "mais antiga ou maior" do digiKam; quem usa pode trocar a referência de um grupo;
+- a tolerância fica na própria tela, com um "Buscar de novo" que refaz só a comparação, com os hashes que já estão no cache;
+- "Tirar as cópias" manda as que não são referência para a lixeira (F32), com prévia (D7) e desfazer; as exatas vêm marcadas e as perceptuais, desmarcadas, como hoje;
+- a cópia que fica desmarcada segue o fluxo comum.
+
+Gatilho: depois da lixeira (F32).
 
 ---
 
