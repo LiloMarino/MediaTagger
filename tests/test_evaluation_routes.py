@@ -22,7 +22,9 @@ from helpers import (
     add_tag,
     create_digikam_db,
     digikam_connection,
+    fake_model_server,
     image_bytes,
+    lm_studio_model,
 )
 
 RUNS = "/api/evaluation/runs"
@@ -162,6 +164,41 @@ def test_the_run_stores_what_explains_it_and_each_item_gets_the_result(
     assert sent.startswith("Escolha as tags.\n\nTags:\n")
 
 
+def test_the_run_stores_the_resolved_model_name_not_the_empty_string(
+    make_client, collection: Collection
+) -> None:
+    collection.save_config(model="")
+    collection.add("natal.jpg", NATAL)
+    requests: list[httpx.Request] = []
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model("carregado", "loaded")],
+        chat=lambda request: reply(["Evento/Natal"]),
+        requests=requests,
+    )
+    client = make_client(handler)
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    assert client.get(RUNS).json()[0]["model"] == "carregado"
+    chats = [json.loads(r.content) for r in requests if r.method == "POST"]
+    assert {body["model"] for body in chats} == {"carregado"}
+
+
+def test_the_run_does_not_start_when_no_model_is_loaded(
+    make_client, collection: Collection
+) -> None:
+    collection.save_config(model="")
+    collection.add("natal.jpg", NATAL)
+    client = make_client(fake_model_server(lm_studio=[lm_studio_model("a", "not-loaded")]))
+
+    response = start(client)
+
+    assert response.status_code == 400
+    assert "Carregue um modelo de visão no servidor" in response.json()["detail"]
+    assert client.get(RUNS).json() == []
+
+
 def test_the_run_freezes_the_tag_list_and_resume_uses_the_stored_model_and_list(
     make_client, collection: Collection
 ) -> None:
@@ -296,7 +333,7 @@ def test_a_missing_file_is_marked_and_stays_out_of_the_counts(
     library = read_library(collection.database, drives=dict)
     database: StateDatabase = client.app.state.database  # type: ignore[attr-defined]
     with database.session() as session:
-        run = create_run(session, AppConfig(model=ModelConfig(name="m")), library, 10)
+        run = create_run(session, AppConfig(), library, 10, model="m")
         run_id = run.id
     (collection.library / "vai_sumir.jpg").unlink()
     client.app.state.jobs.start(  # type: ignore[attr-defined]

@@ -16,7 +16,7 @@ def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_
     assert body["saved"] is False
     assert body["config"]["digikam"]["database"] == "C:/Fotos/Banco/digikam4.db"
     assert body["config"]["model"]["base_url"] == "http://localhost:1234/v1"
-    assert body["config"]["model"]["max_side"] == 768
+    assert body["config"]["model"]["max_side"] == 1024
     assert body["config"]["model"]["timeout_seconds"] == 300
     assert body["config"]["model"]["prompt"] == body["default_prompt"]
     assert body["config"]["duplicates"]["phash_limit"] == config.DEFAULT_PHASH_LIMIT
@@ -217,6 +217,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_config",
         "put_config",
         "get_models",
+        "get_model_in_use",
         "get_diagnostics",
         "get_quick_diagnostics",
         "get_current_job",

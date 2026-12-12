@@ -21,6 +21,8 @@ from helpers import (
     add_tag,
     create_digikam_db,
     digikam_connection,
+    fake_model_server,
+    lm_studio_model,
     write_digikamrc,
 )
 
@@ -39,11 +41,7 @@ def complete_config(root: Path, model_name: str = "um-modelo") -> AppConfig:
 
 
 def models_handler(*ids: str):
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v1/models"
-        return httpx.Response(200, json={"data": [{"id": name} for name in ids]})
-
-    return handler
+    return fake_model_server(listed=ids)
 
 
 def completion(content: str) -> httpx.Response:
@@ -66,11 +64,18 @@ def test_config_error_without_config_toml() -> None:
 
 
 def test_config_error_when_a_field_is_missing(tmp_path: Path) -> None:
-    config = complete_config(tmp_path, model_name="")
+    config = complete_config(tmp_path)
+    config.paths.library = ""
     save_config(config)
     check = check_config(config, None)
     assert check.status == "error"
-    assert "o modelo" in check.message
+    assert "a Biblioteca" in check.message
+
+
+def test_config_is_complete_without_a_pinned_model(tmp_path: Path) -> None:
+    config = complete_config(tmp_path, model_name="")
+    save_config(config)
+    assert check_config(config, None).status == "ok"
 
 
 def test_config_error_when_a_path_does_not_exist(tmp_path: Path) -> None:
@@ -100,6 +105,33 @@ def test_model_server_warning_when_the_chosen_model_is_not_listed() -> None:
     config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name="um-modelo"))
     check = check_model_server(config, transport)
     assert check.status == "warning"
+    assert check.action
+
+
+def test_model_server_shows_the_pinned_model_and_where_it_comes_from() -> None:
+    transport = httpx.MockTransport(models_handler("um-modelo"))
+    config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name="um-modelo"))
+    check = check_model_server(config, transport)
+    assert "um-modelo (fixado na configuração)" in check.message
+
+
+def test_model_server_shows_the_loaded_model_and_where_it_comes_from() -> None:
+    handler = fake_model_server(
+        listed=["a", "b"],
+        lm_studio=[lm_studio_model("a", "not-loaded"), lm_studio_model("b", "loaded")],
+    )
+    config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name=""))
+    check = check_model_server(config, httpx.MockTransport(handler))
+    assert check.status == "ok"
+    assert "b (carregado no servidor)" in check.message
+
+
+def test_model_server_error_when_no_model_is_loaded() -> None:
+    handler = fake_model_server(listed=["a"], lm_studio=[lm_studio_model("a", "not-loaded")])
+    config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name=""))
+    check = check_model_server(config, httpx.MockTransport(handler))
+    assert check.status == "error"
+    assert "Carregue um modelo" in check.message
     assert check.action
 
 
@@ -167,9 +199,25 @@ def test_model_response_error_when_the_server_rejects_the_request() -> None:
     assert check_model_response(config, transport).status == "error"
 
 
-def test_model_response_error_without_a_chosen_model() -> None:
-    check = check_model_response(AppConfig(), httpx.MockTransport(lambda request: completion("{}")))
+def test_model_response_asks_the_loaded_model_when_none_is_pinned() -> None:
+    seen: list[dict] = []
+
+    def chat(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return completion('{"color": "red"}')
+
+    handler = fake_model_server(lm_studio=[lm_studio_model("carregado", "loaded")], chat=chat)
+    config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name=""))
+    assert check_model_response(config, httpx.MockTransport(handler)).status == "ok"
+    assert seen[0]["model"] == "carregado"
+
+
+def test_model_response_error_without_any_model_on_the_server() -> None:
+    handler = fake_model_server(chat=lambda request: completion("{}"))
+    config = AppConfig(model=ModelConfig(base_url="http://modelo.test/v1", name=""))
+    check = check_model_response(config, httpx.MockTransport(handler))
     assert check.status == "error"
+    assert "Carregue um modelo" in check.message
 
 
 def test_model_response_waits_up_to_120_seconds() -> None:

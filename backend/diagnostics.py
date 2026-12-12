@@ -73,7 +73,6 @@ def check_config(config: AppConfig, config_problem: str | None) -> DiagnosticChe
             ("a pasta de entrada", config.paths.inbox),
             ("a Biblioteca", config.paths.library),
             ("o endereço do servidor do modelo", config.model.base_url),
-            ("o modelo", config.model.name),
         ]
         if not value.strip()
     ]
@@ -110,16 +109,22 @@ def check_model_server(config: AppConfig, transport: httpx.BaseTransport | None)
         models = llm.list_models(config.model.base_url, transport=transport)
     except llm.LlmError as error:
         return _error("model_server", title, str(error), action)
-    name = config.model.name
-    if name and name not in models:
+    try:
+        model = llm.resolve_model(config.model.base_url, config.model.name, transport=transport)
+    except llm.LlmError as error:
+        return _error("model_server", title, str(error), "Carregue um modelo no servidor.")
+    in_use = f"Modelo em uso: {model.name} ({llm.MODEL_SOURCE_LABELS[model.source]})."
+    if model.source == "pinned" and model.name not in models:
         return DiagnosticCheck(
             id="model_server",
             title=title,
             status="warning",
-            message=f"O servidor responde, mas não lista o modelo {name}.",
+            message=f"O servidor responde, mas não lista o modelo {model.name}. {in_use}",
             action="Carregue o modelo no servidor ou escolha outro na Configuração.",
         )
-    return _ok("model_server", title, f"O servidor responde e lista {len(models)} modelo(s).")
+    return _ok(
+        "model_server", title, f"O servidor responde e lista {len(models)} modelo(s). {in_use}"
+    )
 
 
 def _probe_image() -> bytes:
@@ -136,18 +141,19 @@ def check_model_response(
     config: AppConfig, transport: httpx.BaseTransport | None
 ) -> DiagnosticCheck:
     title = "Modelo: imagem e JSON Schema"
-    if not config.model.name.strip() or not config.model.base_url.strip():
+    if not config.model.base_url.strip():
         return _error(
             "model_response",
             title,
-            "O modelo não está escolhido.",
-            "Escolha o modelo na Configuração.",
+            "O endereço do servidor não está configurado.",
+            "Preencha o endereço do servidor do modelo na Configuração.",
         )
     started = time.monotonic()
     try:
+        model = llm.resolve_model(config.model.base_url, config.model.name, transport=transport)
         answer = llm.complete_json(
             config.model.base_url,
-            model=config.model.name,
+            model=model.name,
             prompt="Qual é a cor predominante desta imagem?",
             image_jpeg=_probe_image(),
             schema_name="probe",
@@ -160,7 +166,7 @@ def check_model_response(
             "model_response",
             title,
             str(error),
-            "Use um modelo de visão e confira se o servidor aceita imagem e JSON Schema.",
+            "Carregue um modelo de visão e confira se o servidor aceita imagem e JSON Schema.",
         )
     if not _fits_probe_schema(answer):
         return _error(

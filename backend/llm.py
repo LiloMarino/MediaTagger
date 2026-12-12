@@ -119,6 +119,79 @@ def list_models(base_url: str, *, transport: httpx.BaseTransport | None = None) 
         raise LlmError("A lista de modelos do servidor tem um formato inesperado.") from error
 
 
+# De onde vem o modelo em uso: `loaded` é o que o servidor tem carregado; `pinned`, o nome fixado
+# na configuração.
+ModelSource = Literal["loaded", "pinned"]
+MODEL_SOURCE_LABELS: dict[ModelSource, str] = {
+    "loaded": "carregado no servidor",
+    "pinned": "fixado na configuração",
+}
+NO_MODEL_LOADED_MESSAGE = (
+    "O servidor do modelo não tem nenhum modelo carregado. "
+    "Carregue um modelo de visão no servidor e tente de novo."
+)
+NO_MODEL_LISTED_MESSAGE = (
+    "O servidor do modelo não lista nenhum modelo. "
+    "Carregue um modelo de visão no servidor e tente de novo."
+)
+# O modelo de embeddings, quando carregado, não responde a chat: não vale como o modelo em uso.
+EMBEDDINGS_TYPE = "embeddings"
+
+
+class ResolvedModel(BaseModel):
+    name: str
+    source: ModelSource
+
+
+def _lm_studio_entries(
+    base_url: str, transport: httpx.BaseTransport | None
+) -> list[dict[str, Any]] | None:
+    """Os modelos de `GET /api/v0/models` do LM Studio, que dizem o `state` de cada um. `None` é
+    um servidor sem essa rota ou sem esse campo; servidor fora do ar segue como erro."""
+    root = base_url.strip().rstrip("/").removesuffix("/v1")
+    try:
+        body = _request(
+            "GET",
+            _endpoint(root, "api/v0/models"),
+            timeout=MODELS_TIMEOUT_SECONDS,
+            transport=transport,
+        )
+    except LlmError as error:
+        if error.kind in ("connection", "timeout"):
+            raise
+        return None
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, list):
+        return None
+    entries = [entry for entry in data if isinstance(entry, dict) and "id" in entry]
+    if not any("state" in entry for entry in entries):
+        return None
+    return entries
+
+
+def resolve_model(
+    base_url: str, pinned_name: str, *, transport: httpx.BaseTransport | None = None
+) -> ResolvedModel:
+    """O modelo que a chamada usa: o nome fixado na configuração ou, com o nome vazio, o que o
+    servidor tem carregado. O LM Studio diz o estado de cada modelo em `/api/v0/models`; os outros
+    servidores (Ollama, llama-server) valem pelo primeiro de `/v1/models`."""
+    pinned = pinned_name.strip()
+    if pinned:
+        return ResolvedModel(name=pinned, source="pinned")
+
+    entries = _lm_studio_entries(base_url, transport)
+    if entries is not None:
+        for entry in entries:
+            if entry.get("state") == "loaded" and entry.get("type") != EMBEDDINGS_TYPE:
+                return ResolvedModel(name=str(entry["id"]), source="loaded")
+        raise LlmError(NO_MODEL_LOADED_MESSAGE)
+
+    names = list_models(base_url, transport=transport)
+    if not names:
+        raise LlmError(NO_MODEL_LISTED_MESSAGE)
+    return ResolvedModel(name=names[0], source="loaded")
+
+
 def complete_text(
     base_url: str,
     *,

@@ -6,6 +6,7 @@ import type { components } from './schema'
 export type AppConfig = components['schemas']['AppConfig']
 export type ConfigResponse = components['schemas']['ConfigResponse']
 export type ModelsResponse = components['schemas']['ModelsResponse']
+export type ModelInUse = components['schemas']['ResolvedModel']
 
 export function useConfig() {
   return useQuery({
@@ -23,6 +24,7 @@ export function useSaveConfig() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['config'] }),
         queryClient.invalidateQueries({ queryKey: ['diagnostics'] }),
+        queryClient.invalidateQueries({ queryKey: ['model-in-use'] }),
       ]),
   })
 }
@@ -33,5 +35,14 @@ export function useModels(baseUrl: string) {
     queryKey: ['models', baseUrl],
     queryFn: () => apiFetch<ModelsResponse>(`/models?base_url=${encodeURIComponent(baseUrl)}`),
     enabled: baseUrl !== '',
+  })
+}
+
+// O modelo que a próxima chamada usa: o fixado na configuração ou o carregado no servidor.
+export function useModelInUse() {
+  return useQuery({
+    queryKey: ['model-in-use'],
+    queryFn: () => apiFetch<ModelInUse>('/model'),
+    retry: false,
   })
 }

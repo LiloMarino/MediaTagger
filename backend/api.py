@@ -72,11 +72,19 @@ def load_config_or_400() -> AppConfig:
 def load_runnable_config() -> AppConfig:
     """A configuração com o que uma chamada ao modelo precisa; 400 com o que falta."""
     config = load_config_or_400()
-    if not config.model.name.strip():
-        raise HTTPException(status_code=400, detail="Escolha o modelo na Configuração.")
     if not config.digikam.database.strip():
         raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
     return config
+
+
+def resolve_model_or_400(
+    config: AppConfig, transport: httpx.BaseTransport | None
+) -> llm.ResolvedModel:
+    """O modelo da chamada, fixado ou carregado no servidor; 400 com o que fazer quando não há."""
+    try:
+        return llm.resolve_model(config.model.base_url, config.model.name, transport=transport)
+    except llm.LlmError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 def read_library_or_400(config: AppConfig, *, with_items: bool) -> DigikamLibrary:
@@ -146,6 +154,14 @@ def get_models(
         return ModelsResponse(models=[], error=str(error))
 
 
+@router.get("/model")
+def get_model_in_use(
+    transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)],
+) -> llm.ResolvedModel:
+    """O modelo que a próxima chamada usa e de onde ele vem."""
+    return resolve_model_or_400(load_config_or_400(), transport)
+
+
 @router.get("/diagnostics")
 def get_diagnostics(
     transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)],
@@ -197,10 +213,11 @@ def classify_test_photo(
         image_jpeg = prepare_image(file.file, config.model.max_side)
     except MediaError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    model = resolve_model_or_400(config, transport)
 
     classification = llm.classify_image(
         config.model.base_url,
-        model=config.model.name,
+        model=model.name,
         prompt=config.model.prompt,
         tag_paths=[tag.path for tag in library.suggestible_tags],
         image_jpeg=image_jpeg,
@@ -208,5 +225,5 @@ def classify_test_photo(
         transport=transport,
     )
     return ClassifyTestResponse(
-        model=config.model.name, preview=jpeg_data_url(image_jpeg), classification=classification
+        model=model.name, preview=jpeg_data_url(image_jpeg), classification=classification
     )

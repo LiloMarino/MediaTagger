@@ -8,6 +8,7 @@ import { useClassificationSummary } from '@/shared/api/classification'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { ModelInUseCard } from '@/shared/components/ModelInUseCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
@@ -38,13 +39,15 @@ export function ClassificationPage() {
         <PendingDuplicatesAlert count={summary.pending_duplicates} />
       )}
 
+      {/* Modelo e prompt em uso */}
+      <ModelInUseCard />
+
       {/* Início do lote */}
       {config && summary && (
         <StartClassificationCard
           limits={config.config.classification}
           digikamDatabase={config.config.digikam.database}
           eventsBranch={config.config.events.branch}
-          modelName={config.config.model.name}
           summary={summary}
           job={job}
         />

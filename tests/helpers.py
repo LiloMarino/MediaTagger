@@ -3,10 +3,12 @@
 import io
 import random
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
+from typing import Any
 
+import httpx
 import numpy as np
 from PIL import ExifTags, Image, ImageDraw, ImageFilter
 
@@ -212,3 +214,35 @@ def encode(image: Image.Image, fmt: str = "JPEG", **options: object) -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, format=fmt, **options)
     return buffer.getvalue()
+
+
+def lm_studio_model(model_id: str, state: str, type_: str = "vlm") -> dict[str, Any]:
+    """Uma entrada de `GET /api/v0/models` do LM Studio."""
+    return {"id": model_id, "object": "model", "type": type_, "state": state}
+
+
+def fake_model_server(
+    *,
+    listed: Sequence[str] = (),
+    lm_studio: Sequence[dict[str, Any]] | None = None,
+    chat: Callable[[httpx.Request], httpx.Response] | None = None,
+    requests: list[httpx.Request] | None = None,
+) -> Callable[[httpx.Request], httpx.Response]:
+    """O servidor do modelo falso: `/v1/models` lista `listed`; `/api/v0/models` (só no LM Studio)
+    devolve `lm_studio` e, sem ele, é 404; `chat/completions` vai para `chat`."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if requests is not None:
+            requests.append(request)
+        path = request.url.path
+        if path == "/api/v0/models":
+            if lm_studio is None:
+                return httpx.Response(404, json={"error": "Unexpected endpoint or method."})
+            return httpx.Response(200, json={"object": "list", "data": list(lm_studio)})
+        if path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": name} for name in listed]})
+        if path == "/v1/chat/completions" and chat is not None:
+            return chat(request)
+        return httpx.Response(404)
+
+    return handler

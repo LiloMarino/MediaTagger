@@ -15,6 +15,7 @@ from ..api import (
     load_config_or_400,
     load_runnable_config,
     read_library_or_400,
+    resolve_model_or_400,
 )
 from ..config import ConfigError
 from ..jobs import JobBusyError, JobRunner
@@ -67,9 +68,11 @@ def start_evaluation_run(
 
     config = load_runnable_config()
     library = read_library_or_400(config, with_items=True)
+    # A rodada guarda o nome resolvido: ela e a retomada usam o mesmo modelo do começo ao fim.
+    model = resolve_model_or_400(config, transport)
     with database.session() as session:
         try:
-            run = create_run(session, config, library, body.sample_size)
+            run = create_run(session, config, library, body.sample_size, model=model.name)
         except NoCandidatesError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
         total = item_total(session, run.id)

@@ -15,6 +15,7 @@ from ..api import (
     get_transport,
     load_runnable_config,
     read_library_or_400,
+    resolve_model_or_400,
 )
 from ..config import STOP_AT_PATTERN, ClassificationConfig
 from ..jobs import JobBusyError, JobInfo, JobRunner
@@ -103,6 +104,9 @@ def start_classification(
     if not plan.queue and not pending_events:
         raise HTTPException(status_code=409, detail="Nenhuma foto nem evento espera resposta.")
 
+    # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
+    model = resolve_model_or_400(config, transport)
+
     # O último valor usado fica na configuração, para a próxima vez.
     config.classification = ClassificationConfig(max_items=body.max_items, stop_at=body.stop_at)
     config_store.save_config(config)
@@ -113,7 +117,7 @@ def start_classification(
     )
     settings = BatchSettings(
         base_url=config.model.base_url,
-        model=config.model.name,
+        model=model.name,
         prompt=config.model.prompt,
         max_side=config.model.max_side,
         timeout=config.model.timeout_seconds,

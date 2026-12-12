@@ -56,6 +56,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Model In Use
+         * @description O modelo que a próxima chamada usa e de onde ele vem.
+         */
+        get: operations["get_model_in_use"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diagnostics": {
         parameters: {
             query?: never;
@@ -1371,7 +1391,7 @@ export interface components {
             name: string;
             /**
              * Max Side
-             * @default 768
+             * @default 1024
              */
             max_side: number;
             /**
@@ -1481,6 +1501,16 @@ export interface components {
             missing: number;
             /** Pending */
             pending: number;
+        };
+        /** ResolvedModel */
+        ResolvedModel: {
+            /** Name */
+            name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "loaded" | "pinned";
         };
         /** ReviewActionResult */
         ReviewActionResult: {
@@ -1922,6 +1952,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_model_in_use: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedModel"];
                 };
             };
         };

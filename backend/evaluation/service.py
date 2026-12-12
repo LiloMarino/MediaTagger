@@ -84,6 +84,7 @@ def create_run(
     library: DigikamLibrary,
     size: int,
     *,
+    model: str,
     seed: int | None = None,
 ) -> EvalRun:
     """Sorteia a amostra e grava a rodada com tudo o que a explica e a retoma."""
@@ -96,7 +97,7 @@ def create_run(
     run = EvalRun(
         created_at=utc_now(),
         base_url=config.model.base_url,
-        model=config.model.name,
+        model=model,
         prompt=config.model.prompt,
         max_side=config.model.max_side,
         tag_paths=[tag.path for tag in library.suggestible_tags],

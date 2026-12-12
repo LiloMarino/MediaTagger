@@ -14,7 +14,9 @@ from helpers import (
     add_tag,
     create_digikam_db,
     digikam_connection,
+    fake_model_server,
     image_bytes,
+    lm_studio_model,
 )
 
 URL = "/api/classify/test"
@@ -184,3 +186,29 @@ def test_the_configured_timeout_reaches_the_model_call(
     )
 
     assert seen == [7]
+
+
+def test_the_test_photo_resolves_the_loaded_model_on_the_spot(make_client, app_dirs: Path) -> None:
+    setup_config(app_dirs, model="")
+    seen: list[httpx.Request] = []
+    reply = json.dumps({"tags": ["Evento/Natal"], "descricao": "Uma ceia."})
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model("carregado", "loaded")],
+        chat=model_replying(reply, seen),
+    )
+    client = make_client(handler)
+
+    response = upload(client, image_bytes((200, 100)))
+
+    assert response.json()["model"] == "carregado"
+    assert json.loads(seen[0].content)["model"] == "carregado"
+
+
+def test_the_test_photo_answers_400_when_no_model_is_loaded(make_client, app_dirs: Path) -> None:
+    setup_config(app_dirs, model="")
+    client = make_client(fake_model_server(lm_studio=[lm_studio_model("a", "not-loaded")]))
+
+    response = upload(client, image_bytes((200, 100)))
+
+    assert response.status_code == 400
+    assert "Carregue um modelo de visão no servidor" in response.json()["detail"]

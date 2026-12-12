@@ -28,7 +28,9 @@ from helpers import (
     add_tag,
     create_digikam_db,
     digikam_connection,
+    fake_model_server,
     image_bytes,
+    lm_studio_model,
 )
 
 RUN = "/api/classification/run"
@@ -52,14 +54,14 @@ class Inbox:
             add_tag(connection, 2, 1, "Natal")
         self._counter = 0
 
-    def save_config(self, *, digikam: bool = True) -> None:
+    def save_config(self, *, digikam: bool = True, model: str = "um-modelo") -> None:
         save_config(
             AppConfig(
                 digikam=DigikamConfig(database=str(self.digikam) if digikam else ""),
                 paths=PathsConfig(inbox=str(self.folder)),
                 model=ModelConfig(
                     base_url="http://modelo.test/v1",
-                    name="um-modelo",
+                    name=model,
                     max_side=64,
                     prompt="Escolha as tags.",
                     timeout_seconds=7,
@@ -194,6 +196,63 @@ def test_a_photo_whose_content_changes_returns_to_the_queue(make_client, inbox: 
     assert client.get(SUMMARY).json()["waiting"] == 0
     # A linha foi refeita, não duplicada.
     assert len(results(client)) == 1
+
+
+# --- o modelo do lote -----------------------------------------------------------------------
+
+
+def test_the_batch_resolves_the_loaded_model_once_and_stores_its_name(
+    make_client, inbox: Inbox
+) -> None:
+    inbox.save_config(model="")
+    requests: list[httpx.Request] = []
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model("carregado", "loaded")],
+        chat=lambda request: reply([NATAL]),
+        requests=requests,
+    )
+    client = make_client(handler)
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        inbox.add(database_of(client), name)
+
+    start(client)
+    wait_for_job(client)
+
+    paths = [request.url.path for request in requests]
+    assert paths.count("/api/v0/models") == 1
+    assert paths.count("/v1/chat/completions") == 3
+    assert {json.loads(r.content)["model"] for r in requests if r.method == "POST"} == {"carregado"}
+    assert {stored.model for stored in results(client).values()} == {"carregado"}
+
+
+def test_the_batch_does_not_start_when_no_model_is_loaded(make_client, inbox: Inbox) -> None:
+    inbox.save_config(model="")
+    client = make_client(fake_model_server(lm_studio=[lm_studio_model("a", "not-loaded")]))
+    inbox.add(database_of(client), "a.jpg")
+
+    response = start(client)
+
+    assert response.status_code == 400
+    assert "Carregue um modelo de visão no servidor" in response.json()["detail"]
+    assert results(client) == {}
+
+
+def test_a_pinned_model_is_used_even_with_another_one_loaded(make_client, inbox: Inbox) -> None:
+    inbox.save_config(model="fixado")
+    requests: list[httpx.Request] = []
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model("carregado", "loaded")],
+        chat=lambda request: reply([NATAL]),
+        requests=requests,
+    )
+    client = make_client(handler)
+    inbox.add(database_of(client), "a.jpg")
+
+    start(client)
+    wait_for_job(client)
+
+    assert not any(request.url.path == "/api/v0/models" for request in requests)
+    assert {stored.model for stored in results(client).values()} == {"fixado"}
 
 
 # --- gravar cada resposta -------------------------------------------------------------------

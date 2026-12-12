@@ -66,9 +66,27 @@ def test_a_config_toml_without_the_new_model_fields_gets_the_defaults() -> None:
     model = config.load_config().model
 
     assert model.name == "um-modelo"
-    assert model.max_side == 768
+    assert model.max_side == 1024
     assert model.timeout_seconds == 300
     assert model.prompt == config.DEFAULT_PROMPT
+
+
+def test_the_model_name_is_empty_by_default_which_means_the_loaded_one() -> None:
+    assert config.load_config().model.name == ""
+
+
+@pytest.mark.parametrize(
+    ("saved", "expected"),
+    [("max_side = 768", 1024), ("max_side = 900", 900), ("max_side = 1024", 1024), ("", 1024)],
+)
+def test_the_old_default_max_side_becomes_the_new_one_and_other_values_stay(
+    saved: str, expected: int
+) -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text(f"[model]\n{saved}\n", encoding="utf-8")
+
+    assert config.load_config().model.max_side == expected
 
 
 def test_the_default_prompt_asks_for_none_of_these() -> None:

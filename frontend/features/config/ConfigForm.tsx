@@ -82,6 +82,9 @@ const configSchema = z.object({
   classification: z.custom<AppConfig['classification']>(),
 }) satisfies z.ZodType<AppConfig>
 
+// O valor vazio de model.name é "o modelo que o servidor tem carregado".
+const USE_LOADED_MODEL_LABEL = 'Usar o modelo carregado no servidor'
+
 type ConfigFormProps = {
   config: AppConfig
   libraryOptions: ConfigResponse['library_options']
@@ -108,6 +111,10 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
     .map((tag) => tag.path)
 
   const modelNames = models.data?.models ?? []
+  const modelOptions = [
+    { value: '', label: USE_LOADED_MODEL_LABEL },
+    ...modelNames.map((name) => ({ value: name, label: name })),
+  ]
   const modelsError = models.data?.error ?? models.error?.message
 
   // O endereço digitado é o que o backend consulta: vale o valor atual do campo.
@@ -252,17 +259,19 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
                   control={control}
                   render={({ field }) => (
                     <Select
-                      value={modelNames.includes(field.value) ? field.value : null}
+                      items={modelOptions}
+                      value={
+                        field.value === '' || modelNames.includes(field.value) ? field.value : null
+                      }
                       onValueChange={(name) => field.onChange(name ?? '')}
-                      disabled={modelNames.length === 0}
                     >
                       <SelectTrigger className="flex-1" aria-label="Modelo">
                         <SelectValue placeholder="Escolha um modelo" />
                       </SelectTrigger>
                       <SelectContent>
-                        {modelNames.map((name) => (
-                          <SelectItem key={name} value={name}>
-                            {name}
+                        {modelOptions.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -281,7 +290,11 @@ export function ConfigForm({ config, libraryOptions, defaultPrompt }: ConfigForm
                   </AlertDescription>
                 </Alert>
               ) : (
-                <FieldDescription>A lista vem do servidor do modelo.</FieldDescription>
+                <FieldDescription>
+                  Com a primeira opção, o app usa o modelo que estiver carregado no servidor. Um
+                  modelo fixado da lista que não esteja carregado é carregado pelo servidor na
+                  primeira chamada, e o que estava na memória pode sair.
+                </FieldDescription>
               )}
             </Field>
 

@@ -24,7 +24,6 @@ type StartClassificationCardProps = {
   limits: AppConfig['classification']
   digikamDatabase: AppConfig['digikam']['database']
   eventsBranch: AppConfig['events']['branch']
-  modelName: AppConfig['model']['name']
   summary: ClassificationSummary
   // O trabalho em andamento, se houver: com ele, iniciar fica travado.
   job: JobInfo | null | undefined
@@ -34,7 +33,6 @@ export function StartClassificationCard({
   limits,
   digikamDatabase,
   eventsBranch,
-  modelName,
   summary,
   job,
 }: StartClassificationCardProps) {
@@ -48,9 +46,7 @@ export function StartClassificationCard({
     ? 'Já há um trabalho em andamento. Espere ele terminar ou pare-o.'
     : !digikamDatabase
       ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
-      : !modelName
-        ? 'Escolha o modelo na Configuração.'
-        : null
+      : null
 
   // Sem foto na fila, o lote segue direto para os eventos quando o ramo deles está escolhido.
   const hasEventsStep = eventsBranch !== null && eventsBranch !== ''
