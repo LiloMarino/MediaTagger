@@ -2,7 +2,7 @@ import { ApplySection } from '@/features/apply/ApplySection'
 import { CheckSection } from '@/features/apply/CheckSection'
 import { useRuns } from '@/shared/api/history'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 
 export function ApplyPage() {
   const { data: job } = useCurrentJob()
@@ -23,7 +23,7 @@ export function ApplyPage() {
       </div>
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['apply']} />
 
       {/* Aplicar */}
       <ApplySection busy={Boolean(job)} />

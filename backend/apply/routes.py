@@ -6,8 +6,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from ..api import get_database, get_jobs, load_config_or_400, read_library_or_400
-from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..api import (
+    get_database,
+    get_jobs,
+    load_config_or_400,
+    preview_changed_response,
+    read_library_or_400,
+)
+from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal
 from ..state import StateDatabase
 from ..xmp import ExifTool, XmpError, key_of
@@ -69,35 +75,34 @@ def apply_review(
 ) -> JobInfo | JSONResponse:
     """Confere que a prévia ainda vale e aplica a revisão em segundo plano: grava as tags nos
     sidecars e leva cada mídia para o destino."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
 
-    plan = _plan_or_400(database, exiftool)
-    if plan.preview.fingerprint != request.fingerprint:
-        changed = ApplyPreviewChanged(
-            detail="A prévia mudou desde que você a abriu. Confira a nova antes de aplicar.",
-            preview=plan.preview,
-        )
-        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
-    if plan.preview.photos == 0:
-        raise HTTPException(status_code=400, detail="Não há nada a aplicar.")
-
-    journal = Journal(database)
-    run_id = journal.begin_run("apply")
-    try:
-        return jobs.start(
-            "apply",
-            run_id,
-            done=0,
+    # A prévia é conferida quando a aplicação começa, e a execução entra no diário só depois da
+    # conferência: uma prévia que deixou de valer não deixa operação nenhuma.
+    def prepare() -> Prepared:
+        plan = _plan_or_400(database, exiftool)
+        if plan.preview.fingerprint != request.fingerprint:
+            raise PreviewChanged(
+                ApplyPreviewChanged(
+                    detail=(
+                        "A prévia mudou desde que você a abriu. Confira a nova antes de aplicar."
+                    ),
+                    preview=plan.preview,
+                )
+            )
+        if plan.preview.photos == 0:
+            raise HTTPException(status_code=400, detail="Não há nada a aplicar.")
+        run_id = Journal(database).begin_run("apply")
+        return Prepared(
             total=len(plan.writes) if plan.writes else len(plan.moves),
+            subject_id=run_id,
             work=make_apply_work(database, run_id, exiftool, plan.writes, plan.moves),
             phase=PHASE_SIDECARS if plan.writes else PHASE_LIBRARY,
         )
-    except JobBusyError as error:
-        journal.discard_run(run_id)
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    try:
+        return jobs.submit("apply", prepare)
+    except PreviewChanged as changed:
+        return preview_changed_response(changed)
 
 
 @router.get("/check")

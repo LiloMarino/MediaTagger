@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400
-from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..jobs import JobInfo, JobRunner, Prepared
 from ..state import StateDatabase
 from .models import InventoryItem
 from .service import (
@@ -30,38 +30,31 @@ Database = Annotated[StateDatabase, Depends(get_database)]
 FAILURES_LIMIT = 200
 
 
-def _conflict(error: JobBusyError) -> HTTPException:
-    return HTTPException(status_code=409, detail=str(error))
-
-
 @router.post("/run")
 def start_inventory(jobs: Jobs, database: Database) -> JobInfo:
-    """Percorre a pasta de entrada e começa a registrá-la em segundo plano."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise _conflict(error) from error
+    """Percorre a pasta de entrada e começa a registrá-la em segundo plano. Um inventário que já
+    espera na fila é o mesmo pedido."""
 
-    config = load_config_or_400()
-    inbox = config.paths.inbox.strip()
-    if not inbox:
-        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na tela Entrada.")
-    if not Path(inbox).is_dir():
-        raise HTTPException(status_code=400, detail="A pasta de entrada não existe.")
-
-    with database.session() as session:
-        plan = plan_inventory(session, inbox)
-    try:
-        return jobs.start(
-            "inventory",
-            None,
-            done=plan.done,
+    # O percurso da pasta é o de quando o inventário começa, não o de quando foi pedido.
+    def prepare() -> Prepared:
+        config = load_config_or_400()
+        inbox = config.paths.inbox.strip()
+        if not inbox:
+            raise HTTPException(
+                status_code=400, detail="Escolha a pasta de entrada na tela Entrada."
+            )
+        if not Path(inbox).is_dir():
+            raise HTTPException(status_code=400, detail="A pasta de entrada não existe.")
+        with database.session() as session:
+            plan = plan_inventory(session, inbox)
+        return Prepared(
             total=plan.total,
+            done=plan.done,
             work=make_work(database, plan, config),
             phase=PHASE_INVENTORY,
         )
-    except JobBusyError as error:
-        raise _conflict(error) from error
+
+    return jobs.submit("inventory", prepare, dedupe_key="inventory")
 
 
 @router.get("/summary")

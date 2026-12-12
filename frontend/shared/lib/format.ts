@@ -56,6 +56,24 @@ export function formatSize(bytes: number) {
   return `${formatNumber(Math.round(bytes / BYTES_PER_MB))} MB`
 }
 
+const SECONDS_PER_MINUTE = 60
+const MINUTES_PER_HOUR = 60
+
+// "~45 s", "~12 min", "~1 h 20 min": o tempo que falta, sem falsa precisão.
+export function formatDuration(seconds: number) {
+  if (seconds < SECONDS_PER_MINUTE) return `~${Math.max(Math.round(seconds), 1)} s`
+  const minutes = Math.round(seconds / SECONDS_PER_MINUTE)
+  if (minutes < MINUTES_PER_HOUR) return `~${minutes} min`
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR)
+  const rest = minutes % MINUTES_PER_HOUR
+  return rest === 0 ? `~${hours} h` : `~${hours} h ${rest} min`
+}
+
+// "3,2 s por foto": o ritmo médio de uma unidade.
+export function formatPace(secondsPerItem: number, unit: string) {
+  return `${DECIMAL.format(secondsPerItem)} s por ${unit}`
+}
+
 const DATE = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
 // "10/12/2026"

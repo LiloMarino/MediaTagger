@@ -7,6 +7,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Progress } from '@/shared/components/ui/progress'
 import { Spinner } from '@/shared/components/ui/spinner'
 import { formatMediaCounts, formatNumber, formatOtherFiles } from '@/shared/lib/format'
+import { QUEUE_NOTE } from '@/shared/lib/jobCopy'
 
 import { SetupStepFrame } from './SetupStepFrame'
 
@@ -61,7 +62,7 @@ export function FirstMediaStep({ inbox, missingTools }: FirstMediaStepProps) {
       </div>
 
       {/* Início da Entrada */}
-      {running && (
+      {running && job.total !== null && (
         <div className="flex flex-col gap-2">
           <p className="text-sm">
             Inventariando: {formatNumber(job.done)} de {formatNumber(job.total)}
@@ -70,15 +71,11 @@ export function FirstMediaStep({ inbox, missingTools }: FirstMediaStepProps) {
         </div>
       )}
       <div className="flex flex-col items-start gap-2">
-        <Button disabled={job != null || start.isPending} onClick={() => start.mutate()}>
+        <Button disabled={running || start.isPending} onClick={() => start.mutate()}>
           {start.isPending && <Spinner />}
           Rodar a Entrada
         </Button>
-        {job != null && !running && (
-          <p className="text-sm text-muted-foreground">
-            Já há um trabalho em andamento. Espere ele terminar.
-          </p>
-        )}
+        {job != null && !running && <p className="text-sm text-muted-foreground">{QUEUE_NOTE}</p>}
         <p className="text-sm text-muted-foreground">
           Dá para concluir agora: a Entrada segue em segundo plano e também roda depois, na tela
           Entrada.

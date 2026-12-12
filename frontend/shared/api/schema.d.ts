@@ -118,6 +118,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Jobs Overview
+         * @description A tarefa que roda, a fila na ordem e as últimas que terminaram nesta sessão.
+         */
+        get: operations["get_jobs_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/current": {
         parameters: {
             query?: never;
@@ -153,6 +173,26 @@ export interface paths {
          */
         post: operations["stop_job"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/queue/{queue_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Queued Job
+         * @description Tira uma tarefa da fila, antes de ela começar.
+         */
+        delete: operations["remove_queued_job"];
         options?: never;
         head?: never;
         patch?: never;
@@ -267,7 +307,8 @@ export interface paths {
         put?: never;
         /**
          * Start Inventory
-         * @description Percorre a pasta de entrada e começa a registrá-la em segundo plano.
+         * @description Percorre a pasta de entrada e começa a registrá-la em segundo plano. Um inventário que já
+         *     espera na fila é o mesmo pedido.
          */
         post: operations["start_inventory"];
         delete?: never;
@@ -638,7 +679,7 @@ export interface paths {
         /**
          * Move Duplicates
          * @description Confere que a prévia ainda vale e leva, em segundo plano, as duplicatas marcadas na tela
-         *     para a lixeira.
+         *     para a lixeira. O mesmo pedido que ainda espera na fila é a mesma tarefa.
          */
         post: operations["move_duplicates"];
         delete?: never;
@@ -1533,7 +1574,9 @@ export interface components {
         /** JobInfo */
         JobInfo: {
             /** Id */
-            id: number;
+            id: number | null;
+            /** Queue Id */
+            queue_id: number | null;
             /**
              * Kind
              * @enum {string}
@@ -1545,11 +1588,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "stopped" | "interrupted" | "done" | "failed";
+            status: "queued" | "running" | "stopped" | "interrupted" | "done" | "failed";
             /** Done */
             done: number;
             /** Total */
-            total: number;
+            total: number | null;
             /** Phase */
             phase: string | null;
             /** Error */
@@ -1563,6 +1606,21 @@ export interface components {
             started_at: string;
             /** Finished At */
             finished_at: string | null;
+            /** Seconds Per Item */
+            seconds_per_item: number | null;
+            /** Seconds Remaining */
+            seconds_remaining: number | null;
+        };
+        /**
+         * JobsOverview
+         * @description A visão de todas as tarefas: a que roda, a fila na ordem e as últimas que terminaram.
+         */
+        JobsOverview: {
+            running: components["schemas"]["JobInfo"] | null;
+            /** Queued */
+            queued: components["schemas"]["JobInfo"][];
+            /** Recent */
+            recent: components["schemas"]["JobInfo"][];
         };
         /** JournalRunInfo */
         JournalRunInfo: {
@@ -1974,7 +2032,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "running" | "stopped" | "interrupted" | "done" | "failed";
+            status: "queued" | "running" | "stopped" | "interrupted" | "done" | "failed";
             /** Processed */
             processed: number;
             /** Total */
@@ -2375,6 +2433,26 @@ export interface operations {
             };
         };
     };
+    get_jobs_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobsOverview"];
+                };
+            };
+        };
+    };
     get_current_job: {
         parameters: {
             query?: never;
@@ -2411,6 +2489,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobInfo"] | null;
+                };
+            };
+        };
+    };
+    remove_queued_job: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                queue_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobsOverview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

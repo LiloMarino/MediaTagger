@@ -13,6 +13,7 @@ from backend import app as app_module
 from backend.config import state_dir
 from backend.jobs import JobContext, JobRunner
 from backend.state import StateDatabase
+from helpers import start_job
 
 
 class FakeEvent:
@@ -168,7 +169,7 @@ class RunningJob:
             self.release.wait(5)
             self.stop_seen = context.stop_requested
 
-        self.jobs.start("evaluation", 1, done=0, total=10, work=work)
+        start_job(self.jobs, "evaluation", 1, done=0, total=10, work=work)
         assert self.started.wait(5)
 
     def finish(self) -> None:
@@ -205,6 +206,26 @@ def test_closing_with_a_running_job_asks_and_confirming_requests_the_stop(runnin
     assert len(window.dialogs) == 1
     running_job.finish()
     assert running_job.stop_seen is True
+
+
+def test_closing_with_only_a_queued_task_asks_and_confirming_discards_the_queue(
+    running_job,
+) -> None:
+    running_job.start()
+    ran: list[str] = []
+    start_job(
+        running_job.jobs, "inventory", None, done=0, total=1, work=lambda context: ran.append("x")
+    )
+    window = FakeWindow(confirm_answer=True)
+    app_module.guard_closing(window, running_job.jobs)
+
+    assert window.events.closing.fire() is True
+
+    assert running_job.jobs.overview().queued == []
+    running_job.finish()
+    # O trabalho em curso parou; o da fila nunca começou.
+    assert running_job.stop_seen is True
+    assert ran == []
 
 
 def test_declining_keeps_the_window_open_and_the_job_running(running_job) -> None:

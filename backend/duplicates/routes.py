@@ -8,10 +8,10 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from ..api import get_database, get_jobs, load_config_or_400
+from ..api import get_database, get_jobs, load_config_or_400, preview_changed_response
 from ..inventory.models import DuplicateMark
 from ..inventory.thumbnails import original_thumbnail
-from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal
 from ..media import MediaError
 from ..mediafiles import media_kind
@@ -54,41 +54,42 @@ def move_duplicates(
     request: MoveDuplicatesRequest, jobs: Jobs, database: Database
 ) -> JobInfo | JSONResponse:
     """Confere que a prévia ainda vale e leva, em segundo plano, as duplicatas marcadas na tela
-    para a lixeira."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+    para a lixeira. O mesmo pedido que ainda espera na fila é a mesma tarefa."""
 
-    preview = _preview_or_400(database)
-    if preview.fingerprint != request.fingerprint:
-        changed = DuplicatesPreviewChanged(
-            detail="A prévia mudou desde que você a abriu. Confira a nova antes de continuar.",
-            preview=preview,
-        )
-        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
+    # A prévia é conferida quando a mudança começa, e a execução entra no diário só depois da
+    # conferência.
+    def prepare() -> Prepared:
+        preview = _preview_or_400(database)
+        if preview.fingerprint != request.fingerprint:
+            raise PreviewChanged(
+                DuplicatesPreviewChanged(
+                    detail=(
+                        "A prévia mudou desde que você a abriu. Confira a nova antes de continuar."
+                    ),
+                    preview=preview,
+                )
+            )
 
-    chosen = set(request.item_ids)
-    selected = [item for item in preview.items if item.item_id in chosen]
-    if len(selected) != len(chosen):
-        raise HTTPException(status_code=400, detail="Há itens que não estão na prévia.")
-    if not selected:
-        raise HTTPException(status_code=400, detail="Marque ao menos uma duplicata para mover.")
-    kept_ids = [item.item_id for item in preview.items if item.item_id not in chosen]
+        chosen = set(request.item_ids)
+        selected = [item for item in preview.items if item.item_id in chosen]
+        if len(selected) != len(chosen):
+            raise HTTPException(status_code=400, detail="Há itens que não estão na prévia.")
+        if not selected:
+            raise HTTPException(status_code=400, detail="Marque ao menos uma duplicata para mover.")
+        kept_ids = [item.item_id for item in preview.items if item.item_id not in chosen]
 
-    journal = Journal(database)
-    run_id = journal.begin_run("move_duplicates")
-    try:
-        return jobs.start(
-            "move_duplicates",
-            run_id,
-            done=0,
+        run_id = Journal(database).begin_run("move_duplicates")
+        return Prepared(
             total=len(selected),
+            subject_id=run_id,
             work=make_move_work(database, run_id, selected, kept_ids),
         )
-    except JobBusyError as error:
-        journal.discard_run(run_id)
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    request_key = f"{request.fingerprint}:{','.join(map(str, sorted(set(request.item_ids))))}"
+    try:
+        return jobs.submit("move_duplicates", prepare, dedupe_key=request_key)
+    except PreviewChanged as changed:
+        return preview_changed_response(changed)
 
 
 @router.get("/items/{item_id}/original-thumbnail", response_class=FileResponse)

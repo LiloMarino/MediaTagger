@@ -327,8 +327,9 @@ def test_a_run_with_no_photo_and_no_event_waiting_is_refused(make_client, inbox:
 
     response = start(client)
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Nenhuma foto nem evento espera resposta."
+    assert response.status_code == 200
+    assert response.json()["status"] == "done"
+    assert response.json()["stop_reason"] == "Nenhuma foto nem evento espera resposta."
 
 
 def test_regrouping_keeps_the_answer_of_an_equal_event_and_redoes_what_changed(
@@ -462,7 +463,7 @@ def test_an_invalid_answer_is_stored_as_a_failure_and_retrying_sends_it_back(
     assert failed.status == "failure"
     assert failed.raw_text == '{"tipo": "Aniversário", "nome": ""}'
     assert failed.failure_reason
-    assert start(client).status_code == 409
+    assert start(client).json()["status"] == "done"
 
     start(client, retry_failures=True)
     wait_for_job(client)

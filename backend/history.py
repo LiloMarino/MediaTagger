@@ -9,9 +9,9 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .api import get_database, get_jobs
+from .api import get_database, get_jobs, preview_changed_response
 from .inventory.service import mark_present
-from .jobs import JobBusyError, JobInfo, JobRunner
+from .jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from .journal import (
     UNDO_MESSAGES,
     Journal,
@@ -234,32 +234,32 @@ def undo_run(
     run_id: int, request: UndoRequest, jobs: Jobs, database: Database
 ) -> JobInfo | JSONResponse:
     """Confere que a prévia do desfazer ainda vale e desfaz a execução em segundo plano."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
 
-    steps = _plan_or_error(database, run_id)
-    preview = _undo_preview(run_id, steps)
-    if preview.fingerprint != request.fingerprint:
-        changed = UndoPreviewChanged(
-            detail="O estado dos arquivos mudou desde a prévia. Confira a nova antes de desfazer.",
-            preview=preview,
-        )
-        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
-
-    journal = Journal(database)
-    undo_run_id = journal.begin_run("undo", undoes_run_id=run_id)
-    try:
-        return jobs.start(
-            "undo",
-            undo_run_id,
-            done=0,
+    # A prévia é conferida quando o desfazer começa, e a execução entra no diário só depois da
+    # conferência.
+    def prepare() -> Prepared:
+        steps = _plan_or_error(database, run_id)
+        preview = _undo_preview(run_id, steps)
+        if preview.fingerprint != request.fingerprint:
+            raise PreviewChanged(
+                UndoPreviewChanged(
+                    detail=(
+                        "O estado dos arquivos mudou desde a prévia. "
+                        "Confira a nova antes de desfazer."
+                    ),
+                    preview=preview,
+                )
+            )
+        undo_run_id = Journal(database).begin_run("undo", undoes_run_id=run_id)
+        return Prepared(
             total=len(steps),
+            subject_id=undo_run_id,
             work=make_undo_work(
                 database, undo_run_id, steps, lambda path: mark_present(database, path)
             ),
         )
-    except JobBusyError as error:
-        journal.discard_run(undo_run_id)
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    try:
+        return jobs.submit("undo", prepare)
+    except PreviewChanged as changed:
+        return preview_changed_response(changed)

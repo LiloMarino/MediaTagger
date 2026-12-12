@@ -2,7 +2,7 @@ import { useRuns } from '@/features/evaluation/api'
 import { RunsTable } from '@/features/evaluation/RunsTable'
 import { StartRunCard } from '@/features/evaluation/StartRunCard'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
@@ -19,7 +19,7 @@ export function EvaluationPage() {
       </p>
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['evaluation']} />
 
       {/* Início de uma rodada */}
       <StartRunCard job={job} />
@@ -32,7 +32,7 @@ export function EvaluationPage() {
         </Alert>
       )}
       {!runs && !error && <Skeleton className="h-40 w-full" />}
-      {runs && runs.length > 0 && <RunsTable runs={runs} busy={job != null} />}
+      {runs && runs.length > 0 && <RunsTable runs={runs} />}
     </div>
   )
 }

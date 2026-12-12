@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Spinner } from '@/shared/components/ui/spinner'
+import { QUEUE_NOTE, QUEUED_NOTICE } from '@/shared/lib/jobCopy'
 
 type StartClassificationCardProps = {
   // Os últimos limites usados, já lidos da configuração.
@@ -22,7 +23,7 @@ type StartClassificationCardProps = {
   digikamDatabase: AppConfig['digikam']['database']
   eventsBranch: AppConfig['events']['branch']
   summary: ClassificationSummary
-  // O trabalho em andamento, se houver: com ele, iniciar fica travado.
+  // A tarefa em andamento, se houver: com ela, o lote entra na fila.
   job: JobInfo | null | undefined
 }
 
@@ -37,11 +38,9 @@ export function StartClassificationCard({
   const maxItems = useConfigField('classification.max_items', limits.max_items, numberCodec)
   const stopAt = useConfigField('classification.stop_at', limits.stop_at, optionalTextCodec)
 
-  const blockedReason = job
-    ? 'Já há um trabalho em andamento. Espere ele terminar ou pare-o.'
-    : !digikamDatabase
-      ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
-      : null
+  const blockedReason = !digikamDatabase
+    ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
+    : null
 
   // Sem foto na fila, o lote segue direto para os eventos quando o ramo deles está escolhido.
   const hasEventsStep = eventsBranch !== null && eventsBranch !== ''
@@ -132,6 +131,10 @@ export function StartClassificationCard({
               )}
             </div>
             {blockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
+            {!blockedReason && job && <p className="text-sm text-muted-foreground">{QUEUE_NOTE}</p>}
+            {start.data?.status === 'queued' && (
+              <p className="text-sm text-muted-foreground">{QUEUED_NOTICE}</p>
+            )}
             {!blockedReason && summary.waiting === 0 && (
               <p className="text-sm text-muted-foreground">
                 {hasEventsStep

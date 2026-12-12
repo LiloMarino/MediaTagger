@@ -242,13 +242,21 @@ def _latest_job_status(session: Session, run_id: int) -> JobStatus:
     return "stopped" if job is None else cast(JobStatus, job.status)
 
 
+def _run_status(session: Session, run_id: int, *, queued: bool) -> JobStatus:
+    """O estado da rodada: a que espera na fila é `queued`, a menos que já esteja rodando."""
+    status = _latest_job_status(session, run_id)
+    return "queued" if queued and status != "running" else status
+
+
 def load_items(session: Session, run_id: int) -> list[EvalItem]:
     return list(
         session.scalars(select(EvalItem).where(EvalItem.run_id == run_id).order_by(EvalItem.id))
     )
 
 
-def summarize(session: Session, run: EvalRun, *, inbox_photos: int | None = None) -> RunReport:
+def summarize(
+    session: Session, run: EvalRun, *, inbox_photos: int | None = None, queued: bool = False
+) -> RunReport:
     items = load_items(session, run.id)
     report = compute_report(items, inbox_photos=inbox_photos)
     info = RunInfo(
@@ -260,7 +268,7 @@ def summarize(session: Session, run: EvalRun, *, inbox_photos: int | None = None
         max_side=run.max_side,
         requested_size=run.requested_size,
         seed=run.seed,
-        status=_latest_job_status(session, run.id),
+        status=_run_status(session, run.id, queued=queued),
         processed=sum(1 for item in items if item.status != "pending"),
         total=len(items),
         correct=report.groups.correct,

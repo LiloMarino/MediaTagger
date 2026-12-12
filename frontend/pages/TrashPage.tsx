@@ -7,7 +7,7 @@ import { EmptyTrashDialog } from '@/features/trash/EmptyTrashDialog'
 import { RestoreDialog } from '@/features/trash/RestoreDialog'
 import { TrashGroupCard } from '@/features/trash/TrashGroupCard'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -38,7 +38,7 @@ export function TrashPage() {
       </div>
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['restore', 'empty_trash']} />
 
       {/* Erro da lista */}
       {error && (

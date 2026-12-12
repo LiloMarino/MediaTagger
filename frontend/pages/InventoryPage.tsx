@@ -5,7 +5,7 @@ import { StartInventoryCard } from '@/features/inventory/StartInventoryCard'
 import { useConfig } from '@/shared/api/config'
 import { useInventorySummary } from '@/shared/api/inventory'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
@@ -26,7 +26,7 @@ export function InventoryPage() {
       </div>
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['inventory']} />
 
       {/* Pastas */}
       {config && (

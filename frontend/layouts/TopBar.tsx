@@ -9,6 +9,7 @@ import { formatCount, formatNumber, formatPercent } from '@/shared/lib/format'
 import { cn } from '@/shared/lib/utils'
 
 import { BrandMark } from './BrandMark'
+import { TaskPanel } from './TaskPanel'
 
 type FlowStep = {
   to: string
@@ -160,8 +161,10 @@ export function TopBar() {
         ))}
       </nav>
 
-      {/* Espaço da tarefa em andamento */}
-      <div className="flex-1" />
+      {/* Tarefa em andamento */}
+      <div className="flex flex-1 justify-end">
+        <TaskPanel />
+      </div>
 
       {/* Lixeira, Histórico e Configuração */}
       <div className="flex items-center gap-0.5">

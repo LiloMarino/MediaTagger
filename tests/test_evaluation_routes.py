@@ -25,6 +25,7 @@ from helpers import (
     fake_model_server,
     image_bytes,
     lm_studio_model,
+    start_job,
 )
 
 RUNS = "/api/evaluation/runs"
@@ -290,7 +291,7 @@ def test_each_result_is_in_the_database_before_the_next_photo_starts(
     assert done_when_each_call_started == [0, 1, 2]
 
 
-def test_a_second_run_is_refused_with_409_and_the_reason_while_one_runs(
+def test_a_second_run_and_a_resume_wait_in_the_queue_while_one_runs(
     make_client, collection: Collection
 ) -> None:
     collection.add("natal.jpg", NATAL)
@@ -308,15 +309,24 @@ def test_a_second_run_is_refused_with_409_and_the_reason_while_one_runs(
     second = start(client)
     resumed = client.post(f"{RUNS}/{first.json()['id']}/resume", headers=ORIGIN)
     current = client.get("/api/jobs/current").json()
+    overview = client.get("/api/jobs").json()
 
-    assert second.status_code == 409
-    assert "trabalho em andamento" in second.json()["detail"]
-    assert resumed.status_code == 409
+    assert second.status_code == 200
+    assert resumed.status_code == 200
     assert (current["status"], current["kind"], current["total"]) == ("running", "evaluation", 1)
+    assert [job["status"] for job in overview["queued"]] == ["queued", "queued"]
+    assert [job["subject_id"] for job in overview["queued"]][1] == first.json()["id"]
+    # A rodada que espera na fila aparece como `queued`; a que roda segue `running`.
+    runs = {run["id"]: run["status"] for run in client.get(RUNS).json()}
+    assert runs == {first.json()["id"]: "running", second.json()["id"]: "queued"}
+    assert second.json()["status"] == "queued"
     release.set()
     wait_for_job(client)
     assert client.get("/api/jobs/current").json() is None
-    assert len(client.get(RUNS).json()) == 1
+    assert len(client.get(RUNS).json()) == 2
+    # Retomar uma rodada que o trabalho em curso já terminou não tem o que fazer.
+    finished = client.get("/api/jobs").json()["recent"]
+    assert finished[0]["stop_reason"] == "A rodada já processou todas as fotos."
 
 
 def test_a_missing_file_is_marked_and_stays_out_of_the_counts(
@@ -336,7 +346,8 @@ def test_a_missing_file_is_marked_and_stays_out_of_the_counts(
         run = create_run(session, AppConfig(), library, 10, model="m")
         run_id = run.id
     (collection.library / "vai_sumir.jpg").unlink()
-    client.app.state.jobs.start(  # type: ignore[attr-defined]
+    start_job(
+        client.app.state.jobs,  # type: ignore[attr-defined]
         "evaluation",
         run_id,
         done=0,
@@ -439,7 +450,7 @@ def test_a_stopped_run_has_the_partial_report(make_client, collection: Collectio
     assert (report["groups"]["total"], report["pending"]) == (1, 2)
 
 
-def test_unknown_run_is_404_and_a_finished_run_cannot_be_resumed(
+def test_unknown_run_is_404_and_resuming_a_finished_run_has_nothing_to_do(
     make_client, collection: Collection
 ) -> None:
     collection.add("natal.jpg", NATAL)
@@ -451,7 +462,13 @@ def test_unknown_run_is_404_and_a_finished_run_cannot_be_resumed(
     start(client)
     wait_for_job(client)
     run_id = client.get(RUNS).json()[0]["id"]
-    assert client.post(f"{RUNS}/{run_id}/resume", headers=ORIGIN).status_code == 409
+    resumed = client.post(f"{RUNS}/{run_id}/resume", headers=ORIGIN)
+    assert resumed.status_code == 200
+    last = client.get("/api/jobs").json()["recent"][0]
+    assert (last["status"], last["stop_reason"]) == (
+        "done",
+        "A rodada já processou todas as fotos.",
+    )
 
 
 def test_without_photos_with_tags_the_run_is_refused(make_client, collection: Collection) -> None:

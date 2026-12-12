@@ -167,14 +167,6 @@ class Journal:
             )
             session.commit()
 
-    def discard_run(self, run_id: int) -> None:
-        """Descarta uma execução que não chegou a começar (sem operações)."""
-        with self._database.session() as session:
-            run = session.get(JournalRun, run_id)
-            if run is not None:
-                session.delete(run)
-                session.commit()
-
     def _open(
         self,
         run_id: int,

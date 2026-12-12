@@ -7,11 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from ..api import get_database, get_jobs
+from ..api import get_database, get_jobs, preview_changed_response
 from ..history import UndoStepInfo, undo_step_info
 from ..inventory.service import mark_present
 from ..inventory.thumbnails import original_thumbnail
-from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal, UndoStep, make_undo_work
 from ..media import MediaError
 from ..mediafiles import media_kind
@@ -122,33 +122,33 @@ def preview_restore(body: RestoreItems, database: Database) -> RestorePreview:
 @router.post("/restore", response_model=JobInfo, responses={409: {"model": RestorePreviewChanged}})
 def restore(request: RestoreRequest, jobs: Jobs, database: Database) -> JobInfo | JSONResponse:
     """Confere que a prévia ainda vale e restaura as mídias em segundo plano."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
 
-    steps = _plan_or_400(database, request.operation_ids)
-    preview = _restore_preview(steps)
-    if preview.fingerprint != request.fingerprint:
-        changed = RestorePreviewChanged(
-            detail="O estado dos arquivos mudou desde a prévia. Confira a nova antes de restaurar.",
-            preview=preview,
-        )
-        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
-
-    journal = Journal(database)
-    run_id = journal.begin_run("restore")
-    try:
-        return jobs.start(
-            "restore",
-            run_id,
-            done=0,
+    # A prévia é conferida quando a restauração começa, e a execução entra no diário só depois da
+    # conferência.
+    def prepare() -> Prepared:
+        steps = _plan_or_400(database, request.operation_ids)
+        preview = _restore_preview(steps)
+        if preview.fingerprint != request.fingerprint:
+            raise PreviewChanged(
+                RestorePreviewChanged(
+                    detail=(
+                        "O estado dos arquivos mudou desde a prévia. "
+                        "Confira a nova antes de restaurar."
+                    ),
+                    preview=preview,
+                )
+            )
+        run_id = Journal(database).begin_run("restore")
+        return Prepared(
             total=len(steps),
+            subject_id=run_id,
             work=make_undo_work(database, run_id, steps, lambda path: back_to_flow(database, path)),
         )
-    except JobBusyError as error:
-        journal.discard_run(run_id)
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    try:
+        return jobs.submit("restore", prepare)
+    except PreviewChanged as changed:
+        return preview_changed_response(changed)
 
 
 @router.post("/empty/preview")
@@ -161,32 +161,29 @@ def preview_empty(database: Database) -> EmptyPreview:
 @router.post("/empty", response_model=JobInfo, responses={409: {"model": EmptyPreviewChanged}})
 def empty_trash(request: EmptyRequest, jobs: Jobs, database: Database) -> JobInfo | JSONResponse:
     """Confere que a prévia ainda vale e apaga de vez o que está na lixeira, em segundo plano."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
 
-    with database.session() as session:
-        preview, files = plan_empty(list_trash(session))
-    if preview.fingerprint != request.fingerprint:
-        changed = EmptyPreviewChanged(
-            detail="A lixeira mudou desde a prévia. Confira a nova antes de esvaziar.",
-            preview=preview,
-        )
-        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
-    if not files:
-        raise HTTPException(status_code=400, detail="A lixeira está vazia.")
-
-    journal = Journal(database)
-    run_id = journal.begin_run("empty_trash")
-    try:
-        return jobs.start(
-            "empty_trash",
-            run_id,
-            done=0,
+    # A prévia é conferida quando o esvaziamento começa, e a execução entra no diário só depois da
+    # conferência.
+    def prepare() -> Prepared:
+        with database.session() as session:
+            preview, files = plan_empty(list_trash(session))
+        if preview.fingerprint != request.fingerprint:
+            raise PreviewChanged(
+                EmptyPreviewChanged(
+                    detail="A lixeira mudou desde a prévia. Confira a nova antes de esvaziar.",
+                    preview=preview,
+                )
+            )
+        if not files:
+            raise HTTPException(status_code=400, detail="A lixeira está vazia.")
+        run_id = Journal(database).begin_run("empty_trash")
+        return Prepared(
             total=len(files),
+            subject_id=run_id,
             work=make_empty_work(database, run_id, files),
         )
-    except JobBusyError as error:
-        journal.discard_run(run_id)
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    try:
+        return jobs.submit("empty_trash", prepare)
+    except PreviewChanged as changed:
+        return preview_changed_response(changed)

@@ -7,7 +7,7 @@ import { StopReasonAlert } from '@/features/classification/StopReasonAlert'
 import { useClassificationSummary } from '@/shared/api/classification'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { ModelInUseCard } from '@/shared/components/ModelInUseCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -20,7 +20,7 @@ export function ClassificationPage() {
   return (
     <>
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['classification']} />
 
       {/* Por que o último lote parou */}
       {!job && summary?.last_job && <StopReasonAlert job={summary.last_job} />}

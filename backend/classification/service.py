@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from .. import llm
 from ..inventory.models import DuplicateMark, InventoryItem
 from ..inventory.service import relative_to_inbox
-from ..jobs import Job, JobContext, JobInfo, Work
+from ..jobs import Job, JobContext, JobInfo, Work, info_of
 from ..media import MediaError, prepare_image
 from ..state import StateDatabase, utc_now
 from .batch import PHOTOS, BatchGuard, BatchLimits, Clock, eligible_photos
@@ -252,7 +252,7 @@ def _last_job(session: Session) -> JobInfo | None:
     job = session.scalars(
         select(Job).where(Job.kind == "classification").order_by(Job.id.desc())
     ).first()
-    return None if job is None else JobInfo.model_validate(job)
+    return None if job is None else info_of(job)
 
 
 def summarize(session: Session) -> ClassificationSummary:

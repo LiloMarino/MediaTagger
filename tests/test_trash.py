@@ -1,4 +1,6 @@
 import hashlib
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -6,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend import moves
 from backend.inventory.models import InventoryItem
-from backend.journal import JournalOperation
+from backend.journal import Journal, JournalOperation
 from backend.state import state_database_path
 from backend.trash.service import trash_dir
 from helpers import ORIGIN, encode, scene
@@ -392,3 +394,76 @@ def test_the_trash_routes_check_the_host(make_client, method: str, path: str) ->
     response = client.request(method, path, json={}, headers={"Host": "outro.test", **ORIGIN})
 
     assert response.status_code == 403
+
+
+# --- parar entre um arquivo e outro e retomar --------------------------------------------------
+
+
+@contextmanager
+def stopping_after_first(client: TestClient, owner: object, name: str) -> Iterator[None]:
+    """Dentro do bloco, a primeira chamada de `owner.name` pede a parada logo depois de voltar."""
+    original = getattr(owner, name)
+    calls: list[int] = []
+
+    def spy(*args, **kwargs):
+        result = original(*args, **kwargs)
+        calls.append(1)
+        if len(calls) == 1:
+            client.app.state.jobs.request_stop()  # type: ignore[attr-defined]
+        return result
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(owner, name, spy)
+        yield
+
+
+def test_emptying_the_trash_stops_between_files_and_emptying_again_finishes(
+    make_client, env: Env
+) -> None:
+    client, _, _ = three_in_the_trash(env, make_client)
+
+    with stopping_after_first(client, Journal, "purge"):
+        stopped = empty(client)
+
+    assert (stopped["kind"], stopped["total"]) == ("empty_trash", 4)
+    assert run_of(client, stopped["subject_id"])["status"] == "stopped"
+    assert len(files_in_trash()) == 3
+
+    empty(client)
+
+    assert files_in_trash() == []
+
+
+def test_restoring_stops_between_files_and_restoring_again_brings_back_the_rest(
+    make_client, env: Env
+) -> None:
+    client, _, hashes = three_in_the_trash(env, make_client)
+    ids = operation_ids(client)
+
+    with stopping_after_first(client, Journal, "move"):
+        stopped = restore(client, ids)
+
+    assert run_of(client, stopped["subject_id"])["status"] == "stopped"
+    assert 0 < len(operation_ids(client)) < len(ids)
+
+    restore(client, operation_ids(client))
+
+    assert operation_ids(client) == []
+    for name in ("x.jpg", "y.jpg"):
+        assert sha(env.inbox / name) == hashes[name]
+    assert sha(env.inbox / "evento" / "z.jpg") == hashes["evento/z.jpg"]
+
+
+def test_undoing_stops_between_files_and_undoing_again_finishes(make_client, env: Env) -> None:
+    client, run_id, hashes = three_in_the_trash(env, make_client)
+
+    with stopping_after_first(client, Journal, "move"):
+        stopped = undo(client, run_id)
+
+    assert run_of(client, stopped["subject_id"])["status"] == "stopped"
+    assert files_in_trash() != []
+
+    undo(client, run_id)
+
+    assert files_in_trash() == []
+    assert sha(env.inbox / "x.jpg") == hashes["x.jpg"]

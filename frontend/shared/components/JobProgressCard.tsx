@@ -1,5 +1,4 @@
-import type { JobInfo } from '@/shared/api/jobs'
-import { useStopJob } from '@/shared/api/jobs'
+import { type JobInfo, useCurrentJob, useStopJob, useUnstartedJob } from '@/shared/api/jobs'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -12,68 +11,43 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Progress } from '@/shared/components/ui/progress'
-import { formatNumber } from '@/shared/lib/format'
-
-// O que cada tipo de trabalho diz de si: o rótulo do título e as duas frases da descrição.
-const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stopping: string }> = {
-  classification: {
-    title: 'Classificando',
-    running: 'O lote segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: o lote termina a foto em curso e pode ser retomado depois.',
-  },
-  evaluation: {
-    title: 'Avaliando',
-    running: 'A rodada segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: a rodada termina a foto em curso e pode ser retomada depois.',
-  },
-  inventory: {
-    title: 'Inventariando',
-    running: 'O inventário segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: o inventário termina o arquivo em curso e pode ser retomado depois.',
-  },
-  move_duplicates: {
-    title: 'Movendo duplicatas',
-    running: 'A mudança segue em segundo plano. Dá para sair desta tela.',
-    stopping:
-      'Parando: a mudança termina o arquivo em curso, e as marcadas que sobrarem seguem na prévia.',
-  },
-  apply: {
-    title: 'Aplicando a revisão',
-    running: 'A aplicação segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: a aplicação termina o arquivo em curso, e o que sobrar segue na prévia.',
-  },
-  undo: {
-    title: 'Desfazendo',
-    running: 'O desfazer segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: o desfazer termina o arquivo em curso e pode ser repetido depois.',
-  },
-  restore: {
-    title: 'Restaurando da lixeira',
-    running: 'A restauração segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: a restauração termina o arquivo em curso, e o que sobrar segue na lixeira.',
-  },
-  empty_trash: {
-    title: 'Esvaziando a lixeira',
-    running: 'O esvaziamento segue em segundo plano. Dá para sair desta tela.',
-    stopping:
-      'Parando: o esvaziamento termina o arquivo em curso, e o que sobrar segue na lixeira.',
-  },
-}
+import { formatDuration, formatNumber, formatPace } from '@/shared/lib/format'
+import { JOB_COPY, JOB_STATUS_BADGES } from '@/shared/lib/jobCopy'
 
 type JobProgressCardProps = {
   job: JobInfo
 }
 
-// O trabalho em curso: a fase (nos trabalhos que a têm), "37 de 200" e o botão que o para depois da unidade em andamento.
+// A tarefa da etapa: a fase (nas que a têm), "37 de 200", o tempo que falta e o botão que a para
+// depois da unidade em andamento. A que terminou sem rodar mostra só o motivo.
 export function JobProgressCard({ job }: JobProgressCardProps) {
   const stop = useStopJob()
   const copy = JOB_COPY[job.kind]
+  const running = job.status === 'running'
+  const badge = JOB_STATUS_BADGES[job.status]
+  const message = job.error ?? job.stop_reason
+
+  if (!running) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{copy.shortName}</CardTitle>
+          {message && <CardDescription>{message}</CardDescription>}
+          <CardAction>
+            <Badge variant={badge.variant}>{badge.label}</Badge>
+          </CardAction>
+        </CardHeader>
+      </Card>
+    )
+  }
+
+  const total = job.total ?? 0
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>
-          {copy.title}: {formatNumber(job.done)} de {formatNumber(job.total)}
+          {copy.title}: {formatNumber(job.done)} de {formatNumber(total)}
         </CardTitle>
         <CardDescription>{stop.isSuccess ? copy.stopping : copy.running}</CardDescription>
         <CardAction>
@@ -92,7 +66,12 @@ export function JobProgressCard({ job }: JobProgressCardProps) {
             Fase: {job.phase}
           </Badge>
         )}
-        <Progress value={(job.done / Math.max(job.total, 1)) * 100} />
+        <Progress value={(job.done / Math.max(total, 1)) * 100} variant="selection" />
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {job.seconds_remaining !== null && job.seconds_per_item !== null
+            ? `${formatDuration(job.seconds_remaining)} · ${formatPace(job.seconds_per_item, copy.unit)}`
+            : 'Calculando o tempo que falta…'}
+        </p>
         {job.stop_reason && <p className="text-sm text-muted-foreground">{job.stop_reason}</p>}
         {stop.error && (
           <Alert variant="destructive">
@@ -103,4 +82,19 @@ export function JobProgressCard({ job }: JobProgressCardProps) {
       </CardContent>
     </Card>
   )
+}
+
+type StageJobCardProps = {
+  // Os tipos de tarefa que esta etapa dispara.
+  kinds: JobInfo['kind'][]
+}
+
+// O card da etapa: a tarefa que roda (de qualquer tipo) ou, sem nenhuma, o motivo de a última
+// da etapa não ter rodado.
+export function StageJobCard({ kinds }: StageJobCardProps) {
+  const { data: job } = useCurrentJob()
+  const { data: notice } = useUnstartedJob(kinds)
+
+  const shown = job ?? notice
+  return shown ? <JobProgressCard job={shown} /> : null
 }

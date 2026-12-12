@@ -6,6 +6,7 @@ const STATUS: Record<
   RunInfo['status'],
   { label: string; variant: 'default' | 'secondary' | 'success' | 'warning' | 'destructive' }
 > = {
+  queued: { label: 'na fila', variant: 'secondary' },
   running: { label: 'rodando', variant: 'default' },
   stopped: { label: 'parada', variant: 'secondary' },
   interrupted: { label: 'interrompida', variant: 'warning' },

@@ -1,6 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { apiFetch } from '@/shared/api/client'
+import { useInvalidateAfterJobStart } from '@/shared/api/evaluation'
 import type { components } from '@/shared/api/schema'
 
 export type RunInfo = components['schemas']['RunInfo']
@@ -27,15 +28,6 @@ export function useRunReport(runId: number) {
   })
 }
 
-function useInvalidateAfterJobStart() {
-  const queryClient = useQueryClient()
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['evaluation'] }),
-      queryClient.invalidateQueries({ queryKey: ['jobs'] }),
-    ])
-}
-
 export function useStartRun() {
   const onSuccess = useInvalidateAfterJobStart()
   return useMutation({
@@ -44,15 +36,6 @@ export function useStartRun() {
         method: 'POST',
         body: JSON.stringify({ sample_size: sampleSize }),
       }),
-    onSuccess,
-  })
-}
-
-export function useResumeRun() {
-  const onSuccess = useInvalidateAfterJobStart()
-  return useMutation({
-    mutationFn: (runId: number) =>
-      apiFetch<RunInfo>(`/evaluation/runs/${runId}/resume`, { method: 'POST' }),
     onSuccess,
   })
 }

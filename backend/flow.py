@@ -70,7 +70,7 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
     perceptual = None if marks is None else marks.perceptual
     last_job = classified.last_job
     batch = (
-        FlowProgress(done=last_job.done, total=last_job.total)
+        FlowProgress(done=last_job.done, total=last_job.total or 0)
         if last_job is not None and last_job.status == "running"
         else None
     )

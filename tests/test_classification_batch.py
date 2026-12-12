@@ -1,4 +1,5 @@
 import json
+import threading
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -20,17 +21,19 @@ from backend.config import (
     save_config,
 )
 from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
-from backend.jobs import Job
+from backend.jobs import Job, JobRunner
 from backend.llm import NONE_OF_THESE
-from backend.state import StateDatabase, utc_now
+from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
     add_tag,
+    blocked_until,
     create_digikam_db,
     digikam_connection,
     fake_model_server,
     image_bytes,
     lm_studio_model,
+    start_job,
 )
 
 RUN = "/api/classification/run"
@@ -368,7 +371,8 @@ def test_a_failure_counts_as_answered_and_only_retrying_failures_sends_it_back(
     start(client)
     wait_for_job(client)
     assert client.get(SUMMARY).json()["waiting"] == 0
-    assert start(client).status_code == 409
+    assert start(client).json()["status"] == "done"
+    assert results(client)["a.jpg"].status == "failure"
 
     response = start(client, retry_failures=True)
     wait_for_job(client)
@@ -644,24 +648,39 @@ def test_without_the_digikam_database_the_run_is_refused_with_the_reason(
     assert results(client) == {}
 
 
-def test_a_run_with_nothing_waiting_is_refused(make_client, inbox: Inbox) -> None:
+def test_a_run_with_nothing_waiting_ends_done_with_the_reason(make_client, inbox: Inbox) -> None:
     client = make_client(lambda request: reply([NATAL]))
 
     response = start(client)
 
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Nenhuma foto nem evento espera resposta."
+    job = response.json()
+    assert response.status_code == 200
+    assert (job["status"], job["stop_reason"]) == (
+        "done",
+        "Nenhuma foto nem evento espera resposta.",
+    )
+    assert client.get("/api/jobs").json()["recent"][0]["stop_reason"] == job["stop_reason"]
 
 
-def test_a_run_while_another_job_runs_is_refused(make_client, inbox: Inbox) -> None:
+def test_a_run_while_another_job_runs_waits_in_the_queue_and_starts_by_itself(
+    make_client, inbox: Inbox
+) -> None:
     client = make_client(lambda request: reply([NATAL]))
     inbox.add(database_of(client), "a.jpg")
-    # Um trabalho já rodando no banco.
-    with database_of(client).session() as session:
-        session.add(Job(kind="inventory", status="running", done=1, total=2, started_at=utc_now()))
-        session.commit()
+    release = threading.Event()
+    jobs: JobRunner = client.app.state.jobs  # type: ignore[attr-defined]
+    start_job(jobs, "inventory", None, done=0, total=1, work=blocked_until(release))
 
-    assert start(client).status_code == 409
+    queued = start(client).json()
+
+    assert (queued["status"], queued["id"], queued["total"]) == ("queued", None, None)
+    assert results(client) == {}
+    # O que o trabalho da frente registrou depois do pedido entra na fila de fotos do lote.
+    inbox.add(database_of(client), "b.jpg")
+    release.set()
+    wait_for_job(client)
+    assert set(results(client)) == {"a.jpg", "b.jpg"}
+    assert client.get("/api/jobs").json()["queued"] == []
 
 
 # --- resumo ---------------------------------------------------------------------------------

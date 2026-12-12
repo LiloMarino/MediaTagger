@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -16,12 +17,12 @@ from backend.config import (
     PathsConfig,
     save_config,
 )
+from backend.duplicates import service as duplicates_service
 from backend.inventory.duplicates import MediaRecord
 from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
-from backend.jobs import Job
 from backend.journal import Journal, JournalOperation, JournalRun
 from backend.moves import MoveResult
-from helpers import ORIGIN, encode, image_bytes, scene
+from helpers import ORIGIN, blocked_until, encode, image_bytes, scene, start_job
 from test_duplicates import Workspace, compute, run_entry, state
 
 PREVIEW = "/api/duplicates/preview"
@@ -267,23 +268,68 @@ def test_a_preview_that_changed_answers_409_with_the_new_preview_and_moves_nothi
     wait(client)
 
 
-def test_a_busy_executor_answers_409_with_the_reason(make_client, env: Env) -> None:
+def hold_executor(client: TestClient) -> threading.Event:
+    """Põe um trabalho a rodar no executor até o teste liberar."""
+    release = threading.Event()
+    start_job(
+        client.app.state.jobs,  # type: ignore[attr-defined]
+        "inventory",
+        None,
+        done=0,
+        total=1,
+        work=blocked_until(release),
+    )
+    return release
+
+
+def test_a_move_asked_while_another_job_runs_waits_and_moves_when_its_turn_comes(
+    make_client, env: Env
+) -> None:
     content = photo(1)
     env.put("a.jpg", content)
     env.put("z.jpg", content)
     client = make_client()
     run_entry(client)
     data = preview(client)
-    with state(client).session() as session:
-        session.add(
-            Job(kind="inventory", status="running", done=0, total=5, started_at=journal.utc_now())
-        )
-        session.commit()
+    release = hold_executor(client)
 
     response = move_request(client, data)
 
-    assert response.status_code == 409
-    assert "trabalho em andamento" in response.json()["detail"]
+    assert response.status_code == 200
+    assert (response.json()["status"], response.json()["kind"]) == ("queued", "move_duplicates")
+    # Um pedido igual, ainda na fila, é a mesma tarefa.
+    assert move_request(client, data).json()["queue_id"] == response.json()["queue_id"]
+    assert len(client.get("/api/jobs").json()["queued"]) == 1
+    assert (env.inbox / "z.jpg").exists()
+    release.set()
+    wait(client)
+    assert not (env.inbox / "z.jpg").exists()
+    assert len(runs(client)) == 1
+
+
+def test_a_queued_move_whose_preview_changed_ends_with_the_reason_and_touches_nothing(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    env.put("a.jpg", content)
+    env.put("z.jpg", content)
+    client = make_client()
+    run_entry(client)
+    data = preview(client)
+    release = hold_executor(client)
+    assert move_request(client, data).json()["status"] == "queued"
+    (env.inbox / "z.jpg.xmp").write_bytes(b"chegou depois")
+
+    release.set()
+    wait(client)
+
+    ended = client.get("/api/jobs").json()["recent"][0]
+    assert (ended["kind"], ended["status"]) == ("move_duplicates", "failed")
+    assert ended["error"] == "A prévia mudou: abra a tela e confirme de novo."
+    assert ended["id"] is None
+    assert (env.inbox / "z.jpg").exists()
+    # A conferência vem antes do diário: nenhuma execução, nem vazia.
+    assert runs(client) == []
 
 
 def test_nothing_marked_or_a_foreign_id_is_refused(make_client, env: Env) -> None:
@@ -638,3 +684,35 @@ def test_the_new_routes_check_the_host(make_client, method: str, path: str) -> N
     response = client.request(method, path, json={}, headers={"Host": "outro.test", **ORIGIN})
 
     assert response.status_code == 403
+
+
+def test_moving_stops_between_files_and_the_rest_stays_in_the_new_preview(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "x.jpg", "y.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+    send_to_trash = duplicates_service.send_to_trash
+    calls: list[int] = []
+
+    def spy(*args, **kwargs):
+        result = send_to_trash(*args, **kwargs)
+        calls.append(1)
+        if len(calls) == 1:
+            client.app.state.jobs.request_stop()  # type: ignore[attr-defined]
+        return result
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(duplicates_service, "send_to_trash", spy)
+        stopped = move_all(client)
+
+    assert stopped["total"] == 2
+    assert runs(client)[0]["status"] == "stopped"
+    remaining = preview(client)["items"]
+    assert len(remaining) == 1
+    move_all(client)
+
+    assert preview(client)["items"] == []
+    assert runs(client)[0]["status"] == "done"

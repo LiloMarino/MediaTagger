@@ -9,7 +9,7 @@ import { DuplicatesList } from '@/features/duplicates/DuplicatesList'
 import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -44,7 +44,7 @@ export function DuplicatesPage() {
       {config && <ToleranceCard phashLimit={config.config.duplicates.phash_limit} />}
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['move_duplicates']} />
 
       {/* Erros da prévia e da execução */}
       {error && (

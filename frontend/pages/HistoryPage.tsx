@@ -1,12 +1,10 @@
 import { RunCard } from '@/features/history/RunCard'
 import { useRuns } from '@/shared/api/history'
-import { useCurrentJob } from '@/shared/api/jobs'
-import { JobProgressCard } from '@/shared/components/JobProgressCard'
+import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
 export function HistoryPage() {
-  const { data: job } = useCurrentJob()
   const { data: runs, error } = useRuns()
 
   return (
@@ -21,7 +19,7 @@ export function HistoryPage() {
       </div>
 
       {/* Progresso do trabalho em curso */}
-      {job && <JobProgressCard job={job} />}
+      <StageJobCard kinds={['undo']} />
 
       {/* Execuções */}
       {error && (

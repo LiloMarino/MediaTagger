@@ -29,8 +29,8 @@ READY_TIMEOUT_SECONDS = 15.0
 STOP_TIMEOUT_SECONDS = 5.0
 CLOSE_DIALOG_TITLE = "Fechar o MediaTagger?"
 CLOSE_DIALOG_MESSAGE = (
-    "Há um trabalho em andamento. Ao fechar, ele para depois da foto em curso "
-    "e pode ser retomado depois. Fechar mesmo?"
+    "Há tarefa em andamento ou na fila. Ao fechar, a que está rodando para depois do arquivo em "
+    "curso e pode ser retomada depois, e a fila é descartada. Fechar mesmo?"
 )
 
 
@@ -95,14 +95,16 @@ def load_window_toolkit() -> WindowToolkit | None:
 
 
 def guard_closing(window: Any, jobs: JobRunner) -> None:
-    """Fechar a janela com um trabalho rodando pede confirmação. Confirmado, a parada é pedida e a
-    janela fecha; recusado, o handler devolve `False` e a janela continua aberta."""
+    """Fechar a janela com tarefa rodando ou na fila pede confirmação. Confirmado, a fila é
+    descartada, a parada do trabalho em curso é pedida e a janela fecha; recusado, o handler
+    devolve `False` e a janela continua aberta."""
 
     def on_closing() -> bool:
-        if not jobs.is_running():
+        if not jobs.has_work():
             return True
         if not window.create_confirmation_dialog(CLOSE_DIALOG_TITLE, CLOSE_DIALOG_MESSAGE):
             return False
+        jobs.discard_queue()
         jobs.request_stop()
         return True
 

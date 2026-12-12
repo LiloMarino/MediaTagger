@@ -445,7 +445,7 @@ def test_the_summary_counts_photos_videos_and_others(make_client, inbox: Path) -
     }
 
 
-def test_a_second_inventory_is_refused_with_409_and_the_reason_while_one_runs(
+def test_a_second_inventory_waits_in_the_queue_and_a_third_is_the_same_task(
     make_client, inbox: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     put(inbox, "foto.jpg")
@@ -463,13 +463,50 @@ def test_a_second_inventory_is_refused_with_409_and_the_reason_while_one_runs(
     assert entered.wait(10)
 
     second = client.post(RUN, headers=ORIGIN)
+    third = client.post(RUN, headers=ORIGIN)
 
-    assert second.status_code == 409
-    assert "trabalho em andamento" in second.json()["detail"]
+    assert second.status_code == 200
+    assert (second.json()["status"], second.json()["total"]) == ("queued", None)
+    assert third.json()["queue_id"] == second.json()["queue_id"]
+    overview = client.get("/api/jobs").json()
+    assert overview["running"]["kind"] == "inventory"
+    assert len(overview["queued"]) == 1
     assert client.get(SUMMARY).json()["running"] is True
     release.set()
     client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
     assert client.get(SUMMARY).json()["running"] is False
+    # Os dois inventários rodaram, um depois do outro.
+    assert [job["status"] for job in client.get("/api/jobs").json()["recent"]] == ["done", "done"]
+
+
+def test_a_queued_task_is_taken_out_of_the_queue_by_the_route(
+    make_client, inbox: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    put(inbox, "foto.jpg")
+    entered, release = threading.Event(), threading.Event()
+    original = service.process_file
+
+    def blocked(database: StateDatabase, pending: service.PendingFile) -> None:
+        entered.set()
+        release.wait(10)
+        original(database, pending)
+
+    monkeypatch.setattr(service, "process_file", blocked)
+    client = make_client()
+    client.post(RUN, headers=ORIGIN)
+    assert entered.wait(10)
+    queued = client.post(RUN, headers=ORIGIN).json()
+
+    removed = client.delete(f"/api/jobs/queue/{queued['queue_id']}", headers=ORIGIN)
+    again = client.delete(f"/api/jobs/queue/{queued['queue_id']}", headers=ORIGIN)
+
+    assert removed.status_code == 200
+    assert removed.json()["queued"] == []
+    assert again.status_code == 404
+    assert client.delete(f"/api/jobs/queue/{queued['queue_id']}").status_code == 403
+    release.set()
+    client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
+    assert [job["status"] for job in client.get("/api/jobs").json()["recent"]] == ["done"]
 
 
 def test_the_run_route_asks_for_the_origin(make_client, inbox: Path) -> None:

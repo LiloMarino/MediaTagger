@@ -18,7 +18,7 @@ from ..api import (
     resolve_model_or_400,
 )
 from ..config import STOP_AT_PATTERN, ClassificationConfig
-from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..jobs import JobInfo, JobRunner, NothingToDo, Prepared
 from ..state import StateDatabase
 from .batch import BatchLimits
 from .events import (
@@ -82,60 +82,56 @@ def start_classification(
     clock: Clock,
 ) -> JobInfo:
     """Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez."""
-    try:
-        jobs.ensure_idle()
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
 
-    config = load_runnable_config()
-    library = read_library_or_400(config, with_items=False)
-    tag_paths = [tag.path for tag in library.suggestible_tags]
-    if not tag_paths:
-        raise HTTPException(
-            status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
+    # A fila de fotos, o modelo e o horário de parar são os de quando o lote começa: um lote que
+    # espera um inventário classifica o que o inventário registrou.
+    def prepare() -> Prepared:
+        config = load_runnable_config()
+        library = read_library_or_400(config, with_items=False)
+        tag_paths = [tag.path for tag in library.suggestible_tags]
+        if not tag_paths:
+            raise HTTPException(
+                status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
+            )
+
+        events = events_settings(config.events, library.suggestible_tags)
+        with database.session() as session:
+            if body.retry_failures:
+                drop_failures(session)
+            plan = plan_classification(session)
+            pending_events = 0 if events is None else pending_event_count(session, events)
+        if not plan.queue and not pending_events:
+            raise NothingToDo("Nenhuma foto nem evento espera resposta.")
+
+        # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
+        model = resolve_model_or_400(config, transport)
+
+        # O último valor usado fica na configuração, para a próxima vez.
+        config.classification = ClassificationConfig(max_items=body.max_items, stop_at=body.stop_at)
+        config_store.save_config(config)
+
+        limits = BatchLimits(
+            max_items=body.max_items,
+            stop_at=None if body.stop_at is None else next_stop_time(body.stop_at, clock()),
         )
-
-    events = events_settings(config.events, library.suggestible_tags)
-    with database.session() as session:
-        if body.retry_failures:
-            drop_failures(session)
-        plan = plan_classification(session)
-        pending_events = 0 if events is None else pending_event_count(session, events)
-    if not plan.queue and not pending_events:
-        raise HTTPException(status_code=409, detail="Nenhuma foto nem evento espera resposta.")
-
-    # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
-    model = resolve_model_or_400(config, transport)
-
-    # O último valor usado fica na configuração, para a próxima vez.
-    config.classification = ClassificationConfig(max_items=body.max_items, stop_at=body.stop_at)
-    config_store.save_config(config)
-
-    limits = BatchLimits(
-        max_items=body.max_items,
-        stop_at=None if body.stop_at is None else next_stop_time(body.stop_at, clock()),
-    )
-    settings = BatchSettings(
-        base_url=config.model.base_url,
-        model=model.name,
-        prompt=config.model.prompt,
-        max_side=config.model.max_side,
-        timeout=config.model.timeout_seconds,
-        tag_paths=tag_paths,
-    )
-    try:
-        return jobs.start(
-            "classification",
-            None,
-            done=plan.done,
+        settings = BatchSettings(
+            base_url=config.model.base_url,
+            model=model.name,
+            prompt=config.model.prompt,
+            max_side=config.model.max_side,
+            timeout=config.model.timeout_seconds,
+            tag_paths=tag_paths,
+        )
+        return Prepared(
             total=plan.total,
+            done=plan.done,
             phase=PHASE_PHOTOS,
             work=make_work(
                 database, plan, settings, limits, events=events, clock=clock, transport=transport
             ),
         )
-    except JobBusyError as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    return jobs.submit("classification", prepare)
 
 
 @router.get("/summary")

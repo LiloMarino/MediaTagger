@@ -11,21 +11,18 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Spinner } from '@/shared/components/ui/spinner'
+import { QUEUE_NOTE, QUEUED_NOTICE } from '@/shared/lib/jobCopy'
 
 type StartInventoryCardProps = {
   inbox: AppConfig['paths']['inbox']
-  // O trabalho em andamento, se houver: com ele, iniciar fica travado.
+  // A tarefa em andamento, se houver: com ela, o inventário entra na fila.
   job: JobInfo | null | undefined
 }
 
 export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
   const start = useStartInventory()
 
-  const blockedReason = job
-    ? 'Já há um trabalho em andamento. Espere ele terminar ou pare-o.'
-    : !inbox
-      ? 'Escolha a pasta de entrada, acima.'
-      : null
+  const blockedReason = !inbox ? 'Escolha a pasta de entrada, acima.' : null
 
   return (
     <Card>
@@ -48,6 +45,10 @@ export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
             Inventariar a entrada
           </Button>
           {blockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
+          {!blockedReason && job && <p className="text-sm text-muted-foreground">{QUEUE_NOTE}</p>}
+          {start.data?.status === 'queued' && (
+            <p className="text-sm text-muted-foreground">{QUEUED_NOTICE}</p>
+          )}
         </div>
         {start.error && (
           <Alert variant="destructive">

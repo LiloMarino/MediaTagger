@@ -18,7 +18,7 @@ from .config import DEFAULT_PROMPT, AppConfig, ConfigError
 from .diagnostics import DiagnosticsReport, run_diagnostics
 from .digikam.db import DigikamLibrary, collection_roots, read_library
 from .digikamrc import read_database_file
-from .jobs import JobInfo, JobRunner
+from .jobs import JobInfo, JobRunner, JobsOverview, PreviewChanged
 from .media import MediaError, jpeg_data_url, prepare_image
 from .state import StateDatabase
 
@@ -246,11 +246,17 @@ def get_quick_diagnostics(
     return run_diagnostics(transport, probe_model=False)
 
 
+@router.get("/jobs")
+def get_jobs_overview(jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobsOverview:
+    """A tarefa que roda, a fila na ordem e as últimas que terminaram nesta sessão."""
+    return jobs.overview()
+
+
 @router.get("/jobs/current")
 def get_current_job(jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobInfo | None:
     """O trabalho em andamento, ou `None`."""
     job = jobs.current()
-    return None if job is None else JobInfo.model_validate(job)
+    return None if job is None else jobs.describe(job)
 
 
 @router.post("/jobs/stop")
@@ -258,6 +264,19 @@ def stop_job(jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobInfo | None:
     """Pede a parada do trabalho em andamento, que termina depois da foto em curso."""
     jobs.request_stop()
     return get_current_job(jobs)
+
+
+@router.delete("/jobs/queue/{queue_id}")
+def remove_queued_job(queue_id: int, jobs: Annotated[JobRunner, Depends(get_jobs)]) -> JobsOverview:
+    """Tira uma tarefa da fila, antes de ela começar."""
+    if not jobs.remove_queued(queue_id):
+        raise HTTPException(status_code=404, detail="A tarefa já saiu da fila.")
+    return jobs.overview()
+
+
+def preview_changed_response(changed: PreviewChanged) -> JSONResponse:
+    """A 409 de uma prévia que deixou de valer, com a prévia nova no corpo."""
+    return JSONResponse(changed.response.model_dump(mode="json"), status_code=409)
 
 
 @router.get("/browse")

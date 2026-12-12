@@ -307,6 +307,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_diagnostics",
         "get_quick_diagnostics",
         "get_current_job",
+        "get_jobs_overview",
+        "remove_queued_job",
         "stop_job",
         "browse_path",
         "classify_test_photo",

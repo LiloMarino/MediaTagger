@@ -3,6 +3,7 @@
 import io
 import random
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -11,6 +12,8 @@ from typing import Any
 import httpx
 import numpy as np
 from PIL import ExifTags, Image, ImageDraw, ImageFilter
+
+from backend.jobs import JobContext, JobInfo, JobKind, JobRunner, Prepared, Work
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -246,3 +249,30 @@ def fake_model_server(
         return httpx.Response(404)
 
     return handler
+
+
+def start_job(
+    runner: JobRunner,
+    kind: JobKind,
+    subject_id: int | None,
+    *,
+    done: int,
+    total: int,
+    work: Work,
+    phase: str | None = None,
+) -> JobInfo:
+    """Pede ao executor um trabalho com o plano já pronto."""
+    return runner.submit(
+        kind,
+        lambda: Prepared(total=total, work=work, subject_id=subject_id, done=done, phase=phase),
+        subject_id=subject_id,
+    )
+
+
+def blocked_until(release: threading.Event) -> Work:
+    """Um trabalho que só termina quando o teste libera."""
+
+    def work(context: JobContext) -> None:
+        release.wait(10)
+
+    return work

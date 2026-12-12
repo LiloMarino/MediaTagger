@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { useResumeRun } from '@/shared/api/evaluation'
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
@@ -23,7 +24,7 @@ import {
 } from '@/shared/components/ui/table'
 import { formatNumber, formatProportion } from '@/shared/lib/format'
 
-import { type RunInfo, useResumeRun } from './api'
+import type { RunInfo } from './api'
 import { formatDate } from './format'
 import { RunStatusBadge } from './RunStatusBadge'
 
@@ -32,11 +33,9 @@ const RESUMABLE: RunInfo['status'][] = ['stopped', 'interrupted', 'failed']
 
 type RunsTableProps = {
   runs: RunInfo[]
-  // Com um trabalho rodando, nenhuma rodada pode ser retomada.
-  busy: boolean
 }
 
-export function RunsTable({ runs, busy }: RunsTableProps) {
+export function RunsTable({ runs }: RunsTableProps) {
   const [compared, setCompared] = useState<number[]>([])
   const resume = useResumeRun()
 
@@ -120,7 +119,7 @@ export function RunsTable({ runs, busy }: RunsTableProps) {
                     {RESUMABLE.includes(run.status) && run.processed < run.total && (
                       <Button
                         variant="outline"
-                        disabled={busy || resume.isPending}
+                        disabled={resume.isPending}
                         onClick={() => resume.mutate(run.id)}
                       >
                         Retomar

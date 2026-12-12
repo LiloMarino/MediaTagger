@@ -1,8 +1,12 @@
 import { Outlet } from 'react-router'
 
+import { useRefreshOnJobChange } from '@/shared/api/jobs'
+
 import { TopBar } from './TopBar'
 
 export function AppLayout() {
+  useRefreshOnJobChange()
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       {/* Barra de cima */}
