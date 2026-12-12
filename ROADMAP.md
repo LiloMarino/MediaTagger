@@ -31,7 +31,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | Médio | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F27**](#f27) | Performance | Testes rápidos | M2 | — | Baixo | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | Baixo | Excelente | ⏳ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
@@ -46,7 +45,7 @@
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (26 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (27 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,6 +75,7 @@
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
+| [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -88,7 +88,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F27**](#f27) | Performance | Testes rápidos | M2 · 14º | 0 | Baixo | Bom | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 1 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 · 17º | 2 | Baixo | Excelente | ⏳ |
@@ -127,7 +126,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 12/25 concluídos
+> **Progresso:** 13/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -144,7 +143,7 @@
 | 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ✅ Concluído |
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
 | 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ✅ Concluído |
-| 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ⏳ Pendente |
+| 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ✅ Concluído |
 | 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ⏳ Pendente |
 | 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
 | 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ⏳ Pendente |
@@ -205,7 +204,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 | — | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F27** | Performance | Testes rápidos | — | — | M2 | — | Baixo | Baixo | Médio | Bom |
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
 | **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 | — | Baixo | Baixo | Médio | Excelente |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
@@ -233,16 +231,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f27"></a>
-**F27 — Testes rápidos.** Hoje a suíte tem 626 testes e leva 137 s no relógio de parede (`uv run pytest`, na máquina de desenvolvimento), num núcleo só do processador. Para onde vai o tempo, pelo `--durations`:
-
-- ~32 s na preparação: cada teste cria o banco de estado rodando as migrações do zero (até 0,36 s cada);
-- ~30 s nos testes da janela e de imagem; os da janela sobem um servidor de verdade (~3 s cada);
-- 8 s num teste só, o da calibração do limite de semelhança das duplicatas;
-- ~1 s em cada teste que usa o exiftool, que abre um processo novo a cada vez.
-
-O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist` (`-n auto`), já que o `tmp_path`, o `APPDATA` e o `LOCALAPPDATA` são isolados por teste; migrar o banco uma vez por sessão e copiar o arquivo para cada teste; um processo do exiftool por worker, compartilhado entre os testes; e imagens menores nos testes de semelhança, mantendo o que cada um prova. Como medir: `pnpm test` três vezes com a máquina parada, a mediana do relógio de parede, antes e depois de cada passo; a saída não muda (o mesmo número de testes, todos passando). A execução segue a skill performance-tuning. **Aceite:** a suíte inteira roda em menos de 30 s, na mediana de três rodadas. Gatilho: logo depois da reorganização (F26), antes dos cards que acrescentam testes.
 
 <a id="f28"></a>
 **F28 — Menu pelo fluxo e configuração na tela de cada etapa.** Hoje o menu lista as telas fora da ordem de uso, com Testar e Avaliação no meio das etapas do dia a dia, e todo ajuste mora numa tela de Configuração só, com um botão de salvar: quem quer mudar a tolerância das duplicatas sai da tela de Duplicatas para achar o campo. No uso, isso perdeu quem chegava e obrigou a ir e voltar. O que muda:
@@ -406,6 +394,7 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
+| **F27** | Performance | Testes rápidos | — | — | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -466,6 +455,16 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 - um `package.json` na raiz junta os comandos: `pnpm setup` (instala o Python e o frontend), `pnpm dev` (o servidor em modo dev na porta 8765 e o Vite, juntos, pelo `concurrently`: o app abre no navegador e recarrega ao salvar), `pnpm check` (ruff, pyright, oxlint, oxfmt, tsc e a checagem do schema da API), `pnpm test` e `pnpm build` (o frontend e o executável).
 
 O que não muda por fora: as rotas, as telas, a configuração e o estado de quem usa. O CLAUDE.md, o README, o guia e a D6 passam a citar os caminhos e os comandos novos. Conferência: `pnpm check`, `pnpm test` e `pnpm build` verdes, o executável abre a janela, e `git log --follow` acha a história de um arquivo movido (os arquivos andam com `git mv`, num commit sem mudança de conteúdo, antes dos ajustes). Gatilho: é o primeiro do retrabalho, porque todo card seguinte mexe nos arquivos que ele move.
+
+<a id="f27"></a>
+**F27 — Testes rápidos.** Hoje a suíte tem 626 testes e leva 137 s no relógio de parede (`uv run pytest`, na máquina de desenvolvimento), num núcleo só do processador. Para onde vai o tempo, pelo `--durations`:
+
+- ~32 s na preparação: cada teste cria o banco de estado rodando as migrações do zero (até 0,36 s cada);
+- ~30 s nos testes da janela e de imagem; os da janela sobem um servidor de verdade (~3 s cada);
+- 8 s num teste só, o da calibração do limite de semelhança das duplicatas;
+- ~1 s em cada teste que usa o exiftool, que abre um processo novo a cada vez.
+
+O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist` (`-n auto`), já que o `tmp_path`, o `APPDATA` e o `LOCALAPPDATA` são isolados por teste; migrar o banco uma vez por sessão e copiar o arquivo para cada teste; um processo do exiftool por worker, compartilhado entre os testes; e imagens menores nos testes de semelhança, mantendo o que cada um prova. Como medir: `pnpm test` três vezes com a máquina parada, a mediana do relógio de parede, antes e depois de cada passo; a saída não muda (o mesmo número de testes, todos passando). A execução segue a skill performance-tuning. **Aceite:** a suíte inteira roda em menos de 30 s, na mediana de três rodadas. Gatilho: logo depois da reorganização (F26), antes dos cards que acrescentam testes.
 
 ---
 
