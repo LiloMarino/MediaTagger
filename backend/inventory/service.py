@@ -1,11 +1,13 @@
 """Percorrer uma pasta de origem e registrar cada arquivo no estado, retomando de onde parou."""
 
+import io
 import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import cast
 
+from PIL import Image
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
@@ -31,6 +33,7 @@ from .models import DuplicateMember, InventoryItem
 from .photo import decode_photo, make_thumbnail
 from .signals import sharpness_of
 from .thumbnails import thumbnail_path, write_thumbnail
+from .video import middle_frame, read_video_info
 
 PHASE_INVENTORY = "Inventário da entrada"
 
@@ -43,6 +46,7 @@ class InventoryItemInfo(BaseModel):
     size: int
     kind: MediaKind
     date_source: DateSource | None
+    duration_seconds: float | None
     has_thumbnail: bool
     failure_reason: str | None
 
@@ -71,6 +75,7 @@ def item_info(item: InventoryItem, inbox: str) -> InventoryItemInfo:
         size=item.size,
         kind=cast(MediaKind, item.kind),
         date_source=cast(DateSource | None, item.date_source),
+        duration_seconds=item.duration_seconds,
         has_thumbnail=item.has_thumbnail,
         failure_reason=item.failure_reason,
     )
@@ -139,31 +144,54 @@ def plan_inventory(session: Session, root: str) -> InventoryPlan:
     return InventoryPlan(len(files), pending, gone_ids, back_ids)
 
 
-def _read_media(item: InventoryItem, file: SourceFile) -> datetime | None:
-    """Calcula o hash do arquivo e a impressão digital do conteúdo e, na foto, gera a miniatura
-    da mesma decodificação; devolve a data do EXIF. O que não deu para ler vira
+def _read_video(item: InventoryItem, file: SourceFile) -> datetime | None:
+    """Hash do arquivo, impressão digital dos pacotes, duração e a miniatura do quadro do meio, que
+    também dá a nitidez; devolve o `creation_time` do contêiner."""
+    path = Path(file.path)
+    item.sha256 = sha256_of(file.path)
+    item.content_hash = fingerprint_video(path).content_hash
+    info = read_video_info(path)
+    item.duration_seconds = info.duration_seconds
+    frame = middle_frame(path, info.duration_seconds)
+    with Image.open(io.BytesIO(frame)) as image:
+        image.load()
+        thumbnail = make_thumbnail(image)
+    write_thumbnail(thumbnail_path(item.id), thumbnail)
+    item.has_thumbnail = True
+    item.sharpness = sharpness_of(thumbnail)
+    return info.created_at
+
+
+def _read_photo(item: InventoryItem, file: SourceFile) -> datetime | None:
+    """Hash do arquivo, impressão digital e miniatura da mesma decodificação, com os sinais da
+    Limpeza que saem dela; devolve a data do EXIF."""
+    item.sha256 = sha256_of(file.path)
+    decoded = decode_photo(Path(file.path))
+    fingerprint = fingerprint_image(decoded.image)
+    item.content_hash = fingerprint.content_hash
+    item.phash = fingerprint.phash
+    item.width = fingerprint.width
+    item.height = fingerprint.height
+    thumbnail = make_thumbnail(decoded.image)
+    write_thumbnail(thumbnail_path(item.id), thumbnail)
+    item.has_thumbnail = True
+    # Os sinais da Limpeza saem da miniatura que acabou de ser gravada.
+    item.sharpness = sharpness_of(thumbnail)
+    item.has_camera_data = decoded.has_camera_data
+    return decoded.exif_date
+
+
+def _read_media(item: InventoryItem, file: SourceFile) -> tuple[datetime | None, datetime | None]:
+    """Lê a mídia por inteiro e devolve a data que o próprio arquivo grava, como `(exif,
+    contêiner)`: a foto traz a primeira e o vídeo, a segunda. O que não deu para ler vira
     `failure_reason` e o inventário segue."""
     try:
-        item.sha256 = sha256_of(file.path)
         if file.kind == "video":
-            item.content_hash = fingerprint_video(Path(file.path)).content_hash
-            return None
-        decoded = decode_photo(Path(file.path))
-        fingerprint = fingerprint_image(decoded.image)
-        item.content_hash = fingerprint.content_hash
-        item.phash = fingerprint.phash
-        item.width = fingerprint.width
-        item.height = fingerprint.height
-        thumbnail = make_thumbnail(decoded.image)
-        write_thumbnail(thumbnail_path(item.id), thumbnail)
-        item.has_thumbnail = True
-        # Os sinais da Limpeza saem da miniatura que acabou de ser gravada.
-        item.sharpness = sharpness_of(thumbnail)
-        item.has_camera_data = decoded.has_camera_data
-        return decoded.exif_date
+            return None, _read_video(item, file)
+        return _read_photo(item, file), None
     except (MediaError, OSError) as error:
         item.failure_reason = describe_failure(error)
-    return None
+    return None, None
 
 
 def process_file(database: StateDatabase, pending: PendingFile) -> None:
@@ -181,6 +209,7 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
         item.sha256 = None
         item.content_hash = item.phash = None
         item.width = item.height = None
+        item.duration_seconds = None
         item.taken_at = None
         item.date_source = None
         item.has_thumbnail = False
@@ -191,8 +220,10 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
         thumbnail_path(item.id).unlink(missing_ok=True)
 
         if file.kind != "other":
-            exif_date = _read_media(item, file)
-            taken = resolve_date(os.path.basename(file.path), file.mtime_ns, exif_date)
+            exif_date, container_date = _read_media(item, file)
+            taken = resolve_date(
+                os.path.basename(file.path), file.mtime_ns, exif_date, container_date
+            )
             item.taken_at = taken.value
             item.date_source = taken.source
         session.commit()

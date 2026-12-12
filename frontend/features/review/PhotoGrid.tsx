@@ -43,7 +43,8 @@ export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridPro
             </div>
             <MediaThumbnail
               src={`/api/inventory/items/${photo.item_id}/thumbnail`}
-              video={false}
+              video={photo.kind === 'video'}
+              duration={photo.duration_seconds}
               caption={photo.relative_path}
               selected={isSelected(photo.item_id)}
               badge={

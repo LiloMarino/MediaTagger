@@ -3,7 +3,7 @@ import hashlib
 import io
 import os
 import threading
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -12,11 +12,13 @@ from PIL import Image
 
 from backend.config import AppConfig, PathsConfig, save_config
 from backend.inventory import service
+from backend.inventory.dates import has_reliable_time
 from backend.inventory.models import InventoryItem
+from backend.inventory.video import extract_frame
 from backend.jobs import Job
 from backend.mediafiles import iter_source_files
 from backend.state import StateDatabase
-from helpers import ORIGIN, image_bytes
+from helpers import ORIGIN, image_bytes, make_video
 
 RUN = "/api/inventory/run"
 SUMMARY = "/api/inventory/summary"
@@ -209,7 +211,9 @@ def test_a_heic_gets_its_thumbnail_too(make_client, inbox: Path) -> None:
     assert item.date_source == "exif"
 
 
-def test_videos_have_no_thumbnail_yet(make_client, inbox: Path) -> None:
+def test_a_video_ffmpeg_cannot_read_is_registered_with_the_reason_and_no_thumbnail(
+    make_client, inbox: Path
+) -> None:
     put(inbox, "filme.mp4", b"video")
     client = make_client()
 
@@ -217,6 +221,69 @@ def test_videos_have_no_thumbnail_yet(make_client, inbox: Path) -> None:
 
     item = rows(client)["filme.mp4"]
     assert (item.kind, item.has_thumbnail, item.sha256 is not None) == ("video", False, True)
+    assert (item.content_hash, item.duration_seconds) == (None, None)
+    assert "FFmpeg" in (item.failure_reason or "")
+
+
+def test_a_video_has_the_middle_frame_as_thumbnail_and_the_duration(
+    make_client, inbox: Path, tmp_path: Path
+) -> None:
+    make_video(inbox / "filme.mp4", seconds=2, size="320x180")
+    client = make_client()
+
+    run_inventory(client)
+
+    item = rows(client)["filme.mp4"]
+    assert (item.kind, item.failure_reason, item.has_thumbnail) == ("video", None, True)
+    assert item.duration_seconds == pytest.approx(2, abs=0.1)
+    image = thumbnail(client, item.id)
+    assert image.size == (320, 180)
+    assert item.sharpness is not None
+    # O quadro do meio é o de 1 s: o `testsrc` desenha o tempo no quadro, e o do meio difere do
+    # primeiro.
+    first = tmp_path / "primeiro.jpg"
+    first.write_bytes(extract_frame(inbox / "filme.mp4", 0))
+    assert image.tobytes() != Image.open(first).convert("RGB").resize(image.size).tobytes()
+
+
+def test_the_video_date_is_the_container_creation_time_in_local_time(
+    make_client, inbox: Path
+) -> None:
+    make_video(inbox / "VID_20200101_000000.mp4", creation_time="2024-01-31T15:30:00Z")
+    make_video(inbox / "VID_20240215_101500.mp4", seconds=1.5)
+    zeroed = make_video(inbox / "zerado.mp4", seconds=2, creation_time="1970-01-01T00:00:00Z")
+    os.utime(zeroed, (1_700_000_000, 1_700_000_000))
+    client = make_client()
+
+    run_inventory(client)
+    items = rows(client)
+
+    expected = datetime(2024, 1, 31, 15, 30, tzinfo=UTC).astimezone().replace(tzinfo=None)
+    with_date = items["VID_20200101_000000.mp4"]
+    assert (with_date.date_source, with_date.taken_at) == ("container", expected)
+    assert has_reliable_time(with_date.path, with_date.date_source)
+    # Sem `creation_time`, o nome vale; com o valor zerado e sem data no nome, o mtime.
+    named = items["VID_20240215_101500.mp4"]
+    assert (named.date_source, named.taken_at) == ("filename", datetime(2024, 2, 15, 10, 15))
+    unnamed = items["zerado.mp4"]
+    assert (unnamed.date_source, unnamed.taken_at) == (
+        "mtime",
+        datetime.fromtimestamp(1_700_000_000),
+    )
+
+
+def test_a_photo_and_a_video_of_the_same_moment_share_the_same_taken_at(
+    make_client, inbox: Path
+) -> None:
+    moment = datetime(2024, 1, 31, 15, 30, tzinfo=UTC).astimezone().replace(tzinfo=None)
+    put(inbox, "foto.jpg", image_bytes(taken=moment.strftime("%Y:%m:%d %H:%M:%S")))
+    make_video(inbox / "filme.mp4", creation_time="2024-01-31T15:30:00Z")
+    client = make_client()
+
+    run_inventory(client)
+    items = rows(client)
+
+    assert items["foto.jpg"].taken_at == items["filme.mp4"].taken_at == moment
 
 
 def test_the_thumbnail_route_answers_404_for_an_unknown_id(make_client, inbox: Path) -> None:

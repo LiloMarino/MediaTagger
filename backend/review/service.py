@@ -15,7 +15,7 @@ from ..classification.calendar import CalendarEntry
 from ..classification.group_call import MAX_NEW_TAG_NAME_LENGTH
 from ..classification.models import ClassificationGroup, GroupMember, GroupOutcome
 from ..inventory.models import InventoryItem
-from ..mediafiles import relative_to_inbox
+from ..mediafiles import MediaKind, relative_to_inbox
 from ..state import StateDatabase
 from .models import PhotoReview
 
@@ -237,6 +237,9 @@ class ReviewPhoto(BaseModel):
     item_id: int
     # O caminho a partir da pasta de entrada; fora dela, o caminho inteiro.
     relative_path: str
+    kind: MediaKind
+    # A duração do vídeo; vazia na foto.
+    duration_seconds: float | None
     state: PhotoState
     # O desfecho do grupo da foto.
     status: GroupOutcome
@@ -274,6 +277,8 @@ def list_photos(
             select(
                 InventoryItem.id,
                 InventoryItem.path,
+                InventoryItem.kind,
+                InventoryItem.duration_seconds,
                 ClassificationGroup.outcome,
                 ClassificationGroup.failure_reason,
                 GroupMember.content_tag,
@@ -291,6 +296,8 @@ def list_photos(
         ReviewPhoto(
             item_id=item_id,
             relative_path=relative_to_inbox(path, inbox),
+            kind=cast(MediaKind, kind),
+            duration_seconds=duration_seconds,
             state=cast(PhotoState, state),
             status=cast(GroupOutcome, outcome),
             failure_reason=failure_reason,
@@ -301,6 +308,8 @@ def list_photos(
         for (
             item_id,
             path,
+            kind,
+            duration_seconds,
             outcome,
             failure_reason,
             content_tag,

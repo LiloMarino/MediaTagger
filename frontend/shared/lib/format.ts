@@ -71,6 +71,16 @@ export function formatDuration(seconds: number) {
   return rest === 0 ? `~${hours} h` : `~${hours} h ${rest} min`
 }
 
+// "0:42", "1:05", "1:02:09": a duração de um vídeo, como o relógio de um player mostra.
+export function formatClock(seconds: number) {
+  const total = Math.max(Math.round(seconds), 0)
+  const hours = Math.floor(total / (SECONDS_PER_MINUTE * MINUTES_PER_HOUR))
+  const minutes = Math.floor(total / SECONDS_PER_MINUTE) % MINUTES_PER_HOUR
+  const rest = String(total % SECONDS_PER_MINUTE).padStart(2, '0')
+  if (hours === 0) return `${minutes}:${rest}`
+  return `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
+}
+
 // "3,2 s por foto": o ritmo médio de uma unidade.
 export function formatPace(secondsPerItem: number, unit: string) {
   return `${DECIMAL.format(secondsPerItem)} s por ${unit}`

@@ -81,6 +81,8 @@ class GroupMemberInfo(BaseModel):
     relative_path: str
     location: Literal["library", "inbox"]
     media_kind: MediaKind
+    # A duração do vídeo da entrada; vazia na foto e na mídia da Biblioteca.
+    duration_seconds: float | None
     # `reference` fica; `copy` pode sair; `protected` nunca sai por aqui (a da Biblioteca e a
     # cópia que a pessoa decidiu manter).
     role: Literal["reference", "copy", "protected"]
@@ -204,8 +206,10 @@ def list_groups(
         item = items.get(member.item_id) if member.item_id is not None else None
         cached = library.get(member.path)
         is_reference = member.role == REFERENCE
+        duration_seconds = None
         if item is not None:
             size, width, height, taken_at = item.size, item.width, item.height, item.taken_at
+            duration_seconds = item.duration_seconds
         elif cached is not None:
             size, width, height = cached.size, cached.width, cached.height
             taken_at = datetime.fromtimestamp(cached.mtime_ns / NANOSECONDS)
@@ -220,6 +224,7 @@ def list_groups(
             else member.path,
             location="library" if member.location == LIBRARY else "inbox",
             media_kind=media_kind(member.path),
+            duration_seconds=duration_seconds,
             role=cast(Literal["reference", "copy", "protected"], member.role),
             width=width,
             height=height,

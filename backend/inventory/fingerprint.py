@@ -3,8 +3,6 @@ entrada e a Biblioteca usam esta mesma definição, e é ela que faz os hashes d
 encontrarem."""
 
 import hashlib
-import subprocess
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,12 +11,8 @@ from PIL import Image
 
 from ..media import MediaError
 from ..mediafiles import MediaKind
-from ..tools import find_tool
+from .ffmpeg import last_error_line, run_ffmpeg
 from .photo import decode_photo
-
-FFMPEG_MISSING_REASON = "O FFmpeg não foi encontrado; o Diagnóstico mostra como instalar."
-# O ffmpeg roda sem janela de console, para não piscar uma sobre a janela do app.
-_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
 @dataclass(frozen=True)
@@ -46,41 +40,25 @@ def fingerprint_image(image: Image.Image) -> Fingerprint:
 def fingerprint_video(path: Path) -> Fingerprint:
     """O hash dos pacotes de cada stream, sem o contêiner: o mesmo vídeo remuxado com outro
     metadado dá o mesmo hash."""
-    ffmpeg = find_tool("ffmpeg")
-    if ffmpeg is None:
-        raise MediaError(FFMPEG_MISSING_REASON)
-    command = [
-        ffmpeg,
-        "-v",
-        "error",
-        "-i",
-        str(path),
-        "-map",
-        "0",
-        "-c",
-        "copy",
-        "-f",
-        "streamhash",
-        "-hash",
-        "sha256",
-        "-",
-    ]
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            stdin=subprocess.DEVNULL,
-            creationflags=_NO_WINDOW,
-            check=False,
-        )
-    except OSError as error:
-        raise MediaError(
-            f"Não foi possível executar o FFmpeg: {error.strerror or error}."
-        ) from error
+    result = run_ffmpeg(
+        [
+            "-v",
+            "error",
+            "-i",
+            str(path),
+            "-map",
+            "0",
+            "-c",
+            "copy",
+            "-f",
+            "streamhash",
+            "-hash",
+            "sha256",
+            "-",
+        ]
+    )
     if result.returncode != 0 or not result.stdout:
-        detail = result.stderr.decode("utf-8", errors="replace").strip().splitlines()
-        reason = detail[-1] if detail else f"código de saída {result.returncode}"
-        raise MediaError(f"O FFmpeg não conseguiu ler o vídeo: {reason}")
+        raise MediaError(f"O FFmpeg não conseguiu ler o vídeo: {last_error_line(result)}")
     return Fingerprint(hashlib.sha256(result.stdout).hexdigest())
 
 

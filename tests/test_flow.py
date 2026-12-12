@@ -84,7 +84,7 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     assert flow["inbox"] == summaries["inventory"]["photos"] + summaries["inventory"]["videos"]
     assert flow["inbox"] == 7
     assert flow["duplicates"] == 1
-    assert flow["waiting"] == summaries["classification"]["waiting"] == 1
+    assert flow["waiting"] == summaries["classification"]["waiting"] == 2
     assert (
         flow["to_review"] == summaries["review"]["to_review"] + summaries["review"]["edited"] == 2
     )

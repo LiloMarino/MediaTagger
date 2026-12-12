@@ -919,8 +919,9 @@ export interface paths {
         };
         /**
          * Get Cleanup Zoom
-         * @description A foto da lupa, de até 1600 px: gerada na primeira vez e guardada. O caminho vem do
-         *     registro dela, não da requisição, e o original nunca é servido.
+         * @description A imagem da lupa, de até 1600 px: a foto, ou o quadro do meio do vídeo, gerada na primeira
+         *     vez e guardada. O caminho vem do registro da mídia, não da requisição, e o original nunca é
+         *     servido.
          */
         get: operations["get_cleanup_zoom"];
         put?: never;
@@ -1493,6 +1494,13 @@ export interface components {
             item_id: number;
             /** Relative Path */
             relative_path: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video" | "other";
+            /** Duration Seconds */
+            duration_seconds: number | null;
             /** Size */
             size: number;
             /** Width */
@@ -1857,6 +1865,8 @@ export interface components {
              * @enum {string}
              */
             media_kind: "photo" | "video" | "other";
+            /** Duration Seconds */
+            duration_seconds: number | null;
             /**
              * Role
              * @enum {string}
@@ -1926,7 +1936,9 @@ export interface components {
              */
             kind: "photo" | "video" | "other";
             /** Date Source */
-            date_source: ("exif" | "filename" | "mtime") | null;
+            date_source: ("exif" | "container" | "filename" | "mtime") | null;
+            /** Duration Seconds */
+            duration_seconds: number | null;
             /** Has Thumbnail */
             has_thumbnail: boolean;
             /** Failure Reason */
@@ -2318,6 +2330,13 @@ export interface components {
             item_id: number;
             /** Relative Path */
             relative_path: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video" | "other";
+            /** Duration Seconds */
+            duration_seconds: number | null;
             /**
              * State
              * @enum {string}

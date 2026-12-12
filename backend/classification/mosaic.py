@@ -19,6 +19,11 @@ MIN_BADGE_FONT = 12
 BADGE_PADDING = 3
 
 
+# A imagem de uma célula: o arquivo de uma foto, os bytes de um quadro de vídeo, ou `None` na que
+# não existe.
+CellSource = Path | bytes | None
+
+
 def grid_columns(mosaic_size: int) -> int:
     """As colunas da grade cheia: 4 mídias são 2 por 2, 9 são 3 por 3."""
     return round(mosaic_size**0.5)
@@ -41,11 +46,11 @@ def split_evenly(count: int, mosaic_size: int) -> list[range]:
     return chunks
 
 
-def _open_cell_image(path: Path | None, cell: int) -> Image.Image | None:
-    if path is None:
+def _open_cell_image(origin: CellSource, cell: int) -> Image.Image | None:
+    if origin is None:
         return None
     try:
-        with Image.open(path) as source:
+        with Image.open(io.BytesIO(origin) if isinstance(origin, bytes) else origin) as source:
             source.thumbnail((cell, cell), Image.Resampling.LANCZOS)
             return ImageOps.exif_transpose(source).convert("RGB")
     except (OSError, UnidentifiedImageError, Image.DecompressionBombError):
@@ -63,7 +68,7 @@ def _draw_number(draw: ImageDraw.ImageDraw, number: int, left: int, top: int, ce
     draw.text((left + BADGE_PADDING, top + BADGE_PADDING), text, fill=BADGE_TEXT, font=font)
 
 
-def build_mosaic(sources: Sequence[Path | None], cell: int, columns: int) -> bytes | None:
+def build_mosaic(sources: Sequence[CellSource], cell: int, columns: int) -> bytes | None:
     """O JPEG do mosaico: `sources[i]` é a célula de número `i + 1`, em ordem de linha, e cabe na
     célula de `cell` pixels com o aspecto que tem. Imagem que não existe ou não abre deixa a célula
     cinza, com o número. Sem nenhuma que abra, `None`."""

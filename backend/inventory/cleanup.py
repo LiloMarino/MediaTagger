@@ -1,9 +1,11 @@
-"""O estado da Limpeza no inventário: as fotos que a etapa considera, quais estão marcadas para
-descarte e a pré-marcação refeita a partir dos sinais guardados."""
+"""O estado da Limpeza no inventário: as mídias (foto e vídeo) que a etapa considera, quais estão
+marcadas para descarte e a pré-marcação refeita a partir dos sinais guardados."""
+
+from typing import cast
 
 from sqlalchemy import ColumnElement, and_, bindparam, or_, select, update
 
-from ..mediafiles import relative_to_inbox
+from ..mediafiles import MediaKind, relative_to_inbox
 from ..state import StateDatabase
 from .duplicates import marked_items
 from .models import InventoryItem
@@ -14,10 +16,10 @@ KEEP = "keep"
 
 
 def candidate_photos() -> list[ColumnElement[bool]]:
-    """As fotos que a Limpeza mostra: presentes, lidas por inteiro, com hash de conteúdo e fora
-    das cópias marcadas como duplicata."""
+    """As mídias que a Limpeza mostra, fotos e vídeos: presentes, lidas por inteiro, com hash de
+    conteúdo e fora das cópias marcadas como duplicata."""
     return [
-        InventoryItem.kind == "photo",
+        InventoryItem.kind.in_(("photo", "video")),
         InventoryItem.missing.is_(False),
         InventoryItem.failure_reason.is_(None),
         InventoryItem.content_hash.is_not(None),
@@ -43,22 +45,25 @@ def not_marked_for_cleanup() -> ColumnElement[bool]:
 
 
 def remark(database: StateDatabase, inbox: str, blur_limit: float) -> int:
-    """Refaz a pré-marcação de toda foto registrada a partir dos sinais guardados, do caminho e do
-    limite de agora; as decisões de quem usa ficam como estão. Devolve quantas fotos mudaram."""
+    """Refaz a pré-marcação de toda foto e vídeo registrados a partir dos sinais guardados, do
+    caminho e do limite de agora; as decisões de quem usa ficam como estão. Devolve quantas mídias
+    mudaram."""
     with database.session() as session:
         rows = session.execute(
             select(
                 InventoryItem.id,
                 InventoryItem.path,
+                InventoryItem.kind,
                 InventoryItem.sharpness,
                 InventoryItem.has_camera_data,
                 InventoryItem.cleanup_reason,
-            ).where(InventoryItem.kind == "photo")
+            ).where(InventoryItem.kind.in_(("photo", "video")))
         ).all()
         changes = []
-        for item_id, path, sharpness, has_camera_data, current in rows:
+        for item_id, path, kind, sharpness, has_camera_data, current in rows:
             reason = premark_reason(
                 relative_to_inbox(path, inbox),
+                kind=cast(MediaKind, kind),
                 sharpness=sharpness,
                 has_camera_data=has_camera_data,
                 blur_limit=blur_limit,

@@ -156,16 +156,22 @@ def discard_marked(
 
 @router.get("/items/{item_id}/zoom", response_class=FileResponse)
 def get_cleanup_zoom(item_id: int, database: Database) -> FileResponse:
-    """A foto da lupa, de até 1600 px: gerada na primeira vez e guardada. O caminho vem do
-    registro dela, não da requisição, e o original nunca é servido."""
+    """A imagem da lupa, de até 1600 px: a foto, ou o quadro do meio do vídeo, gerada na primeira
+    vez e guardada. O caminho vem do registro da mídia, não da requisição, e o original nunca é
+    servido."""
     with database.session() as session:
-        path = session.scalars(
-            select(InventoryItem.path).where(*candidate_photos(), InventoryItem.id == item_id)
+        found = session.execute(
+            select(InventoryItem.path, InventoryItem.kind, InventoryItem.duration_seconds).where(
+                *candidate_photos(), InventoryItem.id == item_id
+            )
         ).first()
-    if path is None:
-        raise HTTPException(status_code=404, detail="A Limpeza não tem foto com este id.")
+    if found is None:
+        raise HTTPException(status_code=404, detail="A Limpeza não tem mídia com este id.")
+    path, kind, duration_seconds = found
     try:
-        target = item_preview(item_id, path)
+        target = item_preview(
+            item_id, path, video=kind == "video", duration_seconds=duration_seconds
+        )
     except (OSError, MediaError) as error:
-        raise HTTPException(status_code=404, detail="Não foi possível ler a foto.") from error
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
     return FileResponse(target, media_type="image/webp")

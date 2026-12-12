@@ -15,6 +15,7 @@ from sqlalchemy import ColumnElement, Select, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..state import StateDatabase, utc_now
+from .dates import EMBEDDED_SOURCES
 from .models import (
     DuplicateGroup,
     DuplicateMember,
@@ -293,8 +294,10 @@ def _inbox_records(
             height or 0,
             thumbnail_path(item_id) if has_thumbnail else None,
             size,
-            # A data de captura do EXIF; sem ela, o mtime.
-            taken_at.timestamp() if date_source == "exif" and taken_at else mtime_ns / NANOSECONDS,
+            # A data de captura gravada no arquivo (EXIF ou contêiner); sem ela, o mtime.
+            taken_at.timestamp()
+            if date_source in EMBEDDED_SOURCES and taken_at
+            else mtime_ns / NANOSECONDS,
         )
         for (
             item_id,

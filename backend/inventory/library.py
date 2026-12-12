@@ -16,8 +16,8 @@ from ..jobs import JobContext
 from ..media import MediaError
 from ..mediafiles import SourceFile
 from ..state import StateDatabase
+from .ffmpeg import FFMPEG_MISSING_REASON
 from .fingerprint import (
-    FFMPEG_MISSING_REASON,
     Fingerprint,
     describe_failure,
     fingerprint_image,

@@ -2,7 +2,9 @@
 
 import io
 import random
+import shutil
 import sqlite3
+import subprocess
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
@@ -11,6 +13,7 @@ from typing import Any
 
 import httpx
 import numpy as np
+import pytest
 from PIL import ExifTags, Image, ImageDraw, ImageFilter
 
 from backend.inventory.models import DuplicateGroup, DuplicateMember
@@ -324,3 +327,38 @@ def blocked_until(release: threading.Event) -> Work:
         release.wait(10)
 
     return work
+
+
+def make_video(
+    path: Path,
+    *extra: str,
+    creation_time: str | None = None,
+    seconds: float = 1,
+    size: str = "160x120",
+) -> Path:
+    """Um vídeo sintético do ffmpeg (a imagem de teste `testsrc`, 10 quadros por segundo), com o
+    `creation_time` do contêiner quando dado ("2024-01-31T15:30:00Z"); `extra` são opções de saída
+    do ffmpeg. O teste pula quando o ffmpeg não está no PATH."""
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        pytest.skip("o ffmpeg não está no PATH")
+    metadata = ["-metadata", f"creation_time={creation_time}"] if creation_time else []
+    subprocess.run(
+        [
+            ffmpeg,
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc=size={size}:rate=10:duration={seconds}",
+            "-c:v",
+            "mpeg4",
+            *metadata,
+            *extra,
+            "-y",
+            str(path),
+        ],
+        check=True,
+    )
+    return path

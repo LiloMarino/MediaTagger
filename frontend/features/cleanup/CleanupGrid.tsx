@@ -250,7 +250,8 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
                   tabIndex={photo.item_id === currentId ? 0 : -1}
                   className="w-full scroll-mt-40"
                   src={`/api/inventory/items/${photo.item_id}/thumbnail`}
-                  video={false}
+                  video={photo.kind === 'video'}
+                  duration={photo.duration_seconds}
                   caption={`${formatTime(photo.taken_at)} · ${baseName(photo.relative_path)}`}
                   captionTitle={photo.relative_path}
                   selected={selected.has(photo.item_id)}

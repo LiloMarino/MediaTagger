@@ -1,5 +1,6 @@
-"""A Limpeza: as fotos da entrada por dia com a pré-marcação e a decisão de cada uma, a prévia e a
-execução de descartar as marcadas (elas vão para a lixeira) e o cálculo dos sinais que faltam."""
+"""A Limpeza: as fotos e os vídeos da entrada por dia com a pré-marcação e a decisão de cada um, a
+prévia e a execução de descartar os marcados (eles vão para a lixeira) e o cálculo dos sinais que
+faltam."""
 
 import hashlib
 import json
@@ -28,7 +29,7 @@ from ..inventory.signals import CleanupReason, sharpness_of
 from ..inventory.thumbnails import thumbnail_path
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
-from ..mediafiles import relative_to_inbox
+from ..mediafiles import MediaKind, relative_to_inbox
 from ..state import StateDatabase
 from ..trash.service import send_to_trash
 
@@ -41,6 +42,9 @@ class CleanupPhoto(BaseModel):
     item_id: int
     # O caminho a partir da pasta de entrada.
     relative_path: str
+    kind: MediaKind
+    # A duração do vídeo; vazia na foto.
+    duration_seconds: float | None
     size: int
     width: int | None
     height: int | None
@@ -152,6 +156,8 @@ def list_days(session: Session, inbox: str, offset: int, limit: int) -> CleanupD
             CleanupPhoto(
                 item_id=item.id,
                 relative_path=relative_to_inbox(item.path, inbox),
+                kind=cast(MediaKind, item.kind),
+                duration_seconds=item.duration_seconds,
                 size=item.size,
                 width=item.width,
                 height=item.height,

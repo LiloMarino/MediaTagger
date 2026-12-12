@@ -200,7 +200,7 @@ def review(client: TestClient, inbox: Inbox) -> Review:
 # --- quem entra na revisão ---------------------------------------------------------------------
 
 
-def test_only_photos_with_a_current_answer_enter(review: Review) -> None:
+def test_only_media_with_a_current_answer_enter(review: Review) -> None:
     answered = review.photo("a.jpg")
     review.photo("sem-resposta.jpg", status=None)
     stale = review.photo("velha.jpg")
@@ -214,8 +214,8 @@ def test_only_photos_with_a_current_answer_enter(review: Review) -> None:
 
     summary = review.client.get(SUMMARY).json()
 
-    assert summary["answered"] == 1
-    assert summary["eligible"] == 3
+    assert summary["answered"] == 2
+    assert summary["eligible"] == 4
     assert summary["waiting"] == 2
     page = review.photos(review.key(answered))
     assert [photo["item_id"] for photo in page["items"]] == [answered]
@@ -879,3 +879,20 @@ def test_a_group_spans_the_time_of_its_photos(review: Review) -> None:
 
     assert group["starts_at"] == DAY_ONE.isoformat()
     assert group["ends_at"] == (DAY_ONE + timedelta(hours=2)).isoformat()
+
+
+def test_a_video_shows_its_kind_and_duration_next_to_the_photos(review: Review) -> None:
+    photo = review.photo("foto.jpg", taken_at=datetime(2024, 12, 25, 10, 0))
+    video = review.inbox.add(
+        review.database,
+        "filme.mp4",
+        kind="video",
+        duration=2,
+        taken_at=datetime(2024, 12, 25, 10, 5),
+    )
+    key = review.answer_group([photo, video])
+
+    listed = {Path(p["relative_path"]).name: p for p in review.photos(key)["items"]}
+
+    assert (listed["foto.jpg"]["kind"], listed["foto.jpg"]["duration_seconds"]) == ("photo", None)
+    assert (listed["filme.mp4"]["kind"], listed["filme.mp4"]["duration_seconds"]) == ("video", 2)

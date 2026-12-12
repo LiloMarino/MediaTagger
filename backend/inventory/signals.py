@@ -11,12 +11,18 @@ from typing import Literal
 import numpy as np
 from PIL import Image
 
+from ..mediafiles import MediaKind
+
 CleanupReason = Literal["print", "blurry"]
 
 # `Screenshot_20240131-153000.png`, `Screenshot 2024-01-31.png`, `Captura de tela 2024.png`,
-# `Captura_de_tela_2024.png`: o prefixo que celulares e o Windows dão ao print, sem diferenciar
-# maiúsculas.
-_SCREENSHOT_NAME = re.compile(r"^(screenshot[_ ]|captura[_ ]de[_ ]tela)", re.IGNORECASE)
+# `Captura_de_tela_2024.png`, `Screen_Recording_20240131.mp4`, `Screenrecorder-2024.mp4`,
+# `Gravação de tela 2024.mp4`: o prefixo que celulares e o Windows dão ao print e à gravação de
+# tela, sem diferenciar maiúsculas.
+_SCREENSHOT_NAME = re.compile(
+    r"^(screenshot[_ ]|captura[_ ]de[_ ]tela|screen[_ ]?record|grava[cç][aã]o[_ ]de[_ ]tela)",
+    re.IGNORECASE,
+)
 _SCREENSHOT_FOLDERS = frozenset({"screenshots", "capturas de tela"})
 _PNG_EXTENSION = ".png"
 
@@ -48,15 +54,19 @@ def is_screenshot_by_name(relative_path: str) -> bool:
 def premark_reason(
     relative_path: str,
     *,
+    kind: MediaKind = "photo",
     sharpness: float | None,
     has_camera_data: bool | None,
     blur_limit: float,
 ) -> CleanupReason | None:
-    """Por que a foto sai sugerida para descarte: `print` pelo nome, pela pasta ou por ser PNG sem
-    marca nem modelo de câmera no EXIF; `blurry` pela nitidez abaixo do limite. Um JPEG sem EXIF
-    não conta: a foto que chega por mensageiro perde o EXIF. Sinal ainda não calculado não marca."""
+    """Por que a mídia sai sugerida para descarte: `print` pelo nome ou pela pasta (foto e vídeo),
+    ou por ser PNG sem marca nem modelo de câmera no EXIF; `blurry` pela nitidez abaixo do limite,
+    só na foto: o borrão de movimento num quadro não diz que o vídeo é ruim. Um JPEG sem EXIF não
+    conta: a foto que chega por mensageiro perde o EXIF. Sinal ainda não calculado não marca."""
     if is_screenshot_by_name(relative_path):
         return "print"
+    if kind == "video":
+        return None
     if relative_path.lower().endswith(_PNG_EXTENSION) and has_camera_data is False:
         return "print"
     if sharpness is not None and sharpness < blur_limit:

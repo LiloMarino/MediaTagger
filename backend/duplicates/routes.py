@@ -179,13 +179,14 @@ def get_member_thumbnail(member_id: int, database: Database) -> FileResponse:
     if found is None:
         raise HTTPException(status_code=404, detail="Não há mídia de grupo com este id.")
     item_id, member_path, location = found
-    if media_kind(member_path) != "photo":
-        raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+    # A mídia da entrada, foto ou vídeo, tem a miniatura do inventário.
     if location == INBOX and item_id is not None:
         path = thumbnail_path(item_id)
         if not path.is_file():
             raise HTTPException(status_code=404, detail="Miniatura não encontrada.")
         return FileResponse(path, media_type="image/webp")
+    if media_kind(member_path) != "photo":
+        raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
     try:
         path = original_thumbnail(os.path.normpath(member_path))
     except (OSError, MediaError) as error:

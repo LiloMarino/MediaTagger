@@ -60,6 +60,7 @@ export function DuplicateMemberCard({
         className="w-full"
         src={`/api/duplicates/members/${member.member_id}/thumbnail`}
         video={member.media_kind === 'video'}
+        duration={member.duration_seconds}
         caption={shownPath(member)}
         captionTitle={member.path}
         selected={isCopy && selected}

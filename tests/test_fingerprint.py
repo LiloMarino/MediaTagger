@@ -11,11 +11,11 @@ from PIL import Image
 
 from backend import tools
 from backend.config import DEFAULT_PHASH_LIMIT
-from backend.inventory import fingerprint
+from backend.inventory import ffmpeg
 from backend.inventory.fingerprint import fingerprint_file, fingerprint_image
 from backend.inventory.photo import decode_photo
 from backend.media import MediaError
-from helpers import encode, scene
+from helpers import encode, make_video, scene
 
 SEEDS = range(1, 7)
 # Os 80% do lado maior de uma foto de PHOTO_SIZE, a proporção em que o WhatsApp reduz.
@@ -141,30 +141,6 @@ def test_a_file_that_is_not_an_image_raises_media_error(tmp_path: Path) -> None:
 # --- o hash de conteúdo do vídeo ------------------------------------------------------------
 
 
-def make_video(path: Path, *extra: str) -> Path:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        pytest.skip("o ffmpeg não está no PATH")
-    subprocess.run(
-        [
-            ffmpeg,
-            "-v",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "testsrc=size=160x120:rate=10:duration=1",
-            "-c:v",
-            "mpeg4",
-            *extra,
-            "-y",
-            str(path),
-        ],
-        check=True,
-    )
-    return path
-
-
 def test_a_remuxed_video_with_other_metadata_has_the_same_content_hash(tmp_path: Path) -> None:
     original = make_video(tmp_path / "a.mp4")
     remuxed = tmp_path / "b.mp4"
@@ -215,7 +191,7 @@ def test_without_ffmpeg_the_video_reports_where_to_install_it(
     with pytest.raises(MediaError) as error:
         fingerprint_file(path, "video")
 
-    assert str(error.value) == fingerprint.FFMPEG_MISSING_REASON
+    assert str(error.value) == ffmpeg.FFMPEG_MISSING_REASON
     assert "Diagnóstico" in str(error.value)
 
 

@@ -12,7 +12,7 @@ from backend.config import DEFAULT_BLUR_LIMIT, AppConfig, CleanupConfig, PathsCo
 from backend.inventory.models import InventoryItem
 from backend.inventory.photo import make_thumbnail
 from backend.inventory.signals import is_screenshot_by_name, premark_reason, sharpness_of
-from helpers import ORIGIN, encode, scene
+from helpers import ORIGIN, encode, make_video, scene
 from test_duplicates import Workspace, run_entry, state
 from test_move_duplicates import runs, undo, wait
 from test_trash import restore
@@ -129,6 +129,9 @@ def classification_eligible(client: TestClient) -> int:
         "Captura de tela 2024-01-31.png",
         "Captura_de_tela_2024.png",
         "Evento/Natal/Screenshot_1.png",
+        "Screen_Recording_20240131-153000.mp4",
+        "Screenrecorder-2024-01-31.mp4",
+        "Gravação de tela 2024-01-31.mp4",
     ],
 )
 def test_the_screenshot_names_are_recognized(path: str) -> None:
@@ -148,6 +151,15 @@ def test_a_folder_named_for_screenshots_marks_what_is_inside(path: str) -> None:
 @pytest.mark.parametrize("name", ["Screenshotter.jpg", "minha captura.jpg", "IMG_1.jpg"])
 def test_other_names_are_not_screenshots(name: str) -> None:
     assert premark_reason(name, sharpness=500, has_camera_data=True, blur_limit=50) is None
+
+
+def test_a_video_is_marked_only_by_the_screen_name_never_by_sharpness_or_camera_data() -> None:
+    kwargs = {"sharpness": 0.0, "has_camera_data": False, "blur_limit": 50, "kind": "video"}
+
+    assert premark_reason("Screen_Recording_1.mp4", **kwargs) == "print"  # type: ignore[arg-type]
+    assert premark_reason("Screenshots/filme.mp4", **kwargs) == "print"  # type: ignore[arg-type]
+    assert premark_reason("filme.mp4", **kwargs) is None  # type: ignore[arg-type]
+    assert premark_reason("filme.png", **kwargs) is None  # type: ignore[arg-type]
 
 
 def test_a_png_without_camera_data_is_a_print_and_a_jpeg_without_it_is_not() -> None:
@@ -268,14 +280,63 @@ def test_the_photos_come_grouped_by_day_in_order_and_page_by_day(env: Env, make_
     assert second["total_days"] == 2
 
 
-def test_the_videos_and_the_files_that_are_not_photos_stay_out(env: Env, make_client) -> None:
+def test_a_video_enters_the_grid_with_the_duration_and_other_files_stay_out(
+    env: Env, make_client
+) -> None:
     put_image(env, "a.jpg", sharp(1))
-    env.put("filme.mp4", b"nao e um video de verdade")
+    make_video(env.inbox / "filme.mp4", seconds=2)
     env.put("nota.txt", b"texto")
+    env.put("quebrado.mp4", b"nao e um video de verdade")
     client = make_client()
     run_entry(client)
 
-    assert list(photos(client)) == ["a.jpg"]
+    found = photos(client)
+
+    assert sorted(found) == ["a.jpg", "filme.mp4"]
+    video = found["filme.mp4"]
+    assert (video["kind"], video["duration_seconds"]) == ("video", pytest.approx(2, abs=0.1))
+    assert (found["a.jpg"]["kind"], found["a.jpg"]["duration_seconds"]) == ("photo", None)
+    assert client.get(f"/api/inventory/items/{video['item_id']}/thumbnail").status_code == 200
+    summary = client.get(f"{CLEANUP}/summary").json()
+    assert summary["photos"] == 2
+
+
+def test_a_video_is_not_premarked_as_blurry_but_a_screen_recording_is_a_print(
+    env: Env, make_client
+) -> None:
+    make_video(env.inbox / "filme.mp4")
+    make_video(env.inbox / "Screen_Recording_20240131.mp4", seconds=2)
+    client = make_client()
+    run_entry(client)
+    # Mesmo com a nitidez do quadro abaixo do limite, o vídeo não sai sugerido.
+    with state(client).session() as session:
+        for item in session.query(InventoryItem):
+            item.sharpness = 0.0
+        session.commit()
+    client.post(f"{CLEANUP}/remark", headers=ORIGIN)
+
+    found = photos(client)
+
+    assert (found["filme.mp4"]["reason"], found["filme.mp4"]["marked"]) == (None, False)
+    assert found["Screen_Recording_20240131.mp4"]["reason"] == "print"
+    # O vídeo se descarta à mão.
+    decide(client, [found["filme.mp4"]["item_id"]], "discard")
+    assert photos(client)["filme.mp4"]["marked"]
+
+
+def test_discarding_a_video_sends_it_to_the_trash_with_the_sidecar(env: Env, make_client) -> None:
+    make_video(env.inbox / "filme.mp4")
+    (env.inbox / "filme.mp4.xmp").write_bytes(b"tags")
+    client = make_client()
+    run_entry(client)
+    decide(client, [item_id(client, "filme.mp4")], "discard")
+
+    job = discard_all(client)
+
+    trash = env.trash(job["subject_id"])
+    assert (trash / "filme.mp4").exists()
+    assert (trash / "filme.mp4.xmp").read_bytes() == b"tags"
+    assert not (env.inbox / "filme.mp4").exists()
 
 
 # --- a decisão ------------------------------------------------------------------------------
@@ -475,3 +536,18 @@ def test_the_zoom_serves_a_resized_cached_preview_and_never_the_original(
     assert client.get(f"{CLEANUP}/items/{photo_id}/zoom").content == response.content
     assert (env.inbox / "grande.jpg").read_bytes() == original
     assert client.get(f"{CLEANUP}/items/99999/zoom").status_code == 404
+
+
+def test_the_zoom_of_a_video_is_its_middle_frame(env: Env, make_client) -> None:
+    make_video(env.inbox / "filme.mp4", seconds=2, size="640x360")
+    original = (env.inbox / "filme.mp4").read_bytes()
+    client = make_client()
+    run_entry(client)
+
+    response = client.get(f"{CLEANUP}/items/{item_id(client, 'filme.mp4')}/zoom")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    with Image.open(io.BytesIO(response.content)) as image:
+        assert image.size == (640, 360)
+    assert (env.inbox / "filme.mp4").read_bytes() == original

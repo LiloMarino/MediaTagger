@@ -1,7 +1,9 @@
+import base64
 import json
 import threading
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote
@@ -9,6 +11,7 @@ from urllib.parse import quote
 import httpx
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy import update
 
 from backend.classification.group_call import NO_THUMBNAIL_REASON
@@ -40,6 +43,7 @@ from helpers import (
     fake_model_server,
     image_bytes,
     lm_studio_model,
+    make_video,
     start_job,
 )
 
@@ -113,21 +117,27 @@ class Inbox:
         failure_reason: str | None = None,
         taken_at: datetime | None = None,
         undated: bool = False,
+        duration: float | None = None,
     ) -> int:
-        """Sem `taken_at`, cada foto fica um dia depois da anterior e forma um grupo sozinha."""
+        """Sem `taken_at`, cada foto fica um dia depois da anterior e forma um grupo sozinha. Com
+        `duration`, o arquivo é um vídeo sintético dessa duração, e a linha a leva."""
         self._counter += 1
         if taken_at is None and not undated:
             taken_at = datetime(2024, 1, 1, 10, 0) + timedelta(days=self._counter)
         if content_hash == "":
             content_hash = f"hash-{self._counter}"
         path = self.folder / name
-        path.write_bytes(image_bytes((80, 60)))
+        if duration is None:
+            path.write_bytes(image_bytes((80, 60)))
+        else:
+            make_video(path, seconds=duration, size="160x120")
         with database.session() as session:
             item = InventoryItem(
                 path=str(path),
                 size=1,
                 mtime_ns=1,
                 kind=kind,
+                duration_seconds=duration,
                 content_hash=content_hash,
                 taken_at=taken_at,
                 has_thumbnail=False,
@@ -207,7 +217,7 @@ def last_job(client: TestClient) -> Job:
 # --- a fila ---------------------------------------------------------------------------------
 
 
-def test_the_queue_skips_marked_duplicates_failed_files_videos_and_missing_but_keeps_kept_ones(
+def test_the_queue_has_photos_and_readable_videos_and_skips_the_rest(
     make_client, inbox: Inbox
 ) -> None:
     client = make_client()
@@ -216,7 +226,8 @@ def test_the_queue_skips_marked_duplicates_failed_files_videos_and_missing_but_k
     marked = inbox.add(database, "marcada.jpg")
     inbox.add(database, "nao_abre.jpg", failure_reason="Não abriu.", content_hash=None)
     inbox.add(database, "sem_hash.jpg", content_hash=None)
-    inbox.add(database, "filme.mp4", kind="video")
+    video = inbox.add(database, "filme.mp4", kind="video")
+    inbox.add(database, "filme_ilegivel.mp4", kind="video", failure_reason="Sem quadro.")
     inbox.add(database, "sumiu.jpg", missing=True)
     kept = inbox.add(database, "mantida.jpg")
     with database.session() as session:
@@ -233,13 +244,13 @@ def test_the_queue_skips_marked_duplicates_failed_files_videos_and_missing_but_k
 
         plan = plan_classification(session)
 
-    assert len(plan.queue) == 2
+    assert len(plan.queue) == 3
     with database.session() as session:
         queued = session.query(GroupMember.item_id).filter(
             GroupMember.group_id.in_([group.id for group in plan.queue])
         )
-        assert sorted(item_id for (item_id,) in queued) == sorted([plain, kept])
-    assert (plan.total, plan.done) == (2, 0)
+        assert sorted(item_id for (item_id,) in queued) == sorted([plain, kept, video])
+    assert (plan.total, plan.done) == (3, 0)
 
 
 def test_a_photo_whose_content_changes_returns_to_the_queue(make_client, inbox: Inbox) -> None:
@@ -264,6 +275,85 @@ def test_a_photo_whose_content_changes_returns_to_the_queue(make_client, inbox: 
     assert client.get(SUMMARY).json()["waiting"] == 0
     # O grupo foi refeito, não duplicado.
     assert len(results(client)) == 1
+
+
+# --- o vídeo no grupo -----------------------------------------------------------------------
+
+
+def mosaic_sent(request: httpx.Request) -> Image.Image:
+    url = json.loads(request.content)["messages"][0]["content"][1]["image_url"]["url"]
+    return Image.open(BytesIO(base64.b64decode(url.split(",", 1)[1])))
+
+
+def cells_of(mosaic: Image.Image, columns: int, rows: int) -> list[Image.Image]:
+    side = mosaic.width // columns
+    return [
+        mosaic.crop((column * side, row * side, (column + 1) * side, (row + 1) * side))
+        for row in range(rows)
+        for column in range(columns)
+    ]
+
+
+def test_a_video_joins_the_group_of_photos_by_its_middle_frame(make_client, inbox: Inbox) -> None:
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return reply(NATAL)
+
+    client = make_client(handler)
+    database = database_of(client)
+    moment = datetime(2024, 6, 1, 10)
+    inbox.add(database, "a.jpg", taken_at=moment)
+    video = inbox.add(
+        database, "filme.mp4", kind="video", taken_at=moment + timedelta(hours=1), duration=2
+    )
+
+    start(client)
+    wait_for_job(client)
+
+    assert len(sent) == 1
+    text = json.loads(sent[0].content)["messages"][0]["content"][0]["text"]
+    assert "mosaico de 2 mídias do mesmo grupo" in text
+    mosaic = mosaic_sent(sent[0])
+    # Duas células lado a lado; a do vídeo traz o quadro, não o fundo cinza.
+    assert mosaic.size[0] == 2 * mosaic.size[1]
+    video_cell = cells_of(mosaic, 2, 1)[1]
+    assert len(video_cell.convert("RGB").getcolors(10**6) or []) > 10
+    stored = results(client)
+    assert {name: row.group.outcome for name, row in stored.items()} == {
+        "a.jpg": "tag",
+        "filme.mp4": "tag",
+    }
+    assert stored["filme.mp4"].member.item_id == video
+
+
+def test_a_video_alone_goes_in_a_three_by_two_mosaic_of_six_frames_with_no_content_tag(
+    make_client, inbox: Inbox
+) -> None:
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return reply(NATAL, outliers=[(2, "Lugar/Praia")])
+
+    client = make_client(handler)
+    inbox.add(database_of(client), "filme.mp4", kind="video", duration=6)
+
+    start(client)
+    wait_for_job(client)
+
+    assert len(sent) == 1
+    text = json.loads(sent[0].content)["messages"][0]["content"][0]["text"]
+    assert "6 quadros de UM vídeo" in text
+    mosaic = mosaic_sent(sent[0])
+    cells = cells_of(mosaic, 3, 2)
+    assert mosaic.size == (3 * mosaic.size[1] // 2, mosaic.size[1])
+    # Os seis quadros saem de instantes diferentes do vídeo.
+    assert len({cell.convert("RGB").tobytes() for cell in cells}) == 6
+    stored = results(client)["filme.mp4"]
+    assert (stored.group.outcome, stored.member.content_tag) == ("tag", None)
+    assert stored.member.suggested_tags == [NATAL]
 
 
 # --- o modelo do lote -----------------------------------------------------------------------

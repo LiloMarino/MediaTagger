@@ -242,6 +242,35 @@ def test_the_media_goes_to_the_year_folder_with_the_sidecar_arriving_first(
     assert order["sidecar", "festa2.jpg.xmp"] < order["media", "festa2.jpg"]
 
 
+def test_an_approved_video_goes_to_the_year_folder_with_its_own_sidecar_arriving_first(
+    client: TestClient, review: Review
+) -> None:
+    item = review.inbox.add(
+        review.database,
+        "filme.mp4",
+        kind="video",
+        duration=1,
+        taken_at=datetime(2024, 6, 15, 10, 0),
+    )
+    review.answer(item, "suggestion", [PRAIA])
+    review.act("approve", review.ids(item))
+    before = sha(media_of(review, "filme.mp4"))
+
+    apply_now(client)
+
+    run = last_run(client)
+    assert run["status"] == "done"
+    assert sha(library_of(review, "filme.mp4")) == before
+    assert not media_of(review, "filme.mp4").exists()
+    sidecar = library_sidecar_of(review, "filme.mp4")
+    assert sidecar.name == "filme.mp4.xmp" and sidecar.exists()
+    assert PRAIA in sidecar.read_text(encoding="utf-8")
+    done = [o for o in operations(client, run["id"]) if o.status == "done"]
+    order = {(o.role, Path(o.source).name): o.id for o in done}
+    assert order["sidecar_write", "filme.mp4.xmp"] < order["sidecar", "filme.mp4.xmp"]
+    assert order["sidecar", "filme.mp4.xmp"] < order["media", "filme.mp4"]
+
+
 def test_an_approved_media_without_tags_goes_without_a_new_sidecar_and_takes_the_old_one(
     client: TestClient, review: Review
 ) -> None:

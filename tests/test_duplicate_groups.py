@@ -2,6 +2,8 @@
 segue no fluxo comum depois de tirar as cópias."""
 
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,7 +14,7 @@ from sqlalchemy import select
 from backend.classification.models import GroupMember
 from backend.classification.service import plan_classification
 from backend.inventory.models import DuplicateGroup, DuplicateReference, InventoryItem
-from helpers import ORIGIN, encode, scene
+from helpers import ORIGIN, encode, make_video, scene
 from test_duplicates import run_entry, state
 from test_move_duplicates import (
     Env,
@@ -281,3 +283,60 @@ def test_the_new_routes_check_origin_and_host(make_client) -> None:
     foreign_host = {"Host": "outro.test", **ORIGIN}
     assert client.get(GROUPS, headers=foreign_host).status_code == 403
     assert client.post(SEARCH, headers=foreign_host).status_code == 403
+
+
+def remux(source: Path, target: Path, creation_time: str) -> bytes:
+    """O mesmo vídeo regravado sem recodificar, só com outra data de criação no contêiner."""
+    subprocess.run(
+        [
+            str(shutil.which("ffmpeg")),
+            "-v",
+            "error",
+            "-i",
+            str(source),
+            "-c",
+            "copy",
+            "-metadata",
+            f"creation_time={creation_time}",
+            "-y",
+            str(target),
+        ],
+        check=True,
+    )
+    return target.read_bytes()
+
+
+def test_the_container_date_of_a_video_picks_the_oldest_as_the_reference(
+    make_client, env: Env, tmp_path: Path
+) -> None:
+    base = make_video(tmp_path / "base.mp4")
+    older = remux(base, tmp_path / "older.mp4", "2023-03-01T10:00:00Z")
+    newer = remux(base, tmp_path / "newer.mp4", "2024-03-01T10:00:00Z")
+    assert len(older) == len(newer)
+    env.put("a_novo.mp4", newer)
+    env.put("b_antigo.mp4", older)
+    client = make_client()
+
+    run_entry(client)
+
+    [group] = groups(client)["groups"]
+    assert names(group) == ["b_antigo.mp4", "a_novo.mp4"]
+
+
+def test_a_video_member_shows_its_duration_and_serves_its_thumbnail(
+    make_client, env: Env, tmp_path: Path
+) -> None:
+    content = make_video(tmp_path / "base.mp4", seconds=2).read_bytes()
+    env.put("a.mp4", content)
+    env.put("b.mp4", content)
+    env.put("foto.jpg", photo(3))
+    client = make_client()
+    run_entry(client)
+
+    [group] = groups(client)["groups"]
+
+    for member in group["members"]:
+        assert member["duration_seconds"] == pytest.approx(2, abs=0.2)
+        response = client.get(f"/api/duplicates/members/{member['member_id']}/thumbnail")
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/webp"

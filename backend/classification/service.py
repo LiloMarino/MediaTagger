@@ -14,13 +14,16 @@ from .. import llm
 from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
 from ..inventory.models import InventoryItem
+from ..inventory.video import middle_frame, spread_frames
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
+from ..media import MediaError
 from ..mediafiles import relative_to_inbox
 from ..state import StateDatabase, utc_now
 from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
 from .calendar import CalendarIndex
 from .group_call import (
     DEFAULT_OPTIONS,
+    VIDEO_MOSAIC_FRAMES,
     CallOptions,
     GroupRequest,
     GroupResult,
@@ -30,6 +33,7 @@ from .group_call import (
 )
 from .grouping import group_signature, split_by_gap
 from .models import ClassificationGroup, GroupMember
+from .mosaic import CellSource
 
 # O tanto de ids que uma cláusula `IN` leva por vez.
 CHUNK = 500
@@ -294,6 +298,17 @@ def _store_answer(
         member.suggested_tags = [tag for tag in (group_tag, content) if tag is not None]
 
 
+def _cell_source(path: str, kind: str, duration_seconds: float | None) -> CellSource:
+    """A imagem da célula de uma mídia: a foto pelo arquivo, o vídeo pelo quadro do meio da duração
+    (`None` quando o quadro não sai)."""
+    if kind != "video":
+        return Path(path)
+    try:
+        return middle_frame(Path(path), duration_seconds)
+    except MediaError:
+        return None
+
+
 def _classify_group(
     database: StateDatabase,
     queued: QueuedGroup,
@@ -309,7 +324,12 @@ def _classify_group(
             return None
         starts_at, ends_at = group.starts_at, group.ends_at
         rows = session.execute(
-            select(InventoryItem.id, InventoryItem.path)
+            select(
+                InventoryItem.id,
+                InventoryItem.path,
+                InventoryItem.kind,
+                InventoryItem.duration_seconds,
+            )
             .join(GroupMember, GroupMember.item_id == InventoryItem.id)
             .where(GroupMember.group_id == queued.id)
             .order_by(InventoryItem.taken_at, InventoryItem.id)
@@ -320,12 +340,23 @@ def _classify_group(
         if settings.options.use_calendar
         else []
     )
+    # Um vídeo sozinho no grupo vai em quadros espalhados pela duração; a foto vai pelo arquivo e o
+    # vídeo de um grupo com outras mídias, pelo quadro do meio.
+    single_video = len(rows) == 1 and rows[0].kind == "video" and bool(rows[0].duration_seconds)
+    sources = (
+        spread_frames(
+            Path(rows[0].path), cast(float, rows[0].duration_seconds), VIDEO_MOSAIC_FRAMES
+        )
+        if single_video
+        else [_cell_source(row.path, row.kind, row.duration_seconds) for row in rows]
+    )
     result = ask_group(
         GroupRequest(
-            sources=[Path(row.path) for row in rows],
+            sources=sources,
             starts_at=starts_at,
             ends_at=ends_at,
             calendar=calendar,
+            single_video=single_video,
         ),
         settings.choices,
         ModelSettings(settings.base_url, settings.model, settings.max_side, settings.timeout),
@@ -408,7 +439,7 @@ def summarize(session: Session) -> ClassificationSummary:
             select(func.count())
             .select_from(InventoryItem)
             .where(
-                InventoryItem.kind == "photo",
+                InventoryItem.kind.in_(("photo", "video")),
                 InventoryItem.missing.is_(False),
                 InventoryItem.id.in_(marked_items()),
             )

@@ -5,7 +5,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react'
 import { PhotoMount } from '@/shared/components/ui/photo-mount'
 
 type MediaThumbnailProps = {
-  // `null` onde não há miniatura (vídeo, foto sem leitura).
+  // `null` onde não há miniatura (mídia sem leitura).
   src: string | null
   video: boolean
   caption: string
@@ -20,8 +20,8 @@ type MediaThumbnailProps = {
   'children' | 'caption' | 'selected' | 'tone' | 'badge' | 'className'
 >
 
-// A miniatura de uma mídia na moldura, com a legenda embaixo; vídeo e miniatura que não carrega
-// mostram um marcador no lugar.
+// A miniatura de uma mídia na moldura, com a legenda embaixo; a mídia sem miniatura, ou cuja
+// miniatura não carrega, mostra um marcador no lugar.
 export function MediaThumbnail({
   src,
   video,
@@ -34,7 +34,7 @@ export function MediaThumbnail({
   ...props
 }: MediaThumbnailProps) {
   const [failed, setFailed] = useState(false)
-  const showImage = src !== null && !video && !failed
+  const showImage = src !== null && !failed
 
   return (
     <PhotoMount

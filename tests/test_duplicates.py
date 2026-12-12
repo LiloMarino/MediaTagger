@@ -23,7 +23,7 @@ from backend.config import (
     save_config,
 )
 from backend.duplicates.service import similarity_percent
-from backend.inventory import duplicates, fingerprint, library, service
+from backend.inventory import duplicates, ffmpeg, library, service
 from backend.inventory.duplicates import MediaRecord, compute_groups
 from backend.inventory.models import (
     DuplicateMember,
@@ -44,6 +44,7 @@ from helpers import (
     create_digikam_db,
     digikam_connection,
     encode,
+    make_video,
     scene,
 )
 
@@ -688,20 +689,10 @@ def test_the_same_photo_with_another_exif_orientation_is_the_same_exact_duplicat
     assert marks_of(client) == {"b_deitada.png": ("a_em_pe.png", "inbox", "exact", 0)}
 
 
-def make_video(path: Path) -> bytes:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        pytest.skip("o ffmpeg não está no PATH")
-    source = "testsrc=size=160x120:rate=10:duration=1"
-    command = [ffmpeg, "-v", "error", "-f", "lavfi", "-i", source, "-c:v", "mpeg4", "-y"]
-    subprocess.run([*command, str(path)], check=True)
-    return path.read_bytes()
-
-
 def test_a_remuxed_video_with_other_metadata_is_an_exact_duplicate(
     make_client, work: Workspace, tmp_path: Path
 ) -> None:
-    work.put("a_video.mp4", make_video(tmp_path / "base.mp4"))
+    work.put("a_video.mp4", make_video(tmp_path / "base.mp4").read_bytes())
     remuxed = work.inbox / "b_remuxado.mp4"
     command = [str(shutil.which("ffmpeg")), "-v", "error", "-i", str(tmp_path / "base.mp4")]
     subprocess.run(
@@ -721,7 +712,7 @@ def test_a_remuxed_video_with_other_metadata_is_an_exact_duplicate(
 def test_a_video_without_ffmpeg_keeps_the_reason_and_is_retried_in_the_next_run(
     make_client, work: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    work.put("filme.mp4", make_video(tmp_path / "base.mp4"))
+    work.put("filme.mp4", make_video(tmp_path / "base.mp4").read_bytes())
     client = make_client()
     with monkeypatch.context() as without:
         without.setattr(tools.shutil, "which", lambda name: None)
@@ -730,7 +721,7 @@ def test_a_video_without_ffmpeg_keeps_the_reason_and_is_retried_in_the_next_run(
     with state(client).session() as session:
         item = session.query(InventoryItem).one()
         assert item.content_hash is None
-        assert item.failure_reason == fingerprint.FFMPEG_MISSING_REASON
+        assert item.failure_reason == ffmpeg.FFMPEG_MISSING_REASON
     assert client.get(SUMMARY).json()["failed"] == 1
 
     second = run_entry(client)
@@ -1117,12 +1108,12 @@ def test_a_library_file_that_does_not_open_stays_in_the_cache_with_the_reason(
 def test_a_library_video_that_waited_for_ffmpeg_is_retried(
     make_client, work: Workspace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    work.add_to_library("filme.mp4", make_video(tmp_path / "base.mp4"), category=2)
+    work.add_to_library("filme.mp4", make_video(tmp_path / "base.mp4").read_bytes(), category=2)
     client = make_client()
     with monkeypatch.context() as without:
         without.setattr(tools.shutil, "which", lambda name: None)
         run_entry(client)
-    assert cached_names(client)["filme.mp4"].failure_reason == fingerprint.FFMPEG_MISSING_REASON
+    assert cached_names(client)["filme.mp4"].failure_reason == ffmpeg.FFMPEG_MISSING_REASON
 
     run_entry(client)
 

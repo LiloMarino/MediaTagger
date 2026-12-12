@@ -7,7 +7,6 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from pathlib import Path
 
 import httpx
 from pydantic import BaseModel
@@ -15,13 +14,17 @@ from pydantic import BaseModel
 from .. import llm
 from ..llm import NONE_OF_THESE, REASON_OUTSIDE_SCHEMA
 from .calendar import CalendarEntry
-from .mosaic import build_mosaic, grid_columns, split_evenly
+from .mosaic import CellSource, build_mosaic, grid_columns, split_evenly
 
 # Quantas mídias do grupo cabem num mosaico: 4 (2 por 2) ou 9 (3 por 3).
 MOSAIC_SIZE = 9
 MOSAIC_SIZES = (4, 9)
 # O pedido leva o calendário do grupo.
 USE_CALENDAR = True
+# O grupo de um vídeo só vai num mosaico de 3 colunas por 2 linhas, com 6 quadros espalhados pela
+# duração dele.
+VIDEO_MOSAIC_COLUMNS = 3
+VIDEO_MOSAIC_FRAMES = 6
 
 # A resposta que propõe uma tag nova num ramo da árvore (D4).
 NEW_TAG = "novo"
@@ -88,8 +91,9 @@ class CallAnswer(BaseModel):
     description: str
 
 
-def group_schema(choices: TagChoices, cells: int) -> dict[str, object]:
-    """O JSON Schema da resposta de um mosaico de `cells` mídias."""
+def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dict[str, object]:
+    """O JSON Schema da resposta de um mosaico de `cells` mídias. No mosaico de quadros de um
+    vídeo, os quadros não são mídias diferentes e não há "destoantes"."""
     group_options = [*choices.tag_paths, NONE_OF_THESE]
     if choices.branches:
         group_options.append(NEW_TAG)
@@ -117,7 +121,7 @@ def group_schema(choices: TagChoices, cells: int) -> dict[str, object]:
                     "required": ["number", "tag"],
                     "additionalProperties": False,
                 },
-                "maxItems": cells,
+                "maxItems": 0 if video else cells,
             },
             "description": {"type": "string"},
         },
@@ -126,9 +130,11 @@ def group_schema(choices: TagChoices, cells: int) -> dict[str, object]:
     }
 
 
-def _when(starts_at: datetime | None, ends_at: datetime | None) -> str:
+def _when(starts_at: datetime | None, ends_at: datetime | None, *, video: bool = False) -> str:
     if starts_at is None or ends_at is None:
         return ""
+    if video:
+        return f" Foi gravado em {starts_at:%d/%m/%Y} às {starts_at:%H:%M}."
     if starts_at == ends_at:
         return f" Foram tiradas em {starts_at:%d/%m/%Y} às {starts_at:%H:%M}."
     if starts_at.date() == ends_at.date():
@@ -157,24 +163,43 @@ def group_message(
     starts_at: datetime | None,
     ends_at: datetime | None,
     calendar: Sequence[CalendarEntry],
+    video: bool = False,
 ) -> str:
-    """A instrução fixa da chamada: o mosaico numerado, as datas, o calendário e a lista de tags."""
-    noun = "mídia" if cells == 1 else "mídias"
+    """A instrução fixa da chamada: o mosaico numerado, as datas, o calendário e a lista de tags.
+    Com `video`, a imagem é um vídeo só e os `cells` números são quadros dele."""
     new_tag_rule = (
         f'Se nenhuma serve mas o grupo merece uma tag nova, responda "{NEW_TAG}" e preencha '
         '"new_tag" com um dos ramos listados e um nome curto, em português, sem o ano. '
         if choices.branches
         else ""
     )
+    if video:
+        opening = (
+            f"A imagem é um mosaico de {cells} quadros de UM vídeo só, em ordem de tempo e "
+            "espalhados pela duração dele, cada um com o número no canto. Os números são quadros "
+            f"do mesmo vídeo, não mídias diferentes.{_when(starts_at, ends_at, video=True)} "
+            'Em "group_tag", escolha a tag da lista que serve ao vídeo. '
+        )
+        closing = (
+            'Em "outliers", deixe a lista vazia. Em "description", escreva uma frase curta, em '
+            "português, sobre o vídeo."
+        )
+    else:
+        noun = "mídia" if cells == 1 else "mídias"
+        opening = (
+            f"A imagem é um mosaico de {cells} {noun} do mesmo grupo, em ordem de tempo, cada uma "
+            f"com o número no canto.{_when(starts_at, ends_at)} As mídias de um grupo costumam "
+            'ter a mesma tag. Em "group_tag", escolha a tag da lista que serve ao grupo inteiro. '
+        )
+        closing = (
+            'Em "outliers", liste só as mídias que destoam do grupo, cada uma com o número e a '
+            "tag da lista que descreve o que ela mostra; se nenhuma destoa, deixe a lista "
+            'vazia. Em "description", escreva uma frase curta, em português, sobre o grupo.'
+        )
     return (
-        f"A imagem é um mosaico de {cells} {noun} do mesmo grupo, em ordem de tempo, cada uma com "
-        f"o número no canto.{_when(starts_at, ends_at)} As mídias de um grupo costumam ter a mesma "
-        'tag. Em "group_tag", escolha a tag da lista que serve ao grupo inteiro. '
-        f"{new_tag_rule}"
+        f"{opening}{new_tag_rule}"
         f'Se nada serve, responda "{NONE_OF_THESE}". Com qualquer outra resposta, deixe "branch" '
-        'e "name" vazios. Em "outliers", liste só as mídias que destoam do grupo, cada uma com o '
-        "número e a tag da lista que descreve o que ela mostra; se nenhuma destoa, deixe a lista "
-        'vazia. Em "description", escreva uma frase curta, em português, sobre o grupo.'
+        f'e "name" vazios. {closing}'
         f"{_calendar_text(calendar)}"
         "\n\nTags:\n"
         + "\n".join(choices.tag_paths)
@@ -264,23 +289,26 @@ def _vote(answers: Sequence[CallAnswer]) -> CallAnswer:
 @dataclass(frozen=True)
 class GroupRequest:
     """O grupo a perguntar: as imagens em ordem de tempo (`None` é a que não existe), as datas e o
-    calendário."""
+    calendário. `single_video` marca o grupo de um vídeo só: as imagens são `VIDEO_MOSAIC_FRAMES`
+    quadros dele, e vão num único mosaico."""
 
-    sources: Sequence[Path | None]
+    sources: Sequence[CellSource]
     starts_at: datetime | None
     ends_at: datetime | None
     calendar: Sequence[CalendarEntry]
+    single_video: bool = False
 
 
 def _ask_mosaic(
-    sources: Sequence[Path | None],
+    sources: Sequence[CellSource],
     request: GroupRequest,
     choices: TagChoices,
     model: ModelSettings,
     options: CallOptions,
     transport: httpx.BaseTransport | None,
 ) -> CallAnswer | llm.Failure:
-    columns = grid_columns(options.mosaic_size)
+    video = request.single_video
+    columns = VIDEO_MOSAIC_COLUMNS if video else grid_columns(options.mosaic_size)
     mosaic = build_mosaic(sources, max(model.max_side // columns, 1), columns)
     if mosaic is None:
         return llm.Failure(kind="failure", reason=NO_THUMBNAIL_REASON, raw_text=None)
@@ -294,10 +322,11 @@ def _ask_mosaic(
                 starts_at=request.starts_at,
                 ends_at=request.ends_at,
                 calendar=request.calendar if options.use_calendar else (),
+                video=video,
             ),
             image_jpeg=mosaic,
             schema_name=GROUP_SCHEMA_NAME,
-            schema=group_schema(choices, len(sources)),
+            schema=group_schema(choices, len(sources), video=video),
             timeout=model.timeout,
             transport=transport,
         )
@@ -319,7 +348,12 @@ def ask_group(
     que falha encerra a pergunta com essa falha. Falha do servidor ou da resposta é um resultado,
     não uma exceção."""
     started = time.monotonic()
-    chunks = split_evenly(len(request.sources), options.mosaic_size)
+    # O vídeo sozinho é um mosaico só, com todos os quadros.
+    chunks = (
+        [range(len(request.sources))]
+        if request.single_video
+        else split_evenly(len(request.sources), options.mosaic_size)
+    )
     answers: list[CallAnswer] = []
     outliers: list[dict[int, str]] = []
     for chunk in chunks:
@@ -337,7 +371,9 @@ def ask_group(
             sent = outcome.reason != NO_THUMBNAIL_REASON
             return GroupResult(calls=len(answers) + sent, seconds=seconds, failure=outcome)
         answers.append(outcome)
-        outliers.append({chunk.start + item.number - 1: item.tag for item in outcome.outliers})
+        # Os quadros de um vídeo não são mídias diferentes: nenhum destoa.
+        found = [] if request.single_video else outcome.outliers
+        outliers.append({chunk.start + item.number - 1: item.tag for item in found})
 
     winner = _vote(answers)
     # A tag de conteúdo é a de quem destoa do grupo: a mídia que já tem a tag do grupo não destoa.

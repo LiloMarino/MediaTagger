@@ -18,8 +18,8 @@ class InventoryItem(Base):
     # Tamanho e mtime juntos dizem se o arquivo mudou desde o registro.
     mtime_ns: Mapped[int] = mapped_column(BigInteger)
     kind: Mapped[str]
-    # Só mídia (foto e vídeo) tem hash, data e miniatura. `sha256` é o do ARQUIVO: a mudança entre
-    # discos confere a cópia por ele.
+    # Só mídia (foto e vídeo) tem hash, data e miniatura (a do vídeo é o quadro do meio). `sha256`
+    # é o do ARQUIVO: a mudança entre discos confere a cópia por ele.
     sha256: Mapped[str | None]
     # O hash do CONTEÚDO (pixels da foto, pacotes do vídeo): igual entre arquivos de bytes
     # diferentes.
@@ -28,7 +28,10 @@ class InventoryItem(Base):
     phash: Mapped[str | None]
     width: Mapped[int | None]
     height: Mapped[int | None]
-    # O horário como a câmera o gravou, sem fuso; na data pelo mtime, o horário local.
+    # A duração do vídeo em segundos; vazia na foto e no vídeo cuja duração o ffmpeg não informou.
+    duration_seconds: Mapped[float | None] = mapped_column(Float)
+    # O horário como a câmera o gravou, sem fuso; na data pelo mtime ou pelo `creation_time` do
+    # vídeo (UTC no arquivo), o horário local.
     taken_at: Mapped[datetime | None] = mapped_column(DateTime)
     date_source: Mapped[str | None]
     # A miniatura é o arquivo `thumbnails/<id>.webp` do diretório de estado.

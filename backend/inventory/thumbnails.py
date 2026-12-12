@@ -2,6 +2,7 @@
 cada foto da Biblioteca (pelo caminho, tamanho e mtime)."""
 
 import hashlib
+import io
 import os
 import threading
 from pathlib import Path
@@ -10,6 +11,7 @@ from PIL import Image
 
 from ..config import state_dir
 from .photo import decode_photo, encode_webp, make_thumbnail
+from .video import middle_frame
 
 THUMBNAILS_DIR_NAME = "thumbnails"
 ORIGINALS_DIR_NAME = "originals"
@@ -72,13 +74,24 @@ def preview_path(item_id: int, size: int, mtime_ns: int) -> Path:
     return folder / f"{item_id}-{size}-{mtime_ns}.webp"
 
 
-def item_preview(item_id: int, path: str) -> Path:
-    """A foto da lupa: a que já está guardada, ou, se falta, a gerada agora com a foto lida sem
-    alterá-la. O original nunca é servido."""
+def _preview_image(path: str, video: bool, duration_seconds: float | None) -> Image.Image:
+    """A imagem da lupa: a foto decodificada, ou o quadro do meio do vídeo."""
+    if not video:
+        return decode_photo(Path(path)).image
+    image = Image.open(io.BytesIO(middle_frame(Path(path), duration_seconds)))
+    image.load()
+    return image
+
+
+def item_preview(
+    item_id: int, path: str, *, video: bool = False, duration_seconds: float | None = None
+) -> Path:
+    """A imagem da lupa: a que já está guardada, ou, se falta, a gerada agora com a foto (ou o
+    quadro do meio do vídeo) lida sem alterá-la. O original nunca é servido."""
     info = os.stat(path)
     target = preview_path(item_id, info.st_size, info.st_mtime_ns)
     if not target.is_file():
-        image = decode_photo(Path(path)).image
+        image = _preview_image(path, video, duration_seconds)
         write_thumbnail(target, encode_webp(image, PREVIEW_SIDE, PREVIEW_QUALITY))
         # A prévia de uma versão anterior do arquivo sai junto.
         for stale in target.parent.glob(f"{item_id}-*.webp"):

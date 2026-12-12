@@ -1,3 +1,4 @@
+import base64
 import json
 from datetime import datetime
 from io import BytesIO
@@ -12,6 +13,8 @@ from backend import llm
 from backend.classification.calendar import CalendarEntry
 from backend.classification.group_call import (
     NO_THUMBNAIL_REASON,
+    VIDEO_MOSAIC_COLUMNS,
+    VIDEO_MOSAIC_FRAMES,
     CallOptions,
     GroupAnswer,
     GroupRequest,
@@ -291,6 +294,67 @@ def test_the_calendar_goes_in_the_request_only_when_the_option_is_on(tmp_path: P
 
     assert "em 2023" in texts[0]
     assert "em 2023" not in texts[1]
+
+
+# --- o vídeo sozinho no grupo ---------------------------------------------------------------
+
+
+def frames(count: int) -> list[bytes | None]:
+    return [image_bytes((60, 40)) for _ in range(count)]
+
+
+def test_a_single_video_goes_in_one_three_by_two_mosaic_and_the_message_says_it_is_one_video() -> (
+    None
+):
+    sent: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return completion(answer(NATAL))
+
+    request = GroupRequest(
+        frames(VIDEO_MOSAIC_FRAMES),
+        datetime(2024, 6, 1, 10),
+        datetime(2024, 6, 1, 10),
+        (),
+        single_video=True,
+    )
+    result = ask_group(
+        request, CHOICES, MODEL, CallOptions(), transport=httpx.MockTransport(handler)
+    )
+
+    assert result.calls == 1 and len(sent) == 1
+    content = sent[0]["messages"][0]["content"]
+    assert "6 quadros de UM vídeo" in content[0]["text"]
+    assert "não mídias diferentes" in content[0]["text"]
+    assert "Foi gravado em 01/06/2024 às 10:00" in content[0]["text"]
+    url = content[1]["image_url"]["url"]
+    mosaic = Image.open(BytesIO(base64.b64decode(url.split(",", 1)[1])))
+    # 3 colunas por 2 linhas de células de 30 px (90 px de lado do modelo, em 3 colunas).
+    assert mosaic.size == (90, 60)
+    assert VIDEO_MOSAIC_COLUMNS == 3
+    schema = sent[0]["response_format"]["json_schema"]["schema"]
+    assert schema["properties"]["outliers"]["maxItems"] == 0
+    assert answered(result).tag == NATAL
+
+
+def test_a_single_video_has_no_content_tags_even_if_the_model_lists_outliers() -> None:
+    result = ask_group(
+        GroupRequest(frames(6), None, None, (), single_video=True),
+        CHOICES,
+        MODEL,
+        CallOptions(),
+        transport=httpx.MockTransport(lambda r: completion(answer(NATAL, [(2, PRAIA)]))),
+    )
+
+    assert answered(result).content_tags == {}
+
+
+def test_the_video_message_is_the_normal_one_for_a_group_of_media() -> None:
+    text = group_message(CHOICES, cells=3, starts_at=None, ends_at=None, calendar=[])
+
+    assert "mosaico de 3 mídias do mesmo grupo" in text
+    assert "UM vídeo" not in text
 
 
 def test_the_mosaic_size_must_be_four_or_nine() -> None:
