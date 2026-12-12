@@ -34,7 +34,6 @@
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | Médio | Bom | ⏳ |
-| [**F32**](#f32) | Feature | Lixeira do app | M2 | — | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
@@ -45,7 +44,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (28 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (29 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -77,6 +76,7 @@
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | — | — | ✅ |
+| [**F32**](#f32) | Feature | Lixeira do app | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -92,7 +92,8 @@
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 2 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
-| [**F32**](#f32) | Feature | Lixeira do app | M2 · 20º | 2 | Médio | Bom | ⏳ |
+| [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 · 21º | 0 | Médio | Bom | ⏳ |
+| [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 · 22º | 0 | Médio | Bom | ⏳ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 · 24º | 0 | Baixo | Excelente | ⏳ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 1º | 0 | Médio | Bom | ⏳ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 · 2º | 0 | Baixo | Bom | ⏳ |
@@ -126,7 +127,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 14/25 concluídos
+> **Progresso:** 15/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -149,7 +150,7 @@
 | 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ✅ Concluído |
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | [F28](#f28), [F29](#f29) | ⏳ Pendente |
 | 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ⏳ Pendente |
-| 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ⏳ Pendente |
+| 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ✅ Concluído |
 | 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | [F32](#f32) | ⏳ Pendente |
 | 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | [F32](#f32) | ⏳ Pendente |
 | 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | [F30](#f30) | ⏳ Pendente |
@@ -207,7 +208,6 @@
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
 | **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 | — | Médio | Médio | Alto | Bom |
-| **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 | — | Médio | Médio | Alto | Bom |
 | **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 | [F32](#f32) | Médio | Baixo | Alto | Bom |
 | **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 | [F32](#f32) | Médio | Médio | Alto | Bom |
 | **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
@@ -272,17 +272,6 @@ Cada passo grava a sua parte da configuração ao avançar, pelo salvamento auto
 - todo trabalho longo para e retoma de onde parou: o inventário, as duplicatas, a classificação, a avaliação, a gravação, a mudança para a Biblioteca e, quando existir, a Limpeza.
 
 O limite de mídias e o horário de parar da classificação continuam, e a tarefa parada por eles mostra o motivo no painel. Gatilho: depois do menu pelo fluxo (F28).
-
-<a id="f32"></a>
-**F32 — Lixeira do app.** O que sai do fluxo passa a ir para uma lixeira do próprio app (D12), no lugar das pastas de rejeitadas e de duplicatas. O mecanismo:
-
-- `trash.py` move um arquivo para a pasta da lixeira, dentro da pasta de dados do app (`trash/<execução>/<caminho relativo>`), com o sidecar junto quando houver, pelo mesmo `moves.py` da F22 (entre discos, copia, confere o hash e só então remove a origem) e com cada operação no diário antes de acontecer;
-- a tela Lixeira, no rodapé do menu, lista o que está lá agrupado pela execução que mandou (duplicatas, Limpeza, Revisão), com a miniatura, o caminho de origem e a data; dá para restaurar uma mídia ou uma execução inteira, e o Histórico desfaz como hoje;
-- "Esvaziar lixeira" mostra antes quantos arquivos e quantos GB, pede confirmação e apaga; a operação entra no diário, e as execuções cujos arquivos foram apagados perdem o desfazer no Histórico, com o motivo;
-- as chaves `paths.duplicates` e `paths.rejected` saem da configuração, e uma configuração antiga que ainda as tem abre normalmente (as chaves são ignoradas); o que já foi para a pasta de duplicatas continua lá, e o Histórico desfaz como antes;
-- limpar o banco de estado não apaga a lixeira.
-
-**Aceite:** num lote sintético, mandar três mídias para a lixeira e desfazer devolve cada uma ao caminho original com o mesmo hash; esvaziar remove os arquivos, e o Histórico deixa de oferecer o desfazer daquela execução. Gatilho: antes das duplicatas (F33) e da Limpeza (F34), que mandam para ela.
 
 <a id="f33"></a>
 **F33 — Duplicatas como no digiKam.** Hoje a Entrada detecta as duplicatas e a tela Duplicatas leva as marcadas para a pasta de duplicatas; a tolerância do pHash mora na Configuração. No uso, detectar pareceu já decidir o destino dos arquivos, e ajustar a tolerância obrigava a sair da tela. O que muda, seguindo a busca de duplicatas do digiKam:
@@ -406,6 +395,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 | **F27** | Performance | Testes rápidos | — | — | M2 |
 | **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 |
+| **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -486,6 +476,17 @@ O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist
 - o padrão do lado maior passa a 1024 px, e a configuração salva com o padrão antigo (768) passa para o novo; um valor escolhido por quem usa fica como está.
 
 Cada rodada do Medir acerto continua guardando o nome do modelo usado. Gatilho: antes do assistente de primeiro uso (F30), que mostra o modelo.
+
+<a id="f32"></a>
+**F32 — Lixeira do app.** O que sai do fluxo passa a ir para uma lixeira do próprio app (D12), no lugar das pastas de rejeitadas e de duplicatas. O mecanismo:
+
+- `trash.py` move um arquivo para a pasta da lixeira, dentro da pasta de dados do app (`trash/<execução>/<caminho relativo>`), com o sidecar junto quando houver, pelo mesmo `moves.py` da F22 (entre discos, copia, confere o hash e só então remove a origem) e com cada operação no diário antes de acontecer;
+- a tela Lixeira, no rodapé do menu, lista o que está lá agrupado pela execução que mandou (duplicatas, Limpeza, Revisão), com a miniatura, o caminho de origem e a data; dá para restaurar uma mídia ou uma execução inteira, e o Histórico desfaz como hoje;
+- "Esvaziar lixeira" mostra antes quantos arquivos e quantos GB, pede confirmação e apaga; a operação entra no diário, e as execuções cujos arquivos foram apagados perdem o desfazer no Histórico, com o motivo;
+- as chaves `paths.duplicates` e `paths.rejected` saem da configuração, e uma configuração antiga que ainda as tem abre normalmente (as chaves são ignoradas); o que já foi para a pasta de duplicatas continua lá, e o Histórico desfaz como antes;
+- limpar o banco de estado não apaga a lixeira.
+
+**Aceite:** num lote sintético, mandar três mídias para a lixeira e desfazer devolve cada uma ao caminho original com o mesmo hash; esvaziar remove os arquivos, e o Histórico deixa de oferecer o desfazer daquela execução. Gatilho: antes das duplicatas (F33) e da Limpeza (F34), que mandam para ela.
 
 ---
 
