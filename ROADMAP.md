@@ -30,7 +30,6 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
@@ -41,7 +40,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (32 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (33 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,6 +75,7 @@
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | — | — | ✅ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | — | — | ✅ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | — | — | ✅ |
+| [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | — | — | ✅ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 | — | — | — | ✅ |
 
 </details>
@@ -89,7 +89,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 · 21º | 0 | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 · 22º | 0 | Médio | Bom | ⏳ |
 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 · 23º | 0 | Alto | Bom | ⏳ |
@@ -127,7 +126,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 18/25 concluídos
+> **Progresso:** 19/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -149,7 +148,7 @@
 | 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ✅ Concluído |
 | 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ✅ Concluído |
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | — | ✅ Concluído |
-| 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ⏳ Pendente |
+| 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ✅ Concluído |
 | 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ✅ Concluído |
 | 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | [F32](#f32) | ⏳ Pendente |
 | 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | [F32](#f32) | ⏳ Pendente |
@@ -204,7 +203,6 @@
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 | — | Médio | Médio | Alto | Bom |
 | **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 | [F32](#f32) | Médio | Baixo | Alto | Bom |
 | **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 | [F32](#f32) | Médio | Médio | Alto | Bom |
 | **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
@@ -224,17 +222,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f31"></a>
-**F31 — Painel de tarefas, com fila e tempo restante.** Hoje cada tela mostra só o progresso do trabalho dela, e pedir um segundo trabalho com outro em andamento é recusado. Com o painel:
-
-- uma alça fixa na borda direita, em todas as telas, mostra quantas tarefas há e a barra da que está rodando; clicada, abre um painel lateral com a fila, como os downloads do navegador;
-- cada tarefa mostra o nome, a barra de progresso (feitos de total), o tempo restante e os botões de parar e de retomar; a que terminou fica na lista com o resultado e um link para a tela dela;
-- o tempo restante é a média por item na execução atual vezes o que falta ("~12 min, 3,2 s por foto"), e aparece depois dos primeiros itens; numa retomada, a média recomeça;
-- o executor (`jobs.py`) ganha a fila, em memória: um trabalho pedido com outro em andamento entra na fila e espera a vez (D7); fechar a janela com trabalho em andamento ou na fila pede confirmação, e confirmado, tudo para;
-- todo trabalho longo para e retoma de onde parou: o inventário, as duplicatas, a classificação, a avaliação, a gravação, a mudança para a Biblioteca e, quando existir, a Limpeza.
-
-O limite de mídias e o horário de parar da classificação continuam, e a tarefa parada por eles mostra o motivo no painel. Gatilho: depois do menu pelo fluxo (F28).
 
 <a id="f33"></a>
 **F33 — Duplicatas como no digiKam.** Hoje a Entrada detecta as duplicatas e a tela Duplicatas leva as marcadas para a pasta de duplicatas; a tolerância do pHash mora na Configuração. No uso, detectar pareceu já decidir o destino dos arquivos, e ajustar a tolerância obrigava a sair da tela. O que muda, seguindo a busca de duplicatas do digiKam:
@@ -361,6 +348,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 |
 | **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 |
+| **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 |
 | **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 |
 
 <a id="f1"></a>
@@ -476,6 +464,17 @@ Cada rodada do Medir acerto continua guardando o nome do modelo usado. Gatilho: 
 4. **As primeiras fotos:** conta as mídias da entrada e oferece rodar a Entrada.
 
 Cada passo grava a sua parte da configuração ao avançar, pelo salvamento automático da F28. O exiftool e o ffmpeg só aparecem no assistente quando faltam, o que acontece rodando pelo código: o executável leva os dois. Ao terminar, o app abre no Início, e o Diagnóstico continua acessível pela Configuração. Gatilho: depois do menu pelo fluxo (F28) e do modelo carregado (F29).
+
+<a id="f31"></a>
+**F31 — Painel de tarefas, com fila e tempo restante.** Hoje cada tela mostra só o progresso do trabalho dela, e pedir um segundo trabalho com outro em andamento é recusado. Com o painel:
+
+- uma alça fixa na borda direita, em todas as telas, mostra quantas tarefas há e a barra da que está rodando; clicada, abre um painel lateral com a fila, como os downloads do navegador;
+- cada tarefa mostra o nome, a barra de progresso (feitos de total), o tempo restante e os botões de parar e de retomar; a que terminou fica na lista com o resultado e um link para a tela dela;
+- o tempo restante é a média por item na execução atual vezes o que falta ("~12 min, 3,2 s por foto"), e aparece depois dos primeiros itens; numa retomada, a média recomeça;
+- o executor (`jobs.py`) ganha a fila, em memória: um trabalho pedido com outro em andamento entra na fila e espera a vez (D7); fechar a janela com trabalho em andamento ou na fila pede confirmação, e confirmado, tudo para;
+- todo trabalho longo para e retoma de onde parou: o inventário, as duplicatas, a classificação, a avaliação, a gravação, a mudança para a Biblioteca e, quando existir, a Limpeza.
+
+O limite de mídias e o horário de parar da classificação continuam, e a tarefa parada por eles mostra o motivo no painel. Gatilho: depois do menu pelo fluxo (F28).
 
 <a id="f32"></a>
 **F32 — Lixeira do app.** O que sai do fluxo passa a ir para uma lixeira do próprio app (D12), no lugar das pastas de rejeitadas e de duplicatas. O mecanismo:
