@@ -1,0 +1,64 @@
+"""Os sinais da Limpeza e a pré-marcação de descarte que sai deles: print de tela e foto tremida.
+
+Os sinais saem uma vez por foto (a nitidez, da miniatura guardada, e o EXIF); a pré-marcação é a
+regra aplicada a eles, ao caminho e ao limite de nitidez de agora."""
+
+import io
+import re
+from pathlib import Path
+from typing import Literal
+
+import numpy as np
+from PIL import Image
+
+CleanupReason = Literal["print", "blurry"]
+
+# `Screenshot_20240131-153000.png`, `Screenshot 2024-01-31.png`, `Captura de tela 2024.png`,
+# `Captura_de_tela_2024.png`: o prefixo que celulares e o Windows dão ao print, sem diferenciar
+# maiúsculas.
+_SCREENSHOT_NAME = re.compile(r"^(screenshot[_ ]|captura[_ ]de[_ ]tela)", re.IGNORECASE)
+_SCREENSHOT_FOLDERS = frozenset({"screenshots", "capturas de tela"})
+_PNG_EXTENSION = ".png"
+
+
+def sharpness_of(thumbnail: bytes | Path) -> float:
+    """A variância do laplaciano da miniatura em tons de cinza: quanto mais borrada a foto, menos
+    bordas e menor o valor. O laplaciano é o kernel 3x3 `[[0,1,0],[1,-4,1],[0,1,0]]`, aplicado por
+    fatias do array."""
+    source = io.BytesIO(thumbnail) if isinstance(thumbnail, bytes) else thumbnail
+    with Image.open(source) as image:
+        gray = np.asarray(image.convert("L"), dtype=np.float32)
+    if min(gray.shape) < 3:
+        return 0.0
+    laplacian = (
+        gray[:-2, 1:-1] + gray[2:, 1:-1] + gray[1:-1, :-2] + gray[1:-1, 2:] - 4 * gray[1:-1, 1:-1]
+    )
+    return float(laplacian.var())
+
+
+def is_screenshot_by_name(relative_path: str) -> bool:
+    """O nome do arquivo começa como o de um print, ou uma pasta de origem tem o nome do álbum de
+    prints do celular."""
+    *folders, name = re.split(r"[\\/]", relative_path)
+    if _SCREENSHOT_NAME.match(name):
+        return True
+    return any(folder.casefold() in _SCREENSHOT_FOLDERS for folder in folders)
+
+
+def premark_reason(
+    relative_path: str,
+    *,
+    sharpness: float | None,
+    has_camera_data: bool | None,
+    blur_limit: float,
+) -> CleanupReason | None:
+    """Por que a foto sai sugerida para descarte: `print` pelo nome, pela pasta ou por ser PNG sem
+    marca nem modelo de câmera no EXIF; `blurry` pela nitidez abaixo do limite. Um JPEG sem EXIF
+    não conta: a foto que chega por mensageiro perde o EXIF. Sinal ainda não calculado não marca."""
+    if is_screenshot_by_name(relative_path):
+        return "print"
+    if relative_path.lower().endswith(_PNG_EXTENSION) and has_camera_data is False:
+        return "print"
+    if sharpness is not None and sharpness < blur_limit:
+        return "blurry"
+    return None

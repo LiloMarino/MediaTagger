@@ -89,7 +89,7 @@ def test_the_head_adds_the_sidecar_backup_to_the_journal_and_keeps_old_operation
 
     upgrade_to_head(engine)
 
-    assert head_revision() == "0009"
+    assert head_revision() == "0010"
     columns = {column["name"] for column in inspect(engine).get_columns("journal_operation")}
     assert "backup_path" in columns
     with engine.connect() as connection:

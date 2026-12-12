@@ -19,6 +19,13 @@ LEGACY_MAX_SIDE = 768
 DEFAULT_TIMEOUT_SECONDS = 300
 # Quantos dos 64 bits do pHash podem diferir para duas fotos contarem como a mesma imagem.
 DEFAULT_PHASH_LIMIT = 4
+# O limite de nitidez da Limpeza: a variância do laplaciano da miniatura em tons de cinza abaixo
+# dele marca a foto como tremida. Calibrado em pares sintéticos (cena com textura e bordas, a
+# mesma cena com `GaussianBlur`, miniatura de 320 px): a foto nítida deu de 310 a 556; o desfoque
+# de 1,5 px deu de 177 a 304, o de 3 px de 70 a 111, o de 6 px de 25 a 35 e o de 10 px de 10 a 17.
+# O 50 fica acima do desfoque forte (6 px ou mais) e abaixo do moderado (3 px), então só a foto
+# claramente borrada é marcada.
+DEFAULT_BLUR_LIMIT = 50.0
 DEFAULT_EVENT_GAP_HOURS = 3
 DEFAULT_EVENT_MIN_PHOTOS = 5
 DEFAULT_PROMPT = (
@@ -73,6 +80,11 @@ class DuplicatesConfig(ConfigModel):
     phash_limit: int = Field(default=DEFAULT_PHASH_LIMIT, ge=0, le=64)
 
 
+class CleanupConfig(ConfigModel):
+    # Abaixo desta nitidez (variância do laplaciano da miniatura) a foto é marcada como tremida.
+    blur_limit: float = Field(default=DEFAULT_BLUR_LIMIT, ge=0)
+
+
 class ClassificationConfig(ConfigModel):
     """Os dois limites opcionais do lote; o último valor usado fica salvo."""
 
@@ -99,6 +111,7 @@ class AppConfig(ConfigModel):
     paths: PathsConfig = Field(default_factory=PathsConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)
     duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
+    cleanup: CleanupConfig = Field(default_factory=CleanupConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
     events: EventsConfig = Field(default_factory=EventsConfig)
 

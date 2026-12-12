@@ -16,6 +16,7 @@ import type { TrashGroup, TrashItem } from './api'
 // O que cada tipo de execução diz de si na lixeira.
 const KIND_TITLE: Record<TrashGroup['run_kind'], string> = {
   move_duplicates: 'Duplicatas',
+  cleanup: 'Limpeza',
   apply: 'Revisão',
   undo: 'Desfazer',
   restore: 'Restauração',

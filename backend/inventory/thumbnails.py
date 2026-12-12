@@ -9,10 +9,14 @@ from pathlib import Path
 from PIL import Image
 
 from ..config import state_dir
-from .photo import decode_photo, make_thumbnail
+from .photo import decode_photo, encode_webp, make_thumbnail
 
 THUMBNAILS_DIR_NAME = "thumbnails"
 ORIGINALS_DIR_NAME = "originals"
+PREVIEWS_DIR_NAME = "previews"
+# O lado maior da foto da lupa da Limpeza: maior que a miniatura, bem menor que o original.
+PREVIEW_SIDE = 1600
+PREVIEW_QUALITY = 85
 
 
 def thumbnails_dir() -> Path:
@@ -57,4 +61,27 @@ def original_thumbnail(path: str) -> Path:
         store_original_thumbnail(
             path, info.st_size, info.st_mtime_ns, decode_photo(Path(path)).image
         )
+    return target
+
+
+def preview_path(item_id: int, size: int, mtime_ns: int) -> Path:
+    """Onde mora a foto de 1600 px da lupa. O nome leva o tamanho e o mtime do original: uma foto
+    que mudou ganha uma prévia nova."""
+    folder = thumbnails_dir() / PREVIEWS_DIR_NAME
+    folder.mkdir(exist_ok=True)
+    return folder / f"{item_id}-{size}-{mtime_ns}.webp"
+
+
+def item_preview(item_id: int, path: str) -> Path:
+    """A foto da lupa: a que já está guardada, ou, se falta, a gerada agora com a foto lida sem
+    alterá-la. O original nunca é servido."""
+    info = os.stat(path)
+    target = preview_path(item_id, info.st_size, info.st_mtime_ns)
+    if not target.is_file():
+        image = decode_photo(Path(path)).image
+        write_thumbnail(target, encode_webp(image, PREVIEW_SIDE, PREVIEW_QUALITY))
+        # A prévia de uma versão anterior do arquivo sai junto.
+        for stale in target.parent.glob(f"{item_id}-*.webp"):
+            if stale != target:
+                stale.unlink(missing_ok=True)
     return target

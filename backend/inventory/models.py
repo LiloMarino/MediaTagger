@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey
+from sqlalchemy import BigInteger, DateTime, Float, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..state import Base, UtcDateTime
@@ -33,6 +33,16 @@ class InventoryItem(Base):
     date_source: Mapped[str | None]
     # A miniatura é o arquivo `thumbnails/<id>.webp` do diretório de estado.
     has_thumbnail: Mapped[bool]
+    # Os sinais da Limpeza, calculados uma vez por foto: a variância do laplaciano da miniatura em
+    # tons de cinza (quanto menor, mais borrada) e se o EXIF traz a marca ou o modelo da câmera.
+    # Vazios até o cálculo; `has_camera_data` vazio também quando o EXIF não pôde ser lido.
+    sharpness: Mapped[float | None] = mapped_column(Float)
+    has_camera_data: Mapped[bool | None]
+    # O motivo da pré-marcação de descarte (`print` ou `blurry`), refeito a partir dos sinais, do
+    # nome e do limite de nitidez; vazio quando a foto não é sugerida para sair.
+    cleanup_reason: Mapped[str | None]
+    # A decisão de quem usa na Limpeza: `discard`, `keep` ou vazio (vale a pré-marcação).
+    cleanup_decision: Mapped[str | None]
     # O motivo de a mídia não ter sido lida por inteiro (foto que não abre, arquivo ilegível).
     failure_reason: Mapped[str | None]
     # O arquivo sumiu da pasta; a linha fica.

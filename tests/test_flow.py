@@ -30,6 +30,7 @@ def test_the_flow_of_an_empty_app_is_all_zeros(client: TestClient) -> None:
         "duplicates": None,
         "duplicates_exact": None,
         "duplicates_perceptual": None,
+        "cleanup": 0,
         "waiting": 0,
         "classifying": None,
         "eligible": 0,

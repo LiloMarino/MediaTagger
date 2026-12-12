@@ -24,6 +24,8 @@ JobKind = Literal[
     "inventory",
     "find_duplicates",
     "move_duplicates",
+    "cleanup_signals",
+    "cleanup",
     "apply",
     "undo",
     "restore",

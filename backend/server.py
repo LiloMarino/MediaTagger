@@ -15,6 +15,7 @@ from .apply.routes import router as apply_router
 from .classification.routes import events_router
 from .classification.routes import router as classification_router
 from .classification.service import local_now
+from .cleanup.routes import router as cleanup_router
 from .digikam.routes import router as library_router
 from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
@@ -121,6 +122,7 @@ def create_app(
     app.include_router(library_router)
     app.include_router(review_router)
     app.include_router(duplicates_router)
+    app.include_router(cleanup_router)
     app.include_router(apply_router)
     app.include_router(history_router)
     app.include_router(trash_router)

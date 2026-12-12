@@ -770,6 +770,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cleanup/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cleanup Summary */
+        get: operations["get_cleanup_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cleanup Days
+         * @description Os dias da entrada, uma página por vez, cada um com as fotos dele.
+         */
+        get: operations["get_cleanup_days"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Cleanup Decision
+         * @description Grava a decisão das fotos escolhidas: descartar, manter ou nenhuma.
+         */
+        post: operations["post_cleanup_decision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/remark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remark Cleanup
+         * @description Refaz só a pré-marcação, com o limite de nitidez de agora e os sinais já guardados.
+         */
+        post: operations["remark_cleanup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Calculate Cleanup Signals
+         * @description Calcula os sinais das fotos já inventariadas que ainda não os têm, em segundo plano. Um
+         *     pedido que ainda espera na fila é o mesmo.
+         */
+        post: operations["calculate_cleanup_signals"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Discard
+         * @description O que descartar levaria agora para a lixeira: cada foto marcada e o espaço que ocupa.
+         */
+        post: operations["preview_discard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Discard Marked
+         * @description Confere que a prévia ainda vale e leva, em segundo plano, as fotos marcadas para a lixeira.
+         *     O mesmo pedido que ainda espera na fila é a mesma tarefa.
+         */
+        post: operations["discard_marked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/items/{item_id}/zoom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cleanup Zoom
+         * @description A foto da lupa, de até 1600 px: gerada na primeira vez e guardada. O caminho vem do
+         *     registro dela, não da requisição, e o original nunca é servido.
+         */
+        get: operations["get_cleanup_zoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apply/preview": {
         parameters: {
             query?: never;
@@ -1099,6 +1259,7 @@ export interface components {
             paths: components["schemas"]["PathsConfig"];
             model: components["schemas"]["ModelConfig"];
             duplicates: components["schemas"]["DuplicatesConfig"];
+            cleanup: components["schemas"]["CleanupConfig"];
             classification: components["schemas"]["ClassificationConfig"];
             events: components["schemas"]["EventsConfig"];
         };
@@ -1214,6 +1375,8 @@ export interface components {
             failed: number;
             /** Pending Duplicates */
             pending_duplicates: number;
+            /** Pending Cleanup */
+            pending_cleanup: number;
             last_job: components["schemas"]["JobInfo"] | null;
         };
         /** ClassifyTestResponse */
@@ -1223,6 +1386,105 @@ export interface components {
             /** Preview */
             preview: string;
             classification: components["schemas"]["Classification"];
+        };
+        /** CleanupConfig */
+        CleanupConfig: {
+            /**
+             * Blur Limit
+             * @default 50
+             */
+            blur_limit: number;
+        };
+        /** CleanupDay */
+        CleanupDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Photos */
+            photos: components["schemas"]["CleanupPhoto"][];
+        };
+        /** CleanupDaysPage */
+        CleanupDaysPage: {
+            /** Total Days */
+            total_days: number;
+            /** Total Photos */
+            total_photos: number;
+            /** Days */
+            days: components["schemas"]["CleanupDay"][];
+        };
+        /** CleanupItem */
+        CleanupItem: {
+            /** Item Id */
+            item_id: number;
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /** Size */
+            size: number;
+            /** Has Sidecar */
+            has_sidecar: boolean;
+            /** Reason */
+            reason: ("print" | "blurry") | null;
+            /** Decision */
+            decision: ("discard" | "keep") | null;
+        };
+        /** CleanupPhoto */
+        CleanupPhoto: {
+            /** Item Id */
+            item_id: number;
+            /** Relative Path */
+            relative_path: string;
+            /** Size */
+            size: number;
+            /** Width */
+            width: number | null;
+            /** Height */
+            height: number | null;
+            /**
+             * Taken At
+             * Format: date-time
+             */
+            taken_at: string;
+            /** Sharpness */
+            sharpness: number | null;
+            /** Reason */
+            reason: ("print" | "blurry") | null;
+            /** Decision */
+            decision: ("discard" | "keep") | null;
+            /** Marked */
+            marked: boolean;
+        };
+        /** CleanupPreview */
+        CleanupPreview: {
+            /** Items */
+            items: components["schemas"]["CleanupItem"][];
+            /** Size Bytes */
+            size_bytes: number;
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /**
+         * CleanupPreviewChanged
+         * @description A resposta 409 da execução quando a prévia mudou: a nova vem junto.
+         */
+        CleanupPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["CleanupPreview"];
+        };
+        /** CleanupSummary */
+        CleanupSummary: {
+            /** Photos */
+            photos: number;
+            /** Marked */
+            marked: number;
+            /** Kept */
+            kept: number;
+            /** Missing Signals */
+            missing_signals: number;
         };
         /** ConfigPatch */
         ConfigPatch: {
@@ -1281,6 +1543,11 @@ export interface components {
              * @default
              */
             database: string;
+        };
+        /** DiscardRequest */
+        DiscardRequest: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** DuplicateGroupInfo */
         DuplicateGroupInfo: {
@@ -1539,6 +1806,8 @@ export interface components {
             duplicates_exact: number | null;
             /** Duplicates Perceptual */
             duplicates_perceptual: number | null;
+            /** Cleanup */
+            cleanup: number;
             /** Waiting */
             waiting: number;
             classifying: components["schemas"]["FlowProgress"] | null;
@@ -1708,7 +1977,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -1757,7 +2026,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "move_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /**
              * Status
              * @enum {string}
@@ -2174,6 +2443,13 @@ export interface components {
             run: components["schemas"]["RunInfo"];
             report: components["schemas"]["Report"];
         };
+        /** SetDecisionRequest */
+        SetDecisionRequest: {
+            /** Item Ids */
+            item_ids: number[];
+            /** Decision */
+            decision: ("discard" | "keep") | null;
+        };
         /** SetupRequirement */
         SetupRequirement: {
             /** Ok */
@@ -2299,7 +2575,7 @@ export interface components {
              * Run Kind
              * @enum {string}
              */
-            run_kind: "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
+            run_kind: "move_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /**
              * Trashed At
              * Format: date-time
@@ -3468,6 +3744,218 @@ export interface operations {
             header?: never;
             path: {
                 member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cleanup_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupSummary"];
+                };
+            };
+        };
+    };
+    get_cleanup_days: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupDaysPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_cleanup_decision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remark_cleanup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calculate_cleanup_signals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+        };
+    };
+    preview_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupPreview"];
+                };
+            };
+        };
+    };
+    discard_marked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupPreviewChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cleanup_zoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
             };
             cookie?: never;
         };

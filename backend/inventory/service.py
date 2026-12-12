@@ -13,9 +13,10 @@ from sqlalchemy.orm import Session
 from ..config import AppConfig
 from ..jobs import JobContext, Work
 from ..media import MediaError
-from ..mediafiles import MediaKind, SourceFile, iter_source_files
+from ..mediafiles import MediaKind, SourceFile, iter_source_files, relative_to_inbox
 from ..moves import sha256_of
 from ..state import StateDatabase
+from .cleanup import remark
 from .dates import DateSource, resolve_date
 from .duplicates import (
     PHASE_DUPLICATES,
@@ -28,6 +29,7 @@ from .fingerprint import describe_failure, fingerprint_image, fingerprint_video
 from .library import sync_library
 from .models import DuplicateMember, InventoryItem
 from .photo import decode_photo, make_thumbnail
+from .signals import sharpness_of
 from .thumbnails import thumbnail_path, write_thumbnail
 
 PHASE_INVENTORY = "Inventário da entrada"
@@ -59,13 +61,6 @@ class InventorySummary(BaseModel):
     running: bool
     # As marcas de duplicata da última rodada completa; `None` até a primeira.
     duplicates: DuplicateSummary | None
-
-
-def relative_to_inbox(path: str, inbox: str) -> str:
-    try:
-        return str(Path(path).relative_to(os.path.normpath(inbox)))
-    except ValueError:
-        return path
 
 
 def item_info(item: InventoryItem, inbox: str) -> InventoryItemInfo:
@@ -159,8 +154,12 @@ def _read_media(item: InventoryItem, file: SourceFile) -> datetime | None:
         item.phash = fingerprint.phash
         item.width = fingerprint.width
         item.height = fingerprint.height
-        write_thumbnail(thumbnail_path(item.id), make_thumbnail(decoded.image))
+        thumbnail = make_thumbnail(decoded.image)
+        write_thumbnail(thumbnail_path(item.id), thumbnail)
         item.has_thumbnail = True
+        # Os sinais da Limpeza saem da miniatura que acabou de ser gravada.
+        item.sharpness = sharpness_of(thumbnail)
+        item.has_camera_data = decoded.has_camera_data
         return decoded.exif_date
     except (MediaError, OSError) as error:
         item.failure_reason = describe_failure(error)
@@ -185,6 +184,8 @@ def process_file(database: StateDatabase, pending: PendingFile) -> None:
         item.taken_at = None
         item.date_source = None
         item.has_thumbnail = False
+        item.sharpness = item.has_camera_data = None
+        item.cleanup_reason = item.cleanup_decision = None
         item.failure_reason = None
         session.flush()
         thumbnail_path(item.id).unlink(missing_ok=True)
@@ -228,20 +229,26 @@ def _set_missing(database: StateDatabase, item_ids: list[int], missing: bool) ->
         session.commit()
 
 
-def _inventory_files(context: JobContext, plan: InventoryPlan, database: StateDatabase) -> bool:
+def _inventory_files(
+    context: JobContext, plan: InventoryPlan, database: StateDatabase, config: AppConfig
+) -> bool:
     """A fase 1: acerta os ausentes e processa a fila na ordem do percurso. `False` quando a
-    parada chegou antes de a fila acabar."""
+    parada chegou antes de a fila acabar. A pré-marcação da Limpeza se refaz ao sair, também numa
+    parada: a foto registrada nunca fica sem ela."""
     context.begin_phase(PHASE_INVENTORY, done=plan.done, total=plan.total)
     _set_missing(database, plan.gone_ids, True)
     _set_missing(database, plan.back_ids, False)
     done = plan.done
-    for pending in plan.pending:
-        # A parada vale depois do arquivo em curso.
-        if context.stop_requested:
-            return False
-        process_file(database, pending)
-        done += 1
-        context.advance(done)
+    try:
+        for pending in plan.pending:
+            # A parada vale depois do arquivo em curso.
+            if context.stop_requested:
+                return False
+            process_file(database, pending)
+            done += 1
+            context.advance(done)
+    finally:
+        remark(database, config.paths.inbox, config.cleanup.blur_limit)
     return True
 
 
@@ -251,7 +258,7 @@ def make_work(database: StateDatabase, plan: InventoryPlan, config: AppConfig) -
     antes disso deixa as marcas da rodada anterior como estão."""
 
     def work(context: JobContext) -> None:
-        if not _inventory_files(context, plan, database):
+        if not _inventory_files(context, plan, database, config):
             return
         library_paths = None
         if config.digikam.database.strip():

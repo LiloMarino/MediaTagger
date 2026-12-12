@@ -31,10 +31,10 @@ from ..inventory.models import (
     KeptDuplicate,
     LibraryHash,
 )
-from ..inventory.service import mark_moved, relative_to_inbox
+from ..inventory.service import mark_moved
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
-from ..mediafiles import MediaKind, media_kind
+from ..mediafiles import MediaKind, media_kind, relative_to_inbox
 from ..state import StateDatabase
 from ..trash.service import send_to_trash
 

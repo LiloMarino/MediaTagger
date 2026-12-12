@@ -14,9 +14,10 @@ from sqlalchemy.orm import Session
 
 from ..config import AppConfig
 from ..inventory.models import InventoryItem
-from ..inventory.service import mark_moved, relative_to_inbox
+from ..inventory.service import mark_moved
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal, JournalOperation, JournalRun, copy_atomically
+from ..mediafiles import relative_to_inbox
 from ..moves import Collision, collision_of, sha256_of
 from ..review.service import review_outcome
 from ..state import StateDatabase

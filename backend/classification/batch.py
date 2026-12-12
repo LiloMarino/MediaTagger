@@ -8,8 +8,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement
 
 from .. import llm
-from ..inventory.duplicates import marked_items
-from ..inventory.models import InventoryItem
+from ..inventory.cleanup import candidate_photos, not_marked_for_cleanup
 from ..jobs import JobContext
 
 # Quantas falhas seguidas do servidor (erro HTTP ou tempo esgotado) encerram o lote.
@@ -20,15 +19,9 @@ Clock = Callable[[], datetime]
 
 
 def eligible_photos() -> list[ColumnElement[bool]]:
-    """As fotos que o lote considera: presentes, lidas por inteiro, com hash de conteúdo e fora
-    das marcas de duplicata."""
-    return [
-        InventoryItem.kind == "photo",
-        InventoryItem.missing.is_(False),
-        InventoryItem.failure_reason.is_(None),
-        InventoryItem.content_hash.is_not(None),
-        InventoryItem.id.not_in(marked_items()),
-    ]
+    """As fotos que o lote considera: presentes, lidas por inteiro, com hash de conteúdo, fora das
+    marcas de duplicata e fora do descarte da Limpeza (a marcada espera a decisão de quem usa)."""
+    return [*candidate_photos(), not_marked_for_cleanup()]
 
 
 @dataclass(frozen=True)

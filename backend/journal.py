@@ -22,7 +22,7 @@ from .moves import COLLISION_REASONS, PART_SUFFIX, MoveResult, collision_of, mov
 from .state import Base, StateDatabase, UtcDateTime, utc_now
 
 # `restore` devolve mídias da lixeira ao lugar de origem; `empty_trash` apaga o que está nela.
-RunKind = Literal["move_duplicates", "apply", "undo", "restore", "empty_trash"]
+RunKind = Literal["move_duplicates", "cleanup", "apply", "undo", "restore", "empty_trash"]
 RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
 OperationStatus = Literal["pending", "done", "skipped", "failed"]
 # `sidecar_write` é a gravação de tags num sidecar: a origem e o destino são o próprio sidecar.

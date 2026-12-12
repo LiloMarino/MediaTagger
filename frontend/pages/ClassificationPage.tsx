@@ -1,6 +1,7 @@
 import { ClassificationSummaryCard } from '@/features/classification/ClassificationSummaryCard'
 import { EventsCard } from '@/features/classification/EventsCard'
 import { FailuresTable } from '@/features/classification/FailuresTable'
+import { PendingCleanupAlert } from '@/features/classification/PendingCleanupAlert'
 import { PendingDuplicatesAlert } from '@/features/classification/PendingDuplicatesAlert'
 import { StartClassificationCard } from '@/features/classification/StartClassificationCard'
 import { StopReasonAlert } from '@/features/classification/StopReasonAlert'
@@ -28,6 +29,11 @@ export function ClassificationPage() {
       {/* Duplicatas ainda na entrada */}
       {summary && summary.pending_duplicates > 0 && (
         <PendingDuplicatesAlert count={summary.pending_duplicates} />
+      )}
+
+      {/* Fotos marcadas na Limpeza */}
+      {summary && summary.pending_cleanup > 0 && (
+        <PendingCleanupAlert count={summary.pending_cleanup} />
       )}
 
       {/* Modelo e prompt em uso */}

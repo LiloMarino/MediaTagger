@@ -37,6 +37,14 @@ const FLOW_STEPS: FlowStep[] = [
           },
   },
   {
+    to: '/cleanup',
+    label: 'Limpeza',
+    count: (flow) => ({
+      value: formatNumber(flow.cleanup),
+      words: flow.cleanup === 1 ? ' marcada' : ' marcadas',
+    }),
+  },
+  {
     to: '/classification',
     label: 'Classificação',
     count: (flow) =>

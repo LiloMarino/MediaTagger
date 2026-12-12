@@ -5,6 +5,7 @@ import os
 import stat
 from collections.abc import Iterator
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 MediaKind = Literal["photo", "video", "other"]
@@ -41,6 +42,14 @@ class SourceFile:
     size: int
     mtime_ns: int
     kind: MediaKind
+
+
+def relative_to_inbox(path: str, inbox: str) -> str:
+    """O caminho a partir da pasta de entrada; fora dela, o caminho inteiro."""
+    try:
+        return str(Path(path).relative_to(os.path.normpath(inbox)))
+    except ValueError:
+        return path
 
 
 def media_kind(name: str) -> MediaKind:

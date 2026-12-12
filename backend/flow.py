@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from .api import get_database, get_jobs
 from .classification import service as classification
+from .cleanup.service import summarize as summarize_cleanup
 from .inventory import service as inventory
 from .jobs import JobRunner
 from .review import service as review
@@ -36,6 +37,8 @@ class FlowCounts(BaseModel):
     duplicates: int | None
     duplicates_exact: int | None
     duplicates_perceptual: int | None
+    # Limpeza: as fotos marcadas para descarte (decididas por quem usa ou sugeridas pelo app).
+    cleanup: int
     # Classificação: as fotos que esperam resposta e, com um lote rodando, o andamento dele.
     waiting: int
     classifying: FlowProgress | None
@@ -61,6 +64,7 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
     job = jobs.current()
     with database.session() as session:
         entry = inventory.summarize(session, running=job is not None and job.kind == "inventory")
+        cleaned = summarize_cleanup(session)
         classified = classification.summarize(session)
         reviewed = review.summarize(session)
         trashed = len(list_trash(session))
@@ -82,6 +86,7 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
         duplicates=None if exact is None or perceptual is None else exact + perceptual,
         duplicates_exact=exact,
         duplicates_perceptual=perceptual,
+        cleanup=cleaned.marked,
         waiting=classified.waiting,
         classifying=batch,
         eligible=classified.eligible,

@@ -1,6 +1,6 @@
 import { cn } from 'cn'
 import { FilmIcon, ImageOffIcon } from 'lucide-react'
-import { useState } from 'react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 
 import { PhotoMount } from '@/shared/components/ui/photo-mount'
 
@@ -12,8 +12,13 @@ type MediaThumbnailProps = {
   // A dica da legenda, para quando ela mostra só parte do que identifica a mídia.
   captionTitle?: string
   selected?: boolean
+  tone?: ComponentProps<typeof PhotoMount>['tone']
+  badge?: ReactNode
   className?: string
-}
+} & Omit<
+  ComponentProps<typeof PhotoMount>,
+  'children' | 'caption' | 'selected' | 'tone' | 'badge' | 'className'
+>
 
 // A miniatura de uma mídia na moldura, com a legenda embaixo; vídeo e miniatura que não carrega
 // mostram um marcador no lugar.
@@ -23,7 +28,10 @@ export function MediaThumbnail({
   caption,
   captionTitle,
   selected,
+  tone,
+  badge,
   className,
+  ...props
 }: MediaThumbnailProps) {
   const [failed, setFailed] = useState(false)
   const showImage = src !== null && !video && !failed
@@ -32,6 +40,9 @@ export function MediaThumbnail({
     <PhotoMount
       className={cn('w-32 shrink-0', className)}
       selected={selected}
+      tone={tone}
+      badge={badge}
+      {...props}
       caption={captionTitle ? <span title={captionTitle}>{caption}</span> : caption}
     >
       {showImage ? (

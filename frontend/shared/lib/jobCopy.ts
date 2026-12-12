@@ -56,6 +56,23 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
       'Parando: a mudança termina o arquivo em curso, e as marcadas que sobrarem seguem na prévia.',
     route: '/duplicates',
   },
+  cleanup_signals: {
+    title: 'Calculando os sinais da Limpeza',
+    shortName: 'Limpeza',
+    unit: 'foto',
+    running: 'O cálculo segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: o cálculo termina a foto em curso e pode ser retomado depois.',
+    route: '/cleanup',
+  },
+  cleanup: {
+    title: 'Descartando as fotos marcadas',
+    shortName: 'Limpeza',
+    unit: 'arquivo',
+    running: 'O descarte segue em segundo plano. Dá para sair desta tela.',
+    stopping:
+      'Parando: o descarte termina o arquivo em curso, e as marcadas que sobrarem seguem na prévia.',
+    route: '/cleanup',
+  },
   apply: {
     title: 'Aplicando a revisão',
     shortName: 'Aplicando',

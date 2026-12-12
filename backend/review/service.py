@@ -18,8 +18,8 @@ from ..classification.models import (
     ResultStatus,
 )
 from ..inventory.models import InventoryItem
-from ..inventory.service import relative_to_inbox
 from ..llm import MAX_EVENT_NAME_LENGTH
+from ..mediafiles import relative_to_inbox
 from ..state import StateDatabase
 from .models import EventReview, EventReviewState, PhotoReview
 

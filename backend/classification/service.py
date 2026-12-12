@@ -11,11 +11,12 @@ from sqlalchemy import ColumnElement, delete, exists, func, select
 from sqlalchemy.orm import Session
 
 from .. import llm
+from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
 from ..inventory.models import InventoryItem
-from ..inventory.service import relative_to_inbox
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
 from ..media import MediaError, prepare_image
+from ..mediafiles import relative_to_inbox
 from ..state import StateDatabase, utc_now
 from .batch import PHOTOS, BatchGuard, BatchLimits, Clock, eligible_photos
 from .events import EventsSettings, drop_event_failures, run_events_phase
@@ -40,6 +41,8 @@ class ClassificationSummary(BaseModel):
     failed: int
     # Fotos marcadas como duplicata e ainda na entrada: o lote as pula.
     pending_duplicates: int
+    # Fotos marcadas para descarte na Limpeza e ainda na entrada: o lote as pula até alguém decidir.
+    pending_cleanup: int
     # O trabalho de classificação mais recente, rodando ou terminado.
     last_job: JobInfo | None
 
@@ -286,6 +289,7 @@ def summarize(session: Session) -> ClassificationSummary:
         )
         or 0
     )
+    pending_cleanup = _count(session, *candidate_photos(), marked_for_cleanup())
     return ClassificationSummary(
         eligible=_count(session, *eligible),
         waiting=_count(session, *eligible, ~_answered()),
@@ -293,6 +297,7 @@ def summarize(session: Session) -> ClassificationSummary:
         none_of_these=count_status("none_of_these"),
         failed=count_status("failure"),
         pending_duplicates=pending_duplicates,
+        pending_cleanup=pending_cleanup,
         last_job=_last_job(session),
     )
 

@@ -19,6 +19,7 @@ import { UndoDialog } from './UndoDialog'
 
 const KIND_TITLE: Record<JournalRunInfo['kind'], string> = {
   move_duplicates: 'Mover duplicatas',
+  cleanup: 'Limpeza',
   apply: 'Aplicar a revisão',
   undo: 'Desfazer',
   restore: 'Restaurar da lixeira',
