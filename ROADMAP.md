@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-10):** Criado o roadmap inicial: medição do modelo (M1), fluxo da entrada para a Biblioteca (M2), vídeo (M3) e HD (M4).
+> **Última mudança (2026-12-12):** Registrado o retrabalho depois do primeiro uso: a identidade visual e o redesenho entram no M2 com 11 cards novos, o M3 vira a primeira versão (vídeo, executável mais leve, migrações num ponto só e o ensaio com o modelo real), e a D12 (lixeira do app) revê a D9.
 
 ## Glossário
 
@@ -16,8 +16,8 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25) | — | — | — |
-| **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39) | — | — | — |
+| **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -29,23 +29,38 @@
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
-| [**F23**](#f23) | Feature | Identidade visual e design system | M3 | — | — | — | 🔍 |
-| [**F24**](#f24) | Melhoria | Redesenho das telas | M3 | — | — | — | 🔍 |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | Médio | Bom | ⏳ |
+| [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
+| [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | Médio | Bom | ⏳ |
+| [**F27**](#f27) | Performance | Testes rápidos | M2 | — | Baixo | Bom | ⏳ |
+| [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
+| [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | Baixo | Excelente | ⏳ |
+| [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
+| [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | Médio | Bom | ⏳ |
+| [**F32**](#f32) | Feature | Lixeira do app | M2 | — | Médio | Bom | ⏳ |
+| [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | Médio | Bom | ⏳ |
+| [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | Médio | Bom | ⏳ |
+| [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
+| [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | Baixo | Excelente | ⏳ |
+| [**F37**](#f37) | Performance | Executável mais leve | M3 | — | Baixo | Bom | ⏳ |
+| [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | Baixo | Médio | ⏳ |
+| [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (24 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (25 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D1** | — | Escopo: foto e vídeo, num projeto só | — | [F14](#f14), [F15](#f15), [F18](#f18) | — | — | ✅ |
 | **D2** | — | Integração com o digiKam: sidecar antes do primeiro scan, banco só lido | — | [F2](#f2), [F12](#f12), [F13](#f13), [F21](#f21) | — | — | ✅ |
 | **D3** | — | Formato do sidecar | — | [F1](#f1), [F10](#f10), [F11](#f11), [F12](#f12), [F14](#f14) | — | — | ✅ |
-| **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21) | — | — | ✅ |
-| **D5** | — | Eventos: agrupados pelo tempo e nomeados pelo tipo | — | [F8](#f8) | — | — | ✅ |
-| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25) | — | — | ✅ |
-| **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
-| **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4) | — | — | ✅ |
-| **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | ✅ |
+| **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21), [F35](#f35) | — | — | ✅ |
+| **D5** | — | Eventos: grupos pelo tempo, classificados com o contexto do acervo | — | [F8](#f8), [F14](#f14), [F35](#f35) | — | — | ✅ |
+| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25), [F26](#f26) | — | — | ✅ |
+| **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22), [F28](#f28), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F38](#f38) | — | — | ✅ |
+| **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39) | — | — | ✅ |
+| **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
+| **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -73,8 +88,18 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F23**](#f23) | Feature | Identidade visual e design system | M3 · 1º | 1 | — | — | 🔍 |
-| [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 3º | 0 | Médio | Bom | ⏳ |
+| [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 · 13º | 0 | Médio | Bom | ⏳ |
+| [**F27**](#f27) | Performance | Testes rápidos | M2 · 14º | 0 | Baixo | Bom | ⏳ |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 1 | Médio | Bom | ⏳ |
+| [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
+| [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 · 17º | 2 | Baixo | Excelente | ⏳ |
+| [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
+| [**F32**](#f32) | Feature | Lixeira do app | M2 · 20º | 2 | Médio | Bom | ⏳ |
+| [**F36**](#f36) | Correção | Correções da Revisão | M2 · 24º | 0 | Baixo | Excelente | ⏳ |
+| [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 1º | 0 | Médio | Bom | ⏳ |
+| [**F37**](#f37) | Performance | Executável mais leve | M3 · 2º | 0 | Baixo | Bom | ⏳ |
+| [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 · 3º | 0 | Baixo | Médio | ⏳ |
+| [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 4º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 
@@ -103,7 +128,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 11/12 concluídos
+> **Progresso:** 11/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -119,20 +144,34 @@
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | — | ✅ Concluído |
 | 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ✅ Concluído |
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
+| 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ⏳ Pendente |
+| 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ⏳ Pendente |
+| 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ⏳ Pendente |
+| 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
+| 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ⏳ Pendente |
+| 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | [F28](#f28), [F29](#f29) | ⏳ Pendente |
+| 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ⏳ Pendente |
+| 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ⏳ Pendente |
+| 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | [F32](#f32) | ⏳ Pendente |
+| 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | [F32](#f32) | ⏳ Pendente |
+| 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | [F30](#f30) | ⏳ Pendente |
+| 24 | [**F36**](#f36) | Correção | Correções da Revisão | — | ⏳ Pendente |
+| 25 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | [F23](#f23) | ⏳ Pendente |
 
-### M3 — Vídeo
+### M3 — Primeira versão
 
-> **Objetivo:** Os vídeos do celular passam pelo mesmo fluxo das fotos.
+> **Objetivo:** A primeira versão sai com foto e vídeo, num executável enxuto e ensaiada de ponta a ponta com o modelo real.
 >
 > **Serve:** N1
 >
-> **Progresso:** 0/3 concluídos
+> **Progresso:** 0/4 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F23**](#f23) | Feature | Identidade visual e design system | — | 🔍 Em avaliação |
-| 2 | [**F24**](#f24) | Melhoria | Redesenho das telas | [F23](#f23) | 🔍 Em avaliação |
-| 3 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | [F7](#f7), [F10](#f10) | ⏳ Pendente |
+| 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | [F7](#f7), [F10](#f10) | ⏳ Pendente |
+| 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ⏳ Pendente |
+| 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ⏳ Pendente |
+| 4 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
 
 ### M4 — HD
 
@@ -163,17 +202,165 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
-| **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
+| **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
+| **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 | — | Médio | Médio | Alto | Bom |
+| **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
+| **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 | — | Médio | Baixo | Médio | Bom |
+| **F27** | Performance | Testes rápidos | — | — | M2 | — | Baixo | Baixo | Médio | Bom |
+| **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
+| **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 | — | Baixo | Baixo | Médio | Excelente |
+| **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
+| **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 | — | Médio | Médio | Alto | Bom |
+| **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 | — | Médio | Médio | Alto | Bom |
+| **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 | [F32](#f32) | Médio | Baixo | Alto | Bom |
+| **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 | [F32](#f32) | Médio | Médio | Alto | Bom |
+| **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
+| **F36** | Correção | Correções da Revisão | N1 | — | M2 | — | Baixo | Baixo | Alto | Excelente |
+| **F37** | Performance | Executável mais leve | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
+| **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 | — | Baixo | Médio | Baixo | Médio |
+| **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f14"></a>
-**F14 — Vídeo.** O inventário (F5) passa a tratar vídeo: a data vem do `creation_time` do contêiner, lido pelo `ffprobe`, e a miniatura é um quadro do meio. Para classificar, o `ffmpeg` extrai 6 quadros espalhados pela duração e os junta num mosaico 3×2, que vai ao modelo como uma imagem só, na mesma chamada da F3, com a instrução de que é um vídeo. A revisão mostra o mosaico, e o sidecar segue a D3 (`video.mp4.xmp`). Vídeo está no escopo pela D1. Gatilho: com o M2 pronto e vídeos parados na entrada.
+**F14 — Vídeo.** O inventário (F5) passa a tratar vídeo: a data vem do `creation_time` do contêiner, lido pelo `ffprobe`, e a miniatura é um quadro do meio. Na classificação por grupo (F35), o vídeo entra no mosaico do grupo pelo quadro do meio; um vídeo sozinho no grupo vai num mosaico 3×2 de 6 quadros espalhados pela duração, extraídos pelo `ffmpeg`, com a instrução de que é um vídeo. A Limpeza e a Revisão mostram a miniatura com a duração, e o sidecar segue a D3 (`video.mp4.xmp`). As duplicatas de vídeo já saem pela F6, pelo hash dos pacotes de cada stream. Vídeo está no escopo pela D1. Gatilho: abre a primeira versão, com o retrabalho do M2 pronto.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
+
+<a id="f23"></a>
+**F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes das telas novas do retrabalho, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento e o modo como as fotos aparecem (a grade, a miniatura, a seleção). O ícone fica o da F25, a tag do Lucide branca num quadrado escuro, e a paleta parte dele. O processo segue a skill design-canvas, com a impeccable desenhando: a crítica das telas de hoje e duas variantes de identidade aplicadas à Revisão e ao Início, lado a lado com o "Hoje", sobre fotos sintéticas; quem usa escolhe uma. A escolhida vira um `DESIGN.md` na raiz, tokens do Tailwind (cores, fontes, raios, espaçamentos) e variantes dos componentes em `shared/components/ui/`; o design system estende o shadcn em vez de trocar de biblioteca, e as telas de hoje passam para os tokens sem mudar de forma. Gatilho: logo depois dos testes rápidos (F27); as telas novas do retrabalho já nascem nele.
+
+<a id="f24"></a>
+**F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
+
+<a id="f26"></a>
+**F26 — Estrutura em `backend/` e `frontend/`, com os comandos na raiz.** O que muda por dentro:
+
+- o pacote Python sai de `src/mediatagger/` para `backend/`, com um `main.py` na raiz que abre o app; os imports passam de `mediatagger.` para `backend.` num comando só sobre a lista de arquivos, e o `pyproject.toml`, o `alembic.ini`, o `.spec` do PyInstaller e o workflow de release seguem o caminho novo;
+- o `web/` vira `frontend/`, sem a pasta `src/`, com o código em `features/` (uma pasta por etapa: entrada, duplicatas, classificação, revisão, aplicar, histórico, configuração, diagnóstico), `pages/` (as rotas, finas, que montam as features), `layouts/` (o `AppLayout`) e `shared/` (os componentes do shadcn em `shared/components/ui/`, os utilitários e o cliente da API); cada arquivo vai para o ancestral comum mais baixo de quem o usa;
+- o gerenciador do frontend passa de npm para pnpm, e o formatador `oxfmt` entra ao lado do `oxlint`;
+- um `package.json` na raiz junta os comandos: `pnpm setup` (instala o Python e o frontend), `pnpm dev` (o servidor em modo dev na porta 8765 e o Vite, juntos, pelo `concurrently`: o app abre no navegador e recarrega ao salvar), `pnpm check` (ruff, pyright, oxlint, oxfmt, tsc e a checagem do schema da API), `pnpm test` e `pnpm build` (o frontend e o executável).
+
+O que não muda por fora: as rotas, as telas, a configuração e o estado de quem usa. O CLAUDE.md, o README, o guia e a D6 passam a citar os caminhos e os comandos novos. Conferência: `pnpm check`, `pnpm test` e `pnpm build` verdes, o executável abre a janela, e `git log --follow` acha a história de um arquivo movido (os arquivos andam com `git mv`, num commit sem mudança de conteúdo, antes dos ajustes). Gatilho: é o primeiro do retrabalho, porque todo card seguinte mexe nos arquivos que ele move.
+
+<a id="f27"></a>
+**F27 — Testes rápidos.** Hoje a suíte tem 626 testes e leva 137 s no relógio de parede (`uv run pytest`, na máquina de desenvolvimento), num núcleo só do processador. Para onde vai o tempo, pelo `--durations`:
+
+- ~32 s na preparação: cada teste cria o banco de estado rodando as migrações do zero (até 0,36 s cada);
+- ~30 s nos testes da janela e de imagem; os da janela sobem um servidor de verdade (~3 s cada);
+- 8 s num teste só, o da calibração do limite de semelhança das duplicatas;
+- ~1 s em cada teste que usa o exiftool, que abre um processo novo a cada vez.
+
+O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist` (`-n auto`), já que o `tmp_path`, o `APPDATA` e o `LOCALAPPDATA` são isolados por teste; migrar o banco uma vez por sessão e copiar o arquivo para cada teste; um processo do exiftool por worker, compartilhado entre os testes; e imagens menores nos testes de semelhança, mantendo o que cada um prova. Como medir: `pnpm test` três vezes com a máquina parada, a mediana do relógio de parede, antes e depois de cada passo; a saída não muda (o mesmo número de testes, todos passando). A execução segue a skill performance-tuning. **Aceite:** a suíte inteira roda em menos de 30 s, na mediana de três rodadas. Gatilho: logo depois da reorganização (F26), antes dos cards que acrescentam testes.
+
+<a id="f28"></a>
+**F28 — Menu pelo fluxo e configuração na tela de cada etapa.** Hoje o menu lista as telas fora da ordem de uso, com Testar e Avaliação no meio das etapas do dia a dia, e todo ajuste mora numa tela de Configuração só, com um botão de salvar: quem quer mudar a tolerância das duplicatas sai da tela de Duplicatas para achar o campo. No uso, isso perdeu quem chegava e obrigou a ir e voltar. O que muda:
+
+- o menu segue o fluxo, Entrada → Duplicatas → Classificação → Revisão → Aplicar, com Histórico e Configuração à parte, no rodapé do menu; Limpeza e Lixeira entram com os cards delas (F34, F32);
+- a Classificação ganha abas: "Lote" (a de hoje), "Uma foto" (o Testar de hoje) e "Medir acerto" (a Avaliação de hoje);
+- cada ajuste vai para a tela da etapa que ele afeta: a tolerância das duplicatas na Duplicatas; o limite de mídias e o horário de parar na aba Lote; o servidor do modelo, o modelo, o prompt e o tamanho da imagem num "Avançado" da Classificação; a pasta de entrada e a Biblioteca na Entrada; e o banco do digiKam na Configuração, que fica com o que não é de etapa nenhuma;
+- tudo salva sozinho: cada campo grava no `config.toml` quando muda (o texto, ao parar de digitar), por uma rota que recebe só a chave mudada e valida como hoje, e a tela mostra "Salvo" ao lado; um valor inválido fica marcado no campo e não é gravado.
+
+O `config.toml` e as chaves continuam os mesmos (D7). Gatilho: depois da F23, para as telas mudarem uma vez só.
+
+<a id="f29"></a>
+**F29 — O modelo carregado no servidor, e a imagem a 1024 px.** Hoje a Configuração pede o modelo numa lista com tudo o que o servidor conhece, inclusive os modelos baixados e não carregados. Com o carregamento sob demanda do LM Studio, ligado por padrão, pedir um modelo não carregado carrega esse modelo: a primeira foto espera o carregamento, e o modelo que estava na memória pode sair. E a imagem vai reduzida a 768 px no lado maior, abaixo do que os modelos de visão desse porte usam (perto de 1024 px, D8). O que muda:
+
+- o app pergunta ao servidor qual modelo está carregado: no LM Studio, `GET /api/v0/models` traz o campo `state` (`loaded` ou `not-loaded`); nos servidores sem esse campo (Ollama, `llama-server`), vale o primeiro modelo de `/v1/models`;
+- a chave `model.name` vazia passa a significar "o carregado", e esse é o padrão; fixar outro modelo fica no "Avançado" da Classificação, com o aviso de que ele vai ser carregado na primeira chamada;
+- a Classificação e o Diagnóstico mostram o modelo em uso e de onde ele vem ("carregado no servidor" ou "fixado");
+- o padrão do lado maior passa a 1024 px, e a configuração salva com o padrão antigo (768) passa para o novo; um valor escolhido por quem usa fica como está.
+
+Cada rodada do Medir acerto continua guardando o nome do modelo usado. Gatilho: antes do assistente de primeiro uso (F30), que mostra o modelo.
+
+<a id="f30"></a>
+**F30 — Assistente de primeiro uso.** Hoje, quem abre o app pela primeira vez cai no Diagnóstico, com a lista do que falta, e na Configuração, com todos os campos de uma vez. Com o assistente, a primeira abertura (sem `config.toml`, ou com algum pré-requisito faltando) passa por quatro passos, um por tela, com voltar e avançar:
+
+1. **O modelo:** confere se o servidor do modelo responde e qual modelo está carregado (F29); se nada responde, mostra como abrir o LM Studio e carregar um modelo de visão, com um "Testar de novo";
+2. **O digiKam:** acha o banco e as raízes da coleção no `digikamrc`, como a Configuração já faz, e confere as opções de sidecar da D3;
+3. **As pastas:** a pasta de entrada e a Biblioteca, no campo de caminho com o navegador de pastas que já existe;
+4. **As primeiras fotos:** conta as mídias da entrada e oferece rodar a Entrada.
+
+Cada passo grava a sua parte da configuração ao avançar, pelo salvamento automático da F28. O exiftool e o ffmpeg só aparecem no assistente quando faltam, o que acontece rodando pelo código: o executável leva os dois. Ao terminar, o app abre no Início, e o Diagnóstico continua acessível pela Configuração. Gatilho: depois do menu pelo fluxo (F28) e do modelo carregado (F29).
+
+<a id="f31"></a>
+**F31 — Painel de tarefas, com fila e tempo restante.** Hoje cada tela mostra só o progresso do trabalho dela, e pedir um segundo trabalho com outro em andamento é recusado. Com o painel:
+
+- uma alça fixa na borda direita, em todas as telas, mostra quantas tarefas há e a barra da que está rodando; clicada, abre um painel lateral com a fila, como os downloads do navegador;
+- cada tarefa mostra o nome, a barra de progresso (feitos de total), o tempo restante e os botões de parar e de retomar; a que terminou fica na lista com o resultado e um link para a tela dela;
+- o tempo restante é a média por item na execução atual vezes o que falta ("~12 min, 3,2 s por foto"), e aparece depois dos primeiros itens; numa retomada, a média recomeça;
+- o executor (`jobs.py`) ganha a fila, em memória: um trabalho pedido com outro em andamento entra na fila e espera a vez (D7); fechar a janela com trabalho em andamento ou na fila pede confirmação, e confirmado, tudo para;
+- todo trabalho longo para e retoma de onde parou: o inventário, as duplicatas, a classificação, a avaliação, a gravação, a mudança para a Biblioteca e, quando existir, a Limpeza.
+
+O limite de mídias e o horário de parar da classificação continuam, e a tarefa parada por eles mostra o motivo no painel. Gatilho: depois do menu pelo fluxo (F28).
+
+<a id="f32"></a>
+**F32 — Lixeira do app.** O que sai do fluxo passa a ir para uma lixeira do próprio app (D12), no lugar das pastas de rejeitadas e de duplicatas. O mecanismo:
+
+- `trash.py` move um arquivo para a pasta da lixeira, dentro da pasta de dados do app (`trash/<execução>/<caminho relativo>`), com o sidecar junto quando houver, pelo mesmo `moves.py` da F22 (entre discos, copia, confere o hash e só então remove a origem) e com cada operação no diário antes de acontecer;
+- a tela Lixeira, no rodapé do menu, lista o que está lá agrupado pela execução que mandou (duplicatas, Limpeza, Revisão), com a miniatura, o caminho de origem e a data; dá para restaurar uma mídia ou uma execução inteira, e o Histórico desfaz como hoje;
+- "Esvaziar lixeira" mostra antes quantos arquivos e quantos GB, pede confirmação e apaga; a operação entra no diário, e as execuções cujos arquivos foram apagados perdem o desfazer no Histórico, com o motivo;
+- as chaves `paths.duplicates` e `paths.rejected` saem da configuração, e uma configuração antiga que ainda as tem abre normalmente (as chaves são ignoradas); o que já foi para a pasta de duplicatas continua lá, e o Histórico desfaz como antes;
+- limpar o banco de estado não apaga a lixeira.
+
+**Aceite:** num lote sintético, mandar três mídias para a lixeira e desfazer devolve cada uma ao caminho original com o mesmo hash; esvaziar remove os arquivos, e o Histórico deixa de oferecer o desfazer daquela execução. Gatilho: antes das duplicatas (F33) e da Limpeza (F34), que mandam para ela.
+
+<a id="f33"></a>
+**F33 — Duplicatas como no digiKam.** Hoje a Entrada detecta as duplicatas e a tela Duplicatas leva as marcadas para a pasta de duplicatas; a tolerância do pHash mora na Configuração. No uso, detectar pareceu já decidir o destino dos arquivos, e ajustar a tolerância obrigava a sair da tela. O que muda, seguindo a busca de duplicatas do digiKam:
+
+- detectar só marca: nenhum arquivo se mexe até quem usa pedir;
+- a tela mostra grupos, e não pares: cada grupo tem a cópia de referência (a que fica) e as outras, com a miniatura, o caminho, a resolução, o tamanho, a data e a semelhança em % (100% é idêntica; na perceptual, `100 × (1 − distância/64)`, pela distância de Hamming do pHash);
+- qual cópia fica: a da Biblioteca, quando há; entre cópias da entrada, a de maior resolução, depois o arquivo maior, depois a mais antiga, como o critério "mais antiga ou maior" do digiKam; quem usa pode trocar a referência de um grupo;
+- a tolerância fica na própria tela, com um "Buscar de novo" que refaz só a comparação, com os hashes que já estão no cache;
+- "Tirar as cópias" manda as que não são referência para a lixeira (F32), com prévia (D7) e desfazer; as exatas vêm marcadas e as perceptuais, desmarcadas, como hoje;
+- a cópia que fica desmarcada segue o fluxo comum.
+
+Gatilho: depois da lixeira (F32).
+
+<a id="f34"></a>
+**F34 — Limpeza.** Uma etapa nova entre Duplicatas e Classificação, para tirar da entrada o que não vai para o acervo antes de gastar o modelo com isso: prints de tela, memes, fotos tremidas, fotos de documento. A tela mostra a entrada numa grade por dia, com atalhos de teclado como as bandeiras do digiKam: setas para andar, `X` para descartar, `P` para manter, espaço para ampliar e Shift para escolher várias. O app deixa pré-marcados para descarte:
+
+- os prints de tela, pelo nome do arquivo (`Screenshot_*`, `Captura de tela*`), pela pasta de origem (`Screenshots`) ou pela falta de dados de câmera no EXIF;
+- as fotos tremidas, pela variância do laplaciano da miniatura em tons de cinza, calculada com numpy: quanto mais borrada a foto, menos bordas ela tem e menor a variância; o limite é calibrado em pares sintéticos de foto nítida e borrada.
+
+A pré-marcação é só sugestão: nada sai sem quem usa confirmar. "Descartar marcadas" manda as marcadas para a lixeira (F32), com prévia (D7) e desfazer, e a mídia mantida segue para a Classificação. A grade usa as miniaturas da F5 e carrega um dia por vez, sob demanda. Gatilho: depois da lixeira (F32).
+
+<a id="f35"></a>
+**F35 — Classificação por grupo com o contexto do acervo.** Hoje cada foto recebe até 3 tags, escolhidas foto a foto, e os eventos são uma fase separada no fim do lote, com o intervalo, o mínimo de fotos e o ramo de eventos na Configuração. No uso, saíram tags genéricas e repetidas, a tag-pai ao lado da filha (`Evento` junto de `Evento/Natal`), nenhuma tag nova, e parâmetros que quem usa não sabe ajustar. O que muda, pela D4 e pela D5:
+
+- **as tags sugeríveis** passam a ser as folhas e as tags já dadas direto a alguma mídia: a leitura do banco (F2) passa a contar o uso de cada tag;
+- **os grupos:** a entrada inteira, menos as duplicatas, vira grupos pelo tempo, com o intervalo como constante interna; uma mídia isolada é um grupo de uma;
+- **o ramo de eventos** é deduzido da Biblioteca: o ramo cujas tags têm as mídias concentradas em menos dias; o assistente de primeiro uso (F30) ganha um passo para confirmar;
+- **o calendário:** para cada grupo, as tags de evento da Biblioteca dadas a mídias perto do mesmo dia do ano em outros anos (7 dias para cada lado, para começar), com quantas mídias e em que anos;
+- **a chamada:** cada chamada leva um mosaico numerado de até 9 mídias do grupo (um grupo maior vira várias chamadas, e toda mídia aparece em um mosaico), a data, o calendário e o enum da D4; a resposta traz a tag do grupo (ou "novo", com o ramo e um nome sugerido, ou "nenhuma destas") e, pelo número no mosaico, a tag de conteúdo de cada mídia que destoa; num grupo de várias chamadas, a tag do grupo é a mais votada;
+- **a Revisão** mostra a tag do grupo no cabeçalho dele, com aprovar o grupo; o grupo "novo" pede o nome da filha já no ramo certo (`Evento/Aniversário …`); as tags de conteúdo aparecem na miniatura;
+- **o Medir acerto** passa a sortear grupos da Biblioteca, roda a mesma chamada sem mostrar as tags e conta, por mídia, quantas saíram com a tag certa, ao lado do teto do agrupamento (o acerto se o modelo sempre acertasse a tag mais comum do grupo), sempre com o tamanho da amostra;
+- saem da Configuração o intervalo, o mínimo de fotos e o ramo de eventos, e a fase de eventos separada se funde na chamada por grupo.
+
+O desenho fecha medindo variantes no Medir acerto, com o modelo real no LM Studio, lendo só tags e números: 4 ou 9 mídias por mosaico, e com ou sem o calendário. Ganha a que acerta mais mídias; no empate, a de menos chamadas. As respostas por foto já gravadas ficam no estado, e a classificação por grupo refaz a entrada; como cada chamada cobre várias mídias, refazer custa uma fração do lote por foto. Gatilho: depois da Limpeza (F34), com a entrada já sem o que não vai para o acervo.
+
+<a id="f36"></a>
+**F36 — Correções da Revisão.** Lote dos consertos que o uso da tela Revisão mostrou, cada um com um teste que reproduz o defeito antes da correção:
+
+- **trocar as tags não tem volta:** depois de trocar as tags de várias fotos, não há como desfazer; a ação passa a mostrar um aviso com "Desfazer", que devolve ao rascunho as tags de antes, guardadas pela última ação;
+- **"Tirar tag" não funciona:** o diálogo oferece a árvore inteira do digiKam, e não as tags que as fotos escolhidas têm, então tirar uma tag que nenhuma delas tem passa sem efeito e sem aviso; o diálogo passa a listar só as tags presentes na seleção, com quantas fotos têm cada uma;
+- **o X das tags escolhidas é grande demais:** o botão de tirar cada tag do diálogo usa o ícone sem tamanho definido; o `Badge` do design system ganha uma variante com o botão de remover no tamanho certo;
+- **os botões não seguem o contexto:** a barra do grupo mostra sempre as mesmas ações, inclusive as que não valem para o que está escolhido (aprovar um grupo já aprovado, tirar tag de fotos sem tag); passa a mostrar só as que valem;
+- **a busca de tag:** o seletor com busca passa a mostrar o caminho inteiro da tag (`Evento/Natal`), com o ramo como cabeçalho de cada bloco da lista, o filtro enquanto se digita e a navegação pelo teclado, no `Combobox` do `@base-ui/react` que já está em `shared/components/ui/`.
+
+Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação por grupo (F35), que muda o que a Revisão mostra.
+
+<a id="f37"></a>
+**F37 — Executável mais leve.** Hoje a pasta do executável ocupa uns 294 MB, e os maiores pedaços são o FFmpeg (95 MB), o ExifTool (39 MB), o scipy (67 MB), o libx265 do HEIC (22 MB) e o numpy (21 MB). O FFmpeg e o ExifTool continuam dentro, para o app funcionar ao abrir. O scipy entra só porque o pHash do `imagehash` usa a transformada do cosseno (DCT) dele: o pHash passa a ser calculado com numpy, com a DCT 2D de 32×32 feita como duas multiplicações por uma matriz fixa, e o `imagehash` sai das dependências, levando junto o PyWavelets. Antes da troca, o hash novo é conferido contra o do `imagehash` num conjunto de imagens sintéticas, para os hashes que já estão no cache continuarem valendo. Depois, o `.spec` exclui os módulos que o app não usa (o `tkinter` e os testes das bibliotecas), cada exclusão conferida com o executável abrindo e rodando o Diagnóstico. Como medir: o tamanho da pasta do executável e do `.zip` da release, antes e depois. A execução segue a skill performance-tuning. **Aceite:** a pasta do executável fica pelo menos 60 MB menor, e o pHash novo bate bit a bit com o do `imagehash` em todas as imagens do conjunto. Gatilho: depois do vídeo (F14), com as dependências da versão fechadas.
+
+<a id="f38"></a>
+**F38 — Migrações num ponto de partida só.** Hoje o banco de estado nasce rodando as migrações do Alembic em sequência, da `0001` até a cabeça, e o retrabalho ainda acrescenta algumas. Antes da primeira versão, elas viram uma migração só, que cria direto o esquema da cabeça. O que muda por dentro: uma revision nova, com outro id, cria todas as tabelas, e as antigas saem do pacote. O banco de quem já usa o app, que está na cabeça antiga, é reconhecido na abertura: o `alembic_version` com a revision da cabeça antiga passa a apontar para a nova, sem tocar nas tabelas, porque o esquema é o mesmo. Um banco numa revision mais velha é recusado com uma mensagem que pede para abrir antes a versão anterior do app; esse caso só existe no desenvolvimento, e o banco de quem testou o retrabalho chega à cabeça antiga abrindo o app uma vez antes da troca. O que não muda por fora: o esquema, os dados e o comportamento. Conferência: um teste compara o esquema criado pela migração nova com o criado pela sequência antiga (tabelas, colunas, tipos, índices e chaves, pelo `inspect` do SQLAlchemy), e outro abre um banco na cabeça antiga, com dados, e confere que ele sobe sem perder nada; o banco real de quem usa é ensaiado numa cópia. Gatilho: depois do executável mais leve (F37), com o esquema da versão fechado.
+
+<a id="f39"></a>
+**F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
 
 ---
 
@@ -184,8 +371,6 @@
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D10, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
 | **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
-| **F23** | Feature | Identidade visual e design system | N1 | D6 | M3 | — | a identidade em si: tom, paleta, tipografia e ícone, escolhidos entre variantes |
-| **F24** | Melhoria | Redesenho das telas | N1 | D6 | M3 | [F23](#f23) | a forma de cada tela, depois da identidade |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
@@ -195,12 +380,6 @@
 
 <a id="f21"></a>
 **F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
-
-<a id="f23"></a>
-**F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes de redesenhar as telas, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento, o ícone e o modo como as fotos aparecem. Tudo isso fica registrado num `DESIGN.md` e vira tokens do Tailwind e variantes dos componentes em `components/ui/`. O design system estende o shadcn em vez de trocar de biblioteca. O processo segue a skill impeccable: crítica das telas de hoje, variantes lado a lado com o "Hoje" e a escolha de quem usa. Gatilho: com o M2 pronto, antes de qualquer tela nova do M3.
-
-<a id="f24"></a>
-**F24 — Redesenho das telas.** Com a identidade da F23 pronta, cada tela é redesenhada sobre o design system novo: Início, Entrada, Duplicatas, Classificação, Revisão, Aplicar, Histórico, Configuração, Diagnóstico, Testar e Avaliação. A Revisão é a que mais pede: é onde se passa mais tempo, com milhares de fotos em grade. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois da F23.
 
 ---
 

@@ -4,7 +4,7 @@ Companion: [ROADMAP.md](ROADMAP.md), o kanban dos itens (`F#`) e o plano dos mar
 
 Este documento guarda o porquê: as necessidades (`N#`), o que se quer poder fazer, ver ou saber, e as decisões transversais (`D#`), que valem para o projeto inteiro e condicionam itens. Criar ou mudar um `N#`/`D#` aqui é espelhado no Glossário do ROADMAP na mesma mudança.
 
-**Última mudança (2026-12-10):** criada a N3, o uso sem o digiKam como fluxo alternativo, e o Contexto passou a dizer qual etapa do digiKam o MediaTagger assume.
+**Última mudança (2026-12-12):** a D9 foi revista pela D12 (a lixeira do app no lugar das pastas de rejeitadas e de duplicatas), e a D4, a D5, a D7 e a D8 passaram a descrever a classificação por grupo com o contexto do acervo, a fila de trabalhos e a configuração na tela de cada etapa.
 
 ## Contexto
 
@@ -69,16 +69,22 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 ### D4 — Taxonomia: a árvore do digiKam é a lista fechada
 **Status:** ✅ Decidida
 
-**Decisão:** As tags que o modelo pode sugerir são as da árvore que já existe no digiKam, menos as de pessoas e as internas do próprio digiKam. O modelo responde por structured output, com um enum fechado dessas tags mais a saída "nenhuma destas". Tag nova só nasce depois de aprovada na revisão.
-**Por quê:** Escolher de uma lista é bem mais fácil para um modelo pequeno do que inventar um nome, e a lista que importa já existe: é a que o acervo usa. A saída "nenhuma destas" evita forçar uma mídia numa tag errada; ela vai para a revisão. As pessoas ficam com o reconhecimento facial do digiKam, que faz isso melhor.
+**Decisão:** As tags que o modelo pode sugerir saem da árvore que já existe no digiKam, menos as de pessoas, as internas do próprio digiKam e as tags-pai que só organizam as filhas: entra a tag que é folha ou que já foi dada direto a alguma mídia. O modelo responde por structured output, com um enum fechado dessas tags mais duas saídas: "nenhuma destas" e "novo", que propõe uma tag filha de um ramo da lista. A tag nova só nasce quando a revisão aprova o nome dela.
+**Por quê:** Escolher de uma lista é bem mais fácil para um modelo pequeno do que inventar um nome, e a lista que importa já existe: é a que o acervo usa. Uma tag-pai que nunca recebe mídia direto (`Evento`, que só agrupa `Evento/Natal` e `Evento/Aniversário`) é pasta, não rótulo, e sugeri-la junto com a filha repete a mesma informação. A saída "nenhuma destas" evita forçar uma mídia numa tag errada. A saída "novo" cobre o tipo que o acervo ainda não tem sem deixar o modelo inventar um nome solto: ele escolhe o ramo, e quem usa dá o nome. As pessoas ficam com o reconhecimento facial do digiKam, que faz isso melhor.
 **Consequências:** A árvore é lida do banco a cada execução (F2), então uma tag criada no digiKam entra na lista sem configuração. Se a árvore crescer a ponto de pesar no contexto do modelo, a pergunta pode ser dividida por ramo.
 
-### D5 — Eventos: agrupados pelo tempo e nomeados pelo tipo
+### D5 — Eventos: grupos pelo tempo, classificados com o contexto do acervo
 **Status:** ✅ Decidida
 
-**Decisão:** Mídia tirada em sequência, sem um intervalo grande entre uma e outra, forma um evento. O evento é nomeado pelo **tipo**, sem ano (`Evento/Natal`, não `Natal 2025`): o ano já está na data da mídia. Um tipo que ainda não existe vira tag nova no ramo de eventos, com o nome aprovado na revisão.
-**Por quê:** A data diz quando foi; a tag diz o que foi. Pôr o ano na tag cria uma tag por ano para o mesmo tipo de evento, e "todos os Natais" deixa de ser uma busca só. Agrupar pelo tempo não precisa de modelo e acerta a maior parte dos casos de celular.
-**Consequências:** O limite do intervalo é um parâmetro da F8, ajustado nos dados reais, e o ramo de eventos da árvore é escolhido na configuração.
+**Decisão:**
+
+- A entrada inteira vira grupos pelo tempo: um intervalo grande entre duas mídias começa um grupo novo, e uma mídia isolada é um grupo de uma. O intervalo é um valor interno do app, e não há mínimo de mídias por grupo.
+- O grupo é a unidade da classificação. O modelo recebe um mosaico das mídias do grupo, a data e o calendário tirado da Biblioteca (as tags de evento que caíram perto desse dia em outros anos) e devolve uma tag para o grupo inteiro. Por mídia, entra só uma tag de conteúdo, quando a mídia destoa do grupo.
+- O evento é nomeado pelo **tipo**, sem ano (`Evento/Natal`, não `Natal 2025`): o ano já está na data da mídia.
+- O ramo de eventos é deduzido da Biblioteca (o ramo cujas tags se concentram em poucos dias) e confirmado por quem usa no primeiro uso. O tipo que ainda não existe vira tag nova nesse ramo, pela saída "novo" da D4.
+
+**Por quê:** A data diz quando foi; a tag diz o que foi. Pôr o ano na tag cria uma tag por ano para o mesmo tipo de evento, e "todos os Natais" deixa de ser uma busca só. Num acervo de celular rotulado à mão, quase toda mídia tem uma tag só, e as mídias do mesmo dia costumam dividir a mesma tag: dar a cada grupo pelo tempo a tag mais comum entre as mídias dele acerta a grande maioria, e esse acerto quase não muda com o intervalo, de 15 minutos a 12 horas. Por isso o intervalo dispensa ajuste, e o trabalho do modelo passa a ser acertar a tag do grupo. O mosaico mostra o grupo de uma vez; a data e o calendário resolvem o que a imagem sozinha não resolve (um bolo perto do mesmo dia de outros anos é o aniversário de sempre). Três tags por foto, escolhidas foto a foto, davam rótulos genéricos e repetidos.
+**Consequências:** A Avaliação (F4) passa a medir o acerto por grupo, contra o teto do agrupamento (o acerto se o modelo sempre acertasse a tag do grupo), e o peso do calendário no pedido sai dessa medição. Saem da configuração o intervalo, o mínimo de fotos e o ramo de eventos.
 
 ### D6 — App local: interface web numa janela própria
 **Status:** ✅ Decidida
@@ -92,23 +98,23 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 
 **Decisão:**
 
-- Trabalho longo (avaliação, inventário, classificação, gravação, mudança de pasta) roda em segundo plano no servidor, um de cada vez, com o progresso na tela e um botão de parar. Fechar a janela com um trabalho em andamento pede confirmação; confirmado, o trabalho para. Cada resultado vai para o estado assim que sai, então parar e rodar de novo continua de onde parou.
+- Trabalho longo (avaliação, inventário, classificação, gravação, mudança de pasta) roda em segundo plano no servidor, um de cada vez, numa fila: o que é pedido com outro em andamento espera a vez. Um painel presente em todas as telas mostra a fila, o progresso e o tempo restante de cada trabalho, com parar e retomar. Fechar a janela com um trabalho em andamento pede confirmação; confirmado, o trabalho para. Cada resultado vai para o estado assim que sai, então parar e rodar de novo continua de onde parou.
 - Toda ação que muda arquivo mostra antes a prévia (quantos arquivos, de onde e para onde) e só roda depois da confirmação. A confirmação leva a prévia que a pessoa viu, e o servidor confere que nada mudou desde ela antes de executar.
-- A configuração é um `config.toml` em `%APPDATA%\mediatagger`, editado pela tela de configuração; o estado (inventário, respostas do modelo, rascunho, diário e miniaturas) fica em `%LOCALAPPDATA%\mediatagger`.
+- A configuração é um `config.toml` em `%APPDATA%\mediatagger`, editado na tela da etapa que cada ajuste afeta e salvo a cada mudança; o estado (inventário, respostas do modelo, rascunho, diário e miniaturas) fica em `%LOCALAPPDATA%\mediatagger`.
 - O servidor escuta só em `127.0.0.1`, confere o cabeçalho `Host` de toda requisição e o `Origin` das que mudam alguma coisa, e não habilita CORS.
 
-**Por quê:** Classificar uma entrada grande leva horas num modelo local: o trabalho precisa sobreviver a uma interrupção, seja o botão de parar, a janela fechada ou o computador desligado. Um de cada vez, porque dois trabalhos disputariam o modelo e os mesmos arquivos. A prévia é o que deixa aprovar uma mudança em centenas de arquivos sabendo o que vai acontecer. Configuração (que você edita) e estado (que dá para apagar e refazer) moram separados, então limpar o estado não perde a configuração. E qualquer página aberta no navegador consegue mandar requisição para um servidor local: escutar só em `127.0.0.1` fecha o acesso de outra máquina da rede, a checagem do `Host` barra o site que se passa por endereço local (o ataque chamado DNS rebinding), e a do `Origin` barra o site que tenta disparar uma ação em nome de quem está usando.
+**Por quê:** Classificar uma entrada grande leva horas num modelo local: o trabalho precisa sobreviver a uma interrupção, seja o botão de parar, a janela fechada ou o computador desligado. Um de cada vez, porque dois trabalhos disputariam o modelo e os mesmos arquivos; a fila deixa pedir o próximo sem esperar o atual terminar. A prévia é o que deixa aprovar uma mudança em centenas de arquivos sabendo o que vai acontecer. Configuração (que você edita) e estado (que dá para apagar e refazer) moram separados, então limpar o estado não perde a configuração. E qualquer página aberta no navegador consegue mandar requisição para um servidor local: escutar só em `127.0.0.1` fecha o acesso de outra máquina da rede, a checagem do `Host` barra o site que se passa por endereço local (o ataque chamado DNS rebinding), e a do `Origin` barra o site que tenta disparar uma ação em nome de quem está usando.
 **Consequências:** Os testes apontam `APPDATA` e `LOCALAPPDATA` para uma pasta temporária e exercitam as rotas pelo cliente de teste do FastAPI, inclusive com `Host` e `Origin` de fora.
 
 ### D8 — Modelo de visão: servidor local e modelo à escolha de quem usa
 **Status:** ✅ Decidida
 
-**Decisão:** O MediaTagger fala com o modelo pela API compatível com a da OpenAI, que o [LM Studio](https://lmstudio.ai/) (o padrão, em `http://localhost:1234/v1`), o [Ollama](https://ollama.com/) e o `llama-server` do [llama.cpp](https://github.com/ggml-org/llama.cpp) oferecem. O endereço e o modelo ficam na configuração, e o modelo é escolha de quem usa, conforme a máquina: a avaliação (F4) mostra o acerto e o tempo de cada candidato no próprio acervo. Uma mídia por chamada, reduzida a 768 px no lado maior (configurável), com a resposta presa a um JSON Schema.
-**Por quê:** O modelo que cabe depende da memória de vídeo de cada máquina, e a escolha certa depende também do acervo: um modelo pequeno e rápido pode bastar para um acervo, e outro pode pedir um maior, rodando de madrugada. Só a medição no próprio acervo diz se um modelo serve. Uma mídia por chamada mantém o contexto pequeno, e os três servidores aceitam structured output por JSON Schema, que é o que a D4 precisa. O endereço padrão é local, então as fotos não saem da máquina.
-**Consequências:** Trocar de modelo é configuração, e cada avaliação fica guardada com o nome do modelo, para comparar candidatos lado a lado. O Diagnóstico (F1) confere que o modelo escolhido aceita imagem e responde no esquema.
+**Decisão:** O MediaTagger fala com o modelo pela API compatível com a da OpenAI, que o [LM Studio](https://lmstudio.ai/) (o padrão, em `http://localhost:1234/v1`), o [Ollama](https://ollama.com/) e o `llama-server` do [llama.cpp](https://github.com/ggml-org/llama.cpp) oferecem. O endereço fica na configuração, e o modelo é escolha de quem usa, conforme a máquina: o app usa o modelo que está carregado no servidor, quem usa pode fixar outro, e a avaliação (F4) mostra o acerto e o tempo de cada candidato no próprio acervo. Cada chamada leva um mosaico de mídias do mesmo grupo (D5), reduzido a 1024 px no lado maior (configurável), com a resposta presa a um JSON Schema.
+**Por quê:** O modelo que cabe depende da memória de vídeo de cada máquina, e a escolha certa depende também do acervo: um modelo pequeno e rápido pode bastar para um acervo, e outro pode pedir um maior, rodando de madrugada. Só a medição no próprio acervo diz se um modelo serve. Os modelos de visão desse porte reduzem a imagem a um número fixo de pedaços (os tokens visuais), que fica perto de 1024 px no lado maior: mandar a foto inteira só pesa a chamada. Um mosaico por chamada mantém o contexto pequeno, e os três servidores aceitam structured output por JSON Schema, que é o que a D4 precisa. O endereço padrão é local, então as fotos não saem da máquina.
+**Consequências:** Trocar de modelo é carregar outro no servidor, e cada avaliação fica guardada com o nome do modelo, para comparar candidatos lado a lado. O Diagnóstico (F1) confere que o modelo escolhido aceita imagem e responde no esquema.
 
 ### D9 — Arquivos: mover, nunca editar nem apagar
-**Status:** ✅ Decidida
+**Status:** 🔁 Revista (ver D12)
 
 **Decisão:**
 
@@ -123,7 +129,7 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 ### D10 — Embeddings só na descoberta de categorias do HD
 **Status:** 🔍 Em aberto
 
-**Decisão:** O fluxo do celular não usa embeddings: a lista de tags já existe (D4) e os eventos se acham pelo tempo (D5). Os embeddings entram no HD, para agrupar as descrições das mídias que caíram em "nenhuma destas" e sugerir tags novas. Em aberto: qual modelo. Os dois candidatos rodam no servidor local do modelo (D8): o `nomic-embed-text` v1.5, treinado quase só em inglês, e o `bge-m3`, multilíngue. A F16 mede os dois.
+**Decisão:** O fluxo do celular não usa embeddings: a lista de tags já existe (D4), os eventos se acham pelo tempo (D5) e a tag nova nasce da saída "novo" do grupo (D4). Os embeddings entram no HD, para agrupar as descrições das mídias que caíram em "nenhuma destas" e sugerir tags novas. Em aberto: qual modelo. Os dois candidatos rodam no servidor local do modelo (D8): o `nomic-embed-text` v1.5, treinado quase só em inglês, e o `bge-m3`, multilíngue. A F16 mede os dois.
 **Por quê:** Um modelo de embedding transforma um texto numa lista de números, de modo que textos de sentido parecido ficam com listas parecidas. Ele não conversa nem raciocina, só mede semelhança, e é pequeno e rápido. Isso serve para achar o que se repete num monte de descrições soltas, que é o problema do HD, e não para escolher de uma lista que já existe.
 **Consequências:** Se nenhum dos dois agrupar bem as descrições em português, a descoberta volta a ser o modelo de visão sugerindo um nome livre por mídia, com o agrupamento feito na revisão.
 
@@ -138,3 +144,18 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 A F17 testa as duas numa cópia.
 **Por quê:** O caminho do item novo (D2) não cobre o acervo antigo, e cada rota que cobre tem um risco próprio.
 **Consequências:** Até a F17 fechar, tag nova só chega em mídia nova.
+
+### D12 — Arquivos: mover, e o que sai do fluxo vai para a lixeira do app
+**Status:** ✅ Decidida
+
+**Decisão:**
+
+- A mídia original nunca é editada nem renomeada.
+- A mídia aprovada é movida (não copiada), com o sidecar, para a pasta do ano dela na Biblioteca (`Biblioteca/2024`), pela data da mídia.
+- O que sai do fluxo (a cópia de uma duplicata, a mídia descartada na Limpeza, a rejeitada na Revisão) vai para a lixeira do app, uma pasta própria dentro da pasta de dados dele, em `%LOCALAPPDATA%\mediatagger`. Detectar uma duplicata só marca; tirar a cópia é uma ação de quem usa, com prévia.
+- Apagar só acontece ao esvaziar a lixeira, por um botão que mostra antes quantos arquivos e quanto espaço. Até lá, o Histórico desfaz qualquer execução.
+- Entre discos diferentes, mover é copiar, conferir o hash da cópia e só então remover a origem.
+- Toda operação que muda arquivo entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira a partir dele.
+
+**Por quê:** O acervo é pessoal e não tem substituto. Mover no mesmo disco é instantâneo e reversível; copiar dobraria o espaço e deixaria duas versões divergirem. As pastas de rejeitadas e de duplicatas deixavam com quem usa um segundo acervo para conferir e apagar à mão, fora do app. A lixeira segue o digiKam, que também não apaga direto e manda o que se tira para a lixeira da coleção: o que sai do fluxo fica num lugar só, o desfazer continua valendo, e a única operação sem volta é uma ação explícita, com o tamanho na tela. O diário escrito antes de cada operação deixa uma execução interrompida ser retomada ou desfeita.
+**Consequências:** As pastas de rejeitadas e de duplicatas saem da configuração. Esvaziar a lixeira entra no diário, e o Histórico deixa de oferecer o desfazer das execuções cujos arquivos ela apagou. Limpar o banco de estado não esvazia a lixeira.
