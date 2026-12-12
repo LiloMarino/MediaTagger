@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | [F16](#f16) | — | — | 🔍 |
@@ -42,6 +42,7 @@
 | [**F37**](#f37) | Performance | Executável mais leve | M3 | — | Baixo | Bom | ⏳ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | Baixo | Médio | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
+| [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (28 itens — clique pra expandir)</strong></summary>
@@ -88,7 +89,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 1 | Médio | Bom | ⏳ |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 2 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 · 20º | 2 | Médio | Bom | ⏳ |
@@ -227,6 +228,17 @@
 <a id="f23"></a>
 **F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes das telas novas do retrabalho, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento e o modo como as fotos aparecem (a grade, a miniatura, a seleção). O ícone fica o da F25, a tag do Lucide branca num quadrado escuro, e a paleta parte dele. O processo segue a skill design-canvas, com a impeccable desenhando: a crítica das telas de hoje e duas variantes de identidade aplicadas à Revisão e ao Início, lado a lado com o "Hoje", sobre fotos sintéticas; quem usa escolhe uma. A escolhida vira um `DESIGN.md` na raiz, tokens do Tailwind (cores, fontes, raios, espaçamentos) e variantes dos componentes em `shared/components/ui/`; o design system estende o shadcn em vez de trocar de biblioteca, e as telas de hoje passam para os tokens sem mudar de forma. Gatilho: logo depois dos testes rápidos (F27); as telas novas do retrabalho já nascem nele.
 
+**Decidido em 2026-12-12:** quem usa escolheu a variante "Mesa de luz", desenhada na `.claude/trabalho/desenho-f23/` (modo foto `?v=2&tela=revisao&w=1920&foto=1`). O que ela traz:
+
+- a paleta: grafite (`#16191c`) nas barras, a mesa clara (`#f4f5f2`, com o centro mais claro) no fundo, o branco das molduras, o âmbar (`#e3a008`) na seleção, no foco e no passo atual, o verde no que já foi aprovado e o vermelho só no erro; o botão principal é grafite, não colorido;
+- a tipografia: Figtree, empacotada com o app (sem fonte da internet), com os números em `tabular-nums`;
+- a foto como um slide: miniatura numa moldura branca com sombra leve e uma legenda embaixo (a hora e, quando há, o que muda nela); selecionada, a moldura ganha o fundo e o contorno âmbar;
+- o atalho de teclado visível ao lado da ação (`kbd`);
+- as variantes que nascem em `shared/components/ui/`: a moldura de foto, o contorno âmbar de seleção e de foco, o `kbd`, o selo de estado (aprovado, aviso, erro) e a barra de seleção escura;
+- cores e fontes moram só em variáveis CSS (os tokens), e os componentes usam os tokens: um tema alternativo é um conjunto de variáveis, sem tocar nos componentes.
+
+Fica com outros cards o que muda a forma das telas: a barra de cima com os passos do fluxo é o menu da F28; a lupa da Revisão (painel lateral com a foto grande, as tags e os atalhos) e as legendas de grupo vão com a F36 e a F24. A "Fichário", a outra variante, fica guardada como tema alternativo (F40).
+
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
 
@@ -353,12 +365,22 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F18** | Feature | Documentos do HD | N2 | D1 | — | [F15](#f15) | Alto | Alto | Médio | Incerto |
 | **F19** | Spike | Classificador por vizinhança com embedding de imagem | N1 | — | — | [F4](#f4) | Médio | Médio | Médio | Incerto |
+| **F40** | Melhoria | Tema alternativo Fichário | N1 | — | — | [F23](#f23), [F24](#f24) | Baixo | Baixo | Baixo | Médio |
 
 <a id="f18"></a>
 **F18 — Documentos do HD.** Hoje o inventário (F15) só conta os documentos. O plano: extrair o texto dos PDFs (`pypdf`) e dos documentos do Office (`python-docx`, `openpyxl`), sem OCR; pedir ao modelo uma pasta de destino de uma árvore de pastas definida antes por quem usa, na mesma mecânica de lista fechada das tags; revisar na tela de revisão (F9); e mover com o diário e o Histórico para uma pasta de documentos fora da Biblioteca. Documento escaneado como imagem fica de fora, por exigir OCR. Sem prioridade: a mídia vem primeiro (D1).
 
 <a id="f19"></a>
 **F19 — Classificador por vizinhança com embedding de imagem.** Pergunta: um classificador sem LLM, que compara a foto nova com as fotos já rotuladas, acerta tanto quanto o modelo de visão, e muito mais rápido? Plano: gerar o embedding de imagem de cada foto da Biblioteca (SigLIP ou CLIP, pelo `open_clip`, que roda até sem GPU); para uma foto nova, pegar as 10 fotos mais parecidas por similaridade de cosseno e sugerir as tags que aparecem na maioria delas. Rodar na mesma avaliação da F4, sem a foto testada entre as vizinhas, e comparar tag a tag com o modelo de visão. Critério: se acertar tanto quanto ele na maior parte das tags, vira o classificador padrão, e o modelo de visão fica com o que cai em "nenhuma destas". Sem prioridade: vale se o modelo de visão decepcionar na avaliação ou for lento demais na máquina de quem usa.
+
+<a id="f40"></a>
+**F40 — Tema alternativo "Fichário".** Quem usa gostou também da segunda variante da F23, a "Fichário", desenhada na `.claude/trabalho/desenho-f23/` (modo foto `?v=1&tela=revisao&w=1920&foto=1`), e outra pessoa pode preferir ela. Como a F23 deixa cores e fontes só em variáveis CSS, o tema é um segundo conjunto de variáveis sobre as mesmas telas:
+
+- a paleta do Fichário: barra lateral marrom-escura (`#231c17`), fundo de papel (`#ebe9e4`, cartões `#fbfaf7`), azul (`#1f4fa8`) na seleção e no botão principal, vermelho (`#bf3a2b`) no fio de destaque;
+- títulos e números em Courier Prime, empacotada com o app, e o corpo em Segoe UI;
+- a escolha do tema na Configuração (chave `ui.theme`, `light-table` como padrão ou `card-file`), aplicada como atributo `data-theme` na raiz e salva como as outras chaves.
+
+A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mesa de luz: o tema muda cor e letra, não o layout. Gatilho: depois da F24, com todas as telas nos tokens.
 
 ---
 
