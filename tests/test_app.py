@@ -1,3 +1,4 @@
+import ctypes
 import socket
 import sys
 import threading
@@ -217,6 +218,15 @@ def test_the_window_opened_by_the_app_is_guarded(app_dirs) -> None:
     app_module.run(toolkit=toolkit, open_browser=lambda url: None, wait=lambda: None)
 
     assert len(toolkit.window.events.closing.handlers) == 1
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="AppUserModelID é do Windows")
+def test_the_window_takes_its_own_taskbar_identity_before_opening() -> None:
+    app_module.run(toolkit=FakeToolkit(), open_browser=lambda url: None, wait=lambda: None)
+
+    model_id = ctypes.c_wchar_p()
+    ctypes.windll.shell32.GetCurrentProcessExplicitAppUserModelID(ctypes.byref(model_id))
+    assert model_id.value == app_module.APP_USER_MODEL_ID
 
 
 def test_window_icon_has_the_sizes_windows_uses() -> None:

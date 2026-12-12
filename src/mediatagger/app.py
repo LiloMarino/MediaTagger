@@ -1,6 +1,7 @@
 """Ponto de entrada: o servidor local numa thread e a janela do app."""
 
 import contextlib
+import ctypes
 import socket
 import sys
 import threading
@@ -19,6 +20,7 @@ from .jobs import JobRunner
 from .server import create_app
 
 WINDOW_TITLE = "MediaTagger"
+APP_USER_MODEL_ID = "MediaTagger.App"
 WINDOW_SIZE = (1280, 820)
 # O mesmo desenho do favicon do `web/`, nos tamanhos de 16 a 256 px que o Windows usa.
 ICON_PATH = Path(__file__).parent / "assets" / "icon.ico"
@@ -107,12 +109,21 @@ def guard_closing(window: Any, jobs: JobRunner) -> None:
     window.events.closing += on_closing
 
 
+def claim_taskbar_identity() -> None:
+    """A barra de tarefas do Windows agrupa as janelas pelo AppUserModelID do processo e mostra
+    o ícone do dono desse ID. Pelo `python.exe`, o ID herdado é o do Python; com um ID próprio,
+    definido antes de a janela existir, a barra usa o ícone da janela."""
+    if sys.platform == "win32":
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
+
+
 def open_window(url: str, toolkit: WindowToolkit | None, jobs: JobRunner | None = None) -> bool:
     """Abre a janela com o WebView2 e só volta quando ela fecha. `False` quando não deu para
     abrir a janela."""
     if toolkit is None:
         return False
     try:
+        claim_taskbar_identity()
         window = toolkit.create_window(
             WINDOW_TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1]
         )
