@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
@@ -9,7 +9,11 @@ import { TooltipProvider } from './shared/components/ui/tooltip.tsx'
 import './index.css'
 
 // Os dados só mudam por ações dentro do app: voltar à janela não pede nova leitura.
+// Toda ação que muda algo atualiza as contagens da barra de cima.
 const queryClient = new QueryClient({
+  mutationCache: new MutationCache({
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['flow'] }),
+  }),
   defaultOptions: { queries: { refetchOnWindowFocus: false } },
 })
 

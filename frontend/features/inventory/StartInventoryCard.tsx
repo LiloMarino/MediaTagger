@@ -1,5 +1,3 @@
-import { Link } from 'react-router'
-
 import type { AppConfig } from '@/shared/api/config'
 import { useStartInventory } from '@/shared/api/inventory'
 import type { JobInfo } from '@/shared/api/jobs'
@@ -7,7 +5,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/aler
 import { Button } from '@/shared/components/ui/button'
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -27,7 +24,7 @@ export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
   const blockedReason = job
     ? 'Já há um trabalho em andamento. Espere ele terminar ou pare-o.'
     : !inbox
-      ? 'Escolha a pasta de entrada na Configuração.'
+      ? 'Escolha a pasta de entrada, acima.'
       : null
 
   return (
@@ -40,16 +37,8 @@ export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
           marca as duplicatas, exatas e perceptuais. O que já foi calculado e não mudou é pulado,
           então parar e rodar de novo continua de onde parou.
         </CardDescription>
-        <CardAction>
-          <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-            Mudar na Configuração
-          </Button>
-        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <p className="text-sm">
-          Pasta de entrada: <span className="font-medium">{inbox || 'nenhuma'}</span>
-        </p>
         <div className="flex flex-col items-start gap-2">
           <Button
             disabled={blockedReason !== null || start.isPending}

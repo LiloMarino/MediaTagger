@@ -18,6 +18,7 @@ from .classification.service import local_now
 from .digikam.routes import router as library_router
 from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
+from .flow import router as flow_router
 from .history import router as history_router
 from .inventory.routes import router as inventory_router
 from .jobs import JobRunner
@@ -122,6 +123,7 @@ def create_app(
     app.include_router(apply_router)
     app.include_router(history_router)
     app.include_router(trash_router)
+    app.include_router(flow_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:

@@ -152,7 +152,10 @@ def review_event(event_id: int, body: EventReviewRequest, database: Database) ->
         if branch is None or children is None:
             raise HTTPException(
                 status_code=400,
-                detail="Escolha na Configuração um ramo de eventos que exista no digiKam.",
+                detail=(
+                    "Escolha em Avançado, na Classificação, "
+                    "um ramo de eventos que exista no digiKam."
+                ),
             )
     try:
         with database.session() as session:

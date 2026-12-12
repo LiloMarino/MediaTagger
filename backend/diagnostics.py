@@ -101,7 +101,7 @@ def check_model_server(config: AppConfig, transport: httpx.BaseTransport | None)
     title = "Servidor do modelo"
     action = (
         "Abra o servidor do modelo (LM Studio, Ollama ou llama-server) "
-        "e confira o endereço na Configuração."
+        "e confira o endereço em Avançado, na Classificação."
     )
     if not config.model.base_url.strip():
         return _error("model_server", title, "O endereço do servidor não está configurado.", action)
@@ -120,7 +120,7 @@ def check_model_server(config: AppConfig, transport: httpx.BaseTransport | None)
             title=title,
             status="warning",
             message=f"O servidor responde, mas não lista o modelo {model.name}. {in_use}",
-            action="Carregue o modelo no servidor ou escolha outro na Configuração.",
+            action="Carregue o modelo no servidor ou escolha outro em Avançado, na Classificação.",
         )
     return _ok(
         "model_server", title, f"O servidor responde e lista {len(models)} modelo(s). {in_use}"
@@ -146,7 +146,7 @@ def check_model_response(
             "model_response",
             title,
             "O endereço do servidor não está configurado.",
-            "Preencha o endereço do servidor do modelo na Configuração.",
+            "Preencha o endereço do servidor do modelo em Avançado, na Classificação.",
         )
     started = time.monotonic()
     try:

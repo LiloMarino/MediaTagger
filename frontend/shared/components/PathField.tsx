@@ -1,11 +1,12 @@
 import { useState } from 'react'
 
+import type { BrowseKind } from '@/shared/api/browse'
+import { type ConfigField, TEXT_SAVE_DELAY_MS } from '@/shared/api/configField'
+import { ConfigFieldHeader } from '@/shared/components/ConfigFieldHeader'
+import { PathBrowserDialog } from '@/shared/components/PathBrowserDialog'
 import { Button } from '@/shared/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field'
+import { Field, FieldDescription, FieldError } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
-
-import type { BrowseKind } from './api'
-import { PathBrowserDialog } from './PathBrowserDialog'
 
 // A pasta onde o navegador abre: a própria pasta ou, no modo arquivo, a que contém o arquivo.
 function browserStartPath(value: string, kind: BrowseKind): string {
@@ -20,35 +21,38 @@ type PathFieldProps = {
   description?: string
   kind: BrowseKind
   extension?: string
-  value: string
-  onChange: (value: string) => void
+  // O texto digitado grava ao parar de digitar; o caminho escolhido no navegador ou nas opções
+  // grava na hora.
+  field: ConfigField<string>
   // Valores prontos para escolher: um clique preenche o campo.
   options?: string[]
-  error?: string
 }
 
-// Campo de caminho: o texto editável e o botão que abre o navegador de pastas do disco.
+// Campo de caminho da configuração: o texto editável e o botão que abre o navegador de pastas
+// do disco.
 export function PathField({
   label,
   description,
   kind,
   extension,
-  value,
-  onChange,
+  field,
   options = [],
-  error,
 }: PathFieldProps) {
   const [browsing, setBrowsing] = useState(false)
+  const value = field.draft
+  const error = field.error ?? undefined
+  const choose = (path: string) => field.change(path)
 
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel>{label}</FieldLabel>
+      <ConfigFieldHeader label={label} status={field.status} />
       <div className="flex gap-2">
         <Input
           value={value}
           aria-label={label}
           aria-invalid={error ? true : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          onChange={(event) => field.change(event.target.value, { delay: TEXT_SAVE_DELAY_MS })}
+          onBlur={() => void field.flush()}
         />
         <Button type="button" variant="outline" onClick={() => setBrowsing(true)}>
           Procurar…
@@ -63,7 +67,7 @@ export function PathField({
               type="button"
               variant={option === value ? 'secondary' : 'outline'}
               size="sm"
-              onClick={() => onChange(option)}
+              onClick={() => choose(option)}
             >
               {option}
             </Button>
@@ -77,7 +81,7 @@ export function PathField({
         kind={kind}
         extension={extension}
         startPath={browserStartPath(value, kind)}
-        onSelect={onChange}
+        onSelect={choose}
       />
     </Field>
   )

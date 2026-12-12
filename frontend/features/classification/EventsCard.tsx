@@ -1,12 +1,9 @@
-import { Link } from 'react-router'
-
 import { useClassificationEvents } from '@/shared/api/classification'
 import type { AppConfig } from '@/shared/api/config'
 import { useLibraryTags } from '@/shared/api/library'
 import { CountRow } from '@/shared/components/CountRow'
 import { EventType } from '@/shared/components/EventType'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
-import { Button } from '@/shared/components/ui/button'
 import {
   Card,
   CardContent,
@@ -50,10 +47,8 @@ function BranchWarning({
     <Alert>
       <AlertTitle>A etapa de eventos não roda</AlertTitle>
       <AlertDescription>
-        {reason} Escolha o ramo na Configuração para o lote perguntar o tipo de cada evento.
-        <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-          Abrir a Configuração
-        </Button>
+        {reason} Escolha o ramo em Avançado, no alto desta tela, para o lote perguntar o tipo de
+        cada evento.
       </AlertDescription>
     </Alert>
   )

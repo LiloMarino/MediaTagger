@@ -1,4 +1,5 @@
 import { FailuresTable } from '@/features/inventory/FailuresTable'
+import { FoldersCard } from '@/features/inventory/FoldersCard'
 import { InventorySummaryCard } from '@/features/inventory/InventorySummaryCard'
 import { StartInventoryCard } from '@/features/inventory/StartInventoryCard'
 import { useConfig } from '@/shared/api/config'
@@ -26,6 +27,11 @@ export function InventoryPage() {
 
       {/* Progresso do trabalho em curso */}
       {job && <JobProgressCard job={job} />}
+
+      {/* Pastas */}
+      {config && (
+        <FoldersCard paths={config.config.paths} libraryOptions={config.library_options} />
+      )}
 
       {/* Início do inventário */}
       {config && <StartInventoryCard inbox={config.config.paths.inbox} job={job} />}

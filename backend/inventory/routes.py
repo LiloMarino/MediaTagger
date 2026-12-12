@@ -45,7 +45,7 @@ def start_inventory(jobs: Jobs, database: Database) -> JobInfo:
     config = load_config_or_400()
     inbox = config.paths.inbox.strip()
     if not inbox:
-        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na Configuração.")
+        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na tela Entrada.")
     if not Path(inbox).is_dir():
         raise HTTPException(status_code=400, detail="A pasta de entrada não existe.")
 

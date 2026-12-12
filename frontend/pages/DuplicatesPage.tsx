@@ -6,6 +6,8 @@ import {
   useMoveDuplicates,
 } from '@/features/duplicates/api'
 import { DuplicatesList } from '@/features/duplicates/DuplicatesList'
+import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
+import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { JobProgressCard } from '@/shared/components/JobProgressCard'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
@@ -14,6 +16,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 
 export function DuplicatesPage() {
   const { data: job } = useCurrentJob()
+  const { data: config } = useConfig()
   // Com um trabalho rodando as marcas mudam a cada arquivo: a prévia espera ele terminar.
   const { data: preview, error, isFetching } = useDuplicatesPreview(!job)
   const move = useMoveDuplicates()
@@ -37,6 +40,9 @@ export function DuplicatesPage() {
         </div>
       </div>
 
+      {/* Tolerância */}
+      {config && <ToleranceCard phashLimit={config.config.duplicates.phash_limit} />}
+
       {/* Progresso do trabalho em curso */}
       {job && <JobProgressCard job={job} />}
 
@@ -46,8 +52,8 @@ export function DuplicatesPage() {
           <AlertTitle>Não foi possível montar a prévia</AlertTitle>
           <AlertDescription>
             {error.message}
-            <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-              Abrir a Configuração
+            <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
+              Abrir a Entrada
             </Button>
           </AlertDescription>
         </Alert>

@@ -108,9 +108,13 @@ export function EventHeader({ event, branch }: EventHeaderProps) {
             {branch === null ? (
               <Alert>
                 <AlertDescription>
-                  Escolha na Configuração o ramo de eventos para aprovar um tipo.
-                  <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-                    Abrir a Configuração
+                  Escolha o ramo de eventos em Avançado, na Classificação, para aprovar um tipo.
+                  <Button
+                    variant="link"
+                    nativeButton={false}
+                    render={<Link to="/classification" />}
+                  >
+                    Abrir a Classificação
                   </Button>
                 </AlertDescription>
               </Alert>

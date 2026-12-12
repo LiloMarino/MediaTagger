@@ -12,14 +12,11 @@ export function EvaluationPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Avaliação</h1>
-        <p className="text-sm text-muted-foreground">
-          Mede o quanto o modelo acerta as tags de fotos que o acervo já rotulou, antes de você
-          confiar nele.
-        </p>
-      </div>
+      {/* Apresentação */}
+      <p className="text-sm text-muted-foreground">
+        Mede o quanto o modelo acerta as tags de fotos que o acervo já rotulou, antes de você
+        confiar nele.
+      </p>
 
       {/* Progresso do trabalho em curso */}
       {job && <JobProgressCard job={job} />}

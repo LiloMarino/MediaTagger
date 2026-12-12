@@ -129,7 +129,7 @@ export function RunsTable({ runs, busy }: RunsTableProps) {
                     <Button
                       variant="secondary"
                       nativeButton={false}
-                      render={<Link to={`/evaluation/runs/${run.id}`} />}
+                      render={<Link to={`/classification/evaluation/runs/${run.id}`} />}
                     >
                       Abrir
                     </Button>
@@ -144,7 +144,9 @@ export function RunsTable({ runs, busy }: RunsTableProps) {
         <CardFooter>
           <Button
             nativeButton={false}
-            render={<Link to={`/evaluation/compare/${compared[0]}/${compared[1]}`} />}
+            render={
+              <Link to={`/classification/evaluation/compare/${compared[0]}/${compared[1]}`} />
+            }
           >
             Comparar as duas rodadas
           </Button>

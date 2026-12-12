@@ -3,6 +3,7 @@
 import os
 import tomllib
 from pathlib import Path
+from typing import Any, cast
 
 import tomli_w
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -141,6 +142,26 @@ def load_config() -> AppConfig:
             return AppConfig.model_validate(tomllib.load(file))
     except (tomllib.TOMLDecodeError, ValidationError) as error:
         raise ConfigError(f"O config.toml é inválido: {error}") from error
+
+
+def config_keys() -> frozenset[str]:
+    """Toda chave que o `PATCH` aceita, no formato `secao.campo` (`duplicates.phash_limit`)."""
+    return frozenset(
+        f"{section}.{field}"
+        for section, info in AppConfig.model_fields.items()
+        for field in cast(type[BaseModel], info.annotation).model_fields
+    )
+
+
+def patch_config(config: AppConfig, key: str, value: Any) -> AppConfig:
+    """A configuração com só a chave mudada, validada inteira. `KeyError` para chave que não
+    existe; `ValidationError` para valor que a configuração não aceita."""
+    if key not in config_keys():
+        raise KeyError(key)
+    section, field = key.split(".")
+    data = config.model_dump()
+    data[section][field] = value
+    return AppConfig.model_validate(data)
 
 
 def save_config(config: AppConfig) -> None:

@@ -1,6 +1,7 @@
 import { ArrowUpIcon, FileIcon, FolderIcon, HardDriveIcon } from 'lucide-react'
 import { useState } from 'react'
 
+import { type BrowseKind, useBrowse } from '@/shared/api/browse'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -12,8 +13,6 @@ import {
   DialogTitle,
 } from '@/shared/components/ui/dialog'
 import { Spinner } from '@/shared/components/ui/spinner'
-
-import { type BrowseKind, useBrowse } from './api'
 
 type PathBrowserDialogProps = {
   open: boolean

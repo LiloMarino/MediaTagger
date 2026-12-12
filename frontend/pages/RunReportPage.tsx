@@ -32,14 +32,18 @@ function RunReport({ runId }: { runId: number }) {
 export function RunReportPage() {
   const { runId } = useParams()
   const id = Number(runId)
-  if (!Number.isInteger(id)) return <Navigate to="/evaluation" replace />
+  if (!Number.isInteger(id)) return <Navigate to="/classification/evaluation" replace />
 
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
       <div className="flex items-center justify-between gap-4">
         <h1 className="font-heading text-xl font-semibold">Relatório da rodada {id}</h1>
-        <Button variant="outline" nativeButton={false} render={<Link to="/evaluation" />}>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/classification/evaluation" />}
+        >
           Voltar às rodadas
         </Button>
       </div>

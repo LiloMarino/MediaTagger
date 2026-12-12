@@ -1,12 +1,8 @@
-import { Link } from 'react-router'
-
 import { type ModelInUse, useConfig, useModelInUse } from '@/shared/api/config'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
-import { Button } from '@/shared/components/ui/button'
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -18,7 +14,7 @@ const SOURCE_LABELS: Record<ModelInUse['source'], string> = {
   pinned: 'fixado na configuração',
 }
 
-// O modelo e o prompt que a próxima chamada vai usar, com o caminho para mudá-los.
+// O modelo e o prompt que a próxima chamada vai usar; o Avançado, acima das abas, os muda.
 export function ModelInUseCard() {
   const { data: config } = useConfig()
   const model = useModelInUse()
@@ -40,11 +36,6 @@ export function ModelInUseCard() {
         <CardDescription className="line-clamp-2">
           Prompt: {config.config.model.prompt}
         </CardDescription>
-        <CardAction>
-          <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-            Mudar na Configuração
-          </Button>
-        </CardAction>
       </CardHeader>
       {model.error && (
         <CardContent>

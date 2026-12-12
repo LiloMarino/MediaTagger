@@ -240,9 +240,9 @@ def build_plan(
     existente ainda não tem (o `XMP-digiKam:TagsList`, o campo de onde o digiKam lê as tags). De
     toda mídia decidida: o destino e a colisão de nome que já existe nele."""
     if not config.paths.inbox.strip():
-        raise ApplyConfigError("Escolha a pasta de entrada na Configuração.")
+        raise ApplyConfigError("Escolha a pasta de entrada na tela Entrada.")
     if not config.paths.library.strip():
-        raise ApplyConfigError("Escolha a Biblioteca na Configuração.")
+        raise ApplyConfigError("Escolha a Biblioteca na tela Entrada.")
     outcome = review_outcome(session)
     known = set(library_tags)
     tagged = [photo for photo in outcome.approved if photo.tags]

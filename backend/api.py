@@ -1,12 +1,15 @@
 """Rotas da API, todas sob `/api`."""
 
 import sqlite3
+import threading
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
+from pydantic_core import ErrorDetails
 
 from . import config as config_store
 from . import llm
@@ -31,6 +34,19 @@ class ConfigResponse(BaseModel):
     library_options: list[str]
     # O prompt de fábrica, para o botão que volta ao padrão.
     default_prompt: str
+
+
+class ConfigPatch(BaseModel):
+    # A chave no formato `secao.campo` e o valor novo dela; o resto da configuração fica como está.
+    key: str
+    value: Any
+
+
+class ConfigPatchRejected(BaseModel):
+    """A resposta 422 do `PATCH`: a mensagem para mostrar ao lado do campo e a chave dele."""
+
+    detail: str
+    field: str
 
 
 class ModelsResponse(BaseModel):
@@ -124,24 +140,76 @@ def with_library_suggestion(config: AppConfig, saved: bool) -> ConfigResponse:
     )
 
 
-@router.get("/config")
-def get_config() -> ConfigResponse:
+def effective_config() -> tuple[AppConfig, bool]:
+    """A configuração salva e `True`; sem `config.toml` legível, a de primeira vez (com o banco do
+    `digikamrc`) e `False`."""
     if config_store.config_exists():
         try:
-            return with_library_suggestion(config_store.load_config(), saved=True)
+            return config_store.load_config(), True
         except ConfigError:
             pass
     config = AppConfig()
     config.digikam.database = read_database_file()
-    return with_library_suggestion(config, saved=False)
+    return config, False
 
 
-@router.put("/config")
-def put_config(config: AppConfig) -> ConfigResponse:
-    config_store.save_config(config)
-    return ConfigResponse(
-        config=config, saved=True, library_options=[], default_prompt=DEFAULT_PROMPT
-    )
+@router.get("/config")
+def get_config() -> ConfigResponse:
+    config, saved = effective_config()
+    return with_library_suggestion(config, saved=saved)
+
+
+# Cada PATCH lê, muda uma chave e grava: dois ao mesmo tempo gravariam um por cima do outro.
+config_write_lock = threading.Lock()
+
+
+def describe_validation_error(error: ErrorDetails) -> str:
+    """A mensagem em português do primeiro erro de validação; os tipos sem texto próprio ficam
+    com o do Pydantic."""
+    context = error.get("ctx", {})
+    match error["type"]:
+        case "greater_than_equal":
+            return f"O valor mínimo é {context['ge']:g}."
+        case "less_than_equal":
+            return f"O valor máximo é {context['le']:g}."
+        case "greater_than":
+            return f"O valor precisa ser maior que {context['gt']:g}."
+        case "int_parsing" | "int_type" | "float_parsing" | "float_type":
+            return "Informe um número."
+        case "int_from_float":
+            return "Informe um número inteiro."
+        case "string_type":
+            return "Informe um texto."
+        case "string_pattern_mismatch":
+            return "Informe o horário no formato HH:MM."
+        case _:
+            return error["msg"]
+
+
+@router.patch(
+    "/config", response_model=ConfigResponse, responses={422: {"model": ConfigPatchRejected}}
+)
+def patch_config(patch: ConfigPatch) -> ConfigResponse | JSONResponse:
+    """Muda só a chave pedida e grava a configuração inteira; o valor que ela não aceita volta em
+    422 com a mensagem e o campo, e o arquivo fica como estava."""
+    with config_write_lock:
+        current = with_library_suggestion(effective_config()[0], saved=True).config
+        try:
+            changed = config_store.patch_config(current, patch.key, patch.value)
+        except KeyError:
+            rejected = ConfigPatchRejected(
+                detail=f"A chave de configuração {patch.key} não existe.", field=patch.key
+            )
+            return JSONResponse(rejected.model_dump(), status_code=422)
+        except ValidationError as error:
+            first = error.errors()[0]
+            rejected = ConfigPatchRejected(
+                detail=describe_validation_error(first),
+                field=".".join(str(part) for part in first["loc"]),
+            )
+            return JSONResponse(rejected.model_dump(), status_code=422)
+        config_store.save_config(changed)
+    return with_library_suggestion(changed, saved=True)
 
 
 @router.get("/models")

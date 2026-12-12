@@ -1,22 +1,19 @@
-import { useForm } from 'react-hook-form'
-import { Link } from 'react-router'
-
 import { type ClassificationSummary, useStartClassification } from '@/shared/api/classification'
 import type { AppConfig } from '@/shared/api/config'
+import { numberCodec, optionalTextCodec, useConfigField } from '@/shared/api/configField'
 import type { JobInfo } from '@/shared/api/jobs'
+import { ConfigNumberField } from '@/shared/components/ConfigNumberField'
+import { ConfigTextField } from '@/shared/components/ConfigTextField'
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/shared/components/ui/field'
-import { Input } from '@/shared/components/ui/input'
 import { Spinner } from '@/shared/components/ui/spinner'
 
 type StartClassificationCardProps = {
@@ -37,10 +34,8 @@ export function StartClassificationCard({
   job,
 }: StartClassificationCardProps) {
   const start = useStartClassification()
-  const { register, handleSubmit, formState } = useForm<AppConfig['classification']>({
-    values: limits,
-  })
-  const { errors } = formState
+  const maxItems = useConfigField('classification.max_items', limits.max_items, numberCodec)
+  const stopAt = useConfigField('classification.stop_at', limits.stop_at, optionalTextCodec)
 
   const blockedReason = job
     ? 'Já há um trabalho em andamento. Espere ele terminar ou pare-o.'
@@ -52,9 +47,17 @@ export function StartClassificationCard({
   const hasEventsStep = eventsBranch !== null && eventsBranch !== ''
   const nothingToRun = summary.waiting === 0 && !hasEventsStep
 
-  // Os dois botões levam os mesmos limites; o segundo manda as falhas de volta à fila.
-  const run = (retryFailures: boolean) =>
-    handleSubmit((values) => start.mutate({ ...values, retry_failures: retryFailures }))
+  // Os limites que o lote leva são os dos campos, gravados antes de iniciar; o segundo botão
+  // manda as falhas de volta à fila.
+  async function run(retryFailures: boolean) {
+    const saved = await Promise.all([maxItems.flush(), stopAt.flush()])
+    if (saved.includes(false)) return
+    start.mutate({
+      max_items: maxItems.draft,
+      stop_at: stopAt.draft === '' ? null : stopAt.draft,
+      retry_failures: retryFailures,
+    })
+  }
 
   return (
     <Card>
@@ -66,60 +69,46 @@ export function StartClassificationCard({
           segue para os eventos. Parar e rodar de novo continua de onde parou. Os dois limites são
           opcionais e valem entre uma mídia e outra: a que está em curso termina.
         </CardDescription>
-        <CardAction>
-          <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-            Mudar na Configuração
-          </Button>
-        </CardAction>
       </CardHeader>
       <CardContent>
-        <form className="flex flex-col gap-4" onSubmit={run(false)}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void run(false)
+          }}
+        >
           <div className="flex flex-wrap gap-4">
-            <Field className="w-48" data-invalid={errors.max_items ? true : undefined}>
-              <FieldLabel htmlFor="max-items">Máximo de mídias</FieldLabel>
-              <Input
+            <div className="w-48">
+              <ConfigNumberField
                 id="max-items"
-                type="number"
+                label="Máximo de mídias"
+                description="Vazio: sem limite."
                 min={1}
-                aria-invalid={errors.max_items ? true : undefined}
-                {...register('max_items', {
-                  setValueAs: (value: string) => (value === '' ? null : Number(value)),
-                  validate: (value) =>
-                    value === null ||
-                    (Number.isInteger(value) && value >= 1) ||
-                    'Informe um número inteiro, de 1 em diante.',
-                })}
+                field={maxItems}
               />
-              {errors.max_items ? (
-                <FieldError>{errors.max_items.message}</FieldError>
-              ) : (
-                <FieldDescription>Vazio: sem limite.</FieldDescription>
-              )}
-            </Field>
-
-            <Field className="w-48">
-              <div className="flex items-center gap-1.5">
-                <FieldLabel htmlFor="stop-at">Parar às</FieldLabel>
-                <InfoHint>
-                  <p>
-                    O horário do relógio do computador em que o lote para. Vale para a próxima vez
-                    que o relógio chegar nele, mesmo no dia seguinte.
-                  </p>
-                  <p>
-                    Exemplo: iniciar às 23:00 com parada às 06:00 roda até as 06:00 da manhã
-                    seguinte.
-                  </p>
-                </InfoHint>
-              </div>
-              <Input
+            </div>
+            <div className="w-48">
+              <ConfigTextField
                 id="stop-at"
+                label="Parar às"
+                description="Vazio: sem horário."
                 type="time"
-                {...register('stop_at', {
-                  setValueAs: (value: string) => (value === '' ? null : value),
-                })}
+                field={stopAt}
+                hint={
+                  <InfoHint>
+                    <p>
+                      O horário do relógio do computador em que o lote para. Vale para a próxima vez
+                      que o relógio chegar nele, mesmo no dia seguinte.
+                    </p>
+                    <p>
+                      Exemplo: iniciar às 23:00 com parada às 06:00 roda até as 06:00 da manhã
+                      seguinte.
+                    </p>
+                  </InfoHint>
+                }
               />
-              <FieldDescription>Vazio: sem horário.</FieldDescription>
-            </Field>
+            </div>
           </div>
 
           <div className="flex flex-col items-start gap-2">
@@ -136,7 +125,7 @@ export function StartClassificationCard({
                   type="button"
                   variant="outline"
                   disabled={blockedReason !== null || start.isPending}
-                  onClick={run(true)}
+                  onClick={() => void run(true)}
                 >
                   Tentar de novo as falhas
                 </Button>

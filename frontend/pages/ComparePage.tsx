@@ -39,7 +39,7 @@ export function ComparePage() {
   const first = Number(firstId)
   const second = Number(secondId)
   if (!Number.isInteger(first) || !Number.isInteger(second) || first === second) {
-    return <Navigate to="/evaluation" replace />
+    return <Navigate to="/classification/evaluation" replace />
   }
 
   return (
@@ -49,7 +49,11 @@ export function ComparePage() {
         <h1 className="font-heading text-xl font-semibold">
           Comparação: rodadas {first} e {second}
         </h1>
-        <Button variant="outline" nativeButton={false} render={<Link to="/evaluation" />}>
+        <Button
+          variant="outline"
+          nativeButton={false}
+          render={<Link to="/classification/evaluation" />}
+        >
           Voltar às rodadas
         </Button>
       </div>

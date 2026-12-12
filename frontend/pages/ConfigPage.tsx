@@ -1,9 +1,12 @@
-import { ConfigForm } from '@/features/config/ConfigForm'
+import { Link } from 'react-router'
+
+import { DigikamCard } from '@/features/config/DigikamCard'
 import { useConfig } from '@/shared/api/config'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
+import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
-// A página resolve a query: o formulário só monta com a configuração já em mãos.
+// A página resolve a query: os campos só montam com a configuração já em mãos.
 export function ConfigPage() {
   const { data, error } = useConfig()
 
@@ -32,11 +35,16 @@ export function ConfigPage() {
           </AlertDescription>
         </Alert>
       )}
-      <ConfigForm
-        config={data.config}
-        libraryOptions={data.library_options}
-        defaultPrompt={data.default_prompt}
-      />
+      <p className="text-sm text-muted-foreground">
+        As pastas ficam na Entrada, a tolerância das duplicatas em Duplicatas, e o modelo, o prompt
+        e os eventos em Avançado, na Classificação. Cada campo grava ao mudar.
+      </p>
+      <DigikamCard database={data.config.digikam.database} />
+      <div>
+        <Button variant="outline" nativeButton={false} render={<Link to="/diagnostics" />}>
+          Abrir o Diagnóstico
+        </Button>
+      </div>
     </div>
   )
 }

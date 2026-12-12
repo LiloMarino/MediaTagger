@@ -38,7 +38,7 @@ class MoveDuplicatesRequest(BaseModel):
 def _preview_or_400(database: StateDatabase) -> DuplicateMovePreview:
     config = load_config_or_400()
     if not config.paths.inbox.strip():
-        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na Configuração.")
+        raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na tela Entrada.")
     with database.session() as session:
         return build_preview(session, config)
 

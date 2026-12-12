@@ -18,16 +18,7 @@ export function ClassificationPage() {
   const { data: summary, error } = useClassificationSummary()
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Classificação</h1>
-        <p className="text-sm text-muted-foreground">
-          O modelo de visão responde a cada foto do inventário que ainda não tem resposta. Cada
-          resposta fica guardada assim que chega.
-        </p>
-      </div>
-
+    <>
       {/* Progresso do trabalho em curso */}
       {job && <JobProgressCard job={job} />}
 
@@ -76,6 +67,6 @@ export function ClassificationPage() {
       {summary && summary.failed > 0 && (
         <FailuresTable running={summary.last_job?.status === 'running'} />
       )}
-    </div>
+    </>
   )
 }

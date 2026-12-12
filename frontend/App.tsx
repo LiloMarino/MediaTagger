@@ -1,7 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router'
+import { generatePath, Navigate, Route, Routes, useParams } from 'react-router'
 
 import { AppLayout } from '@/layouts/AppLayout'
 import { ApplyPage } from '@/pages/ApplyPage'
+import { ClassificationLayout } from '@/pages/ClassificationLayout'
 import { ClassificationPage } from '@/pages/ClassificationPage'
 import { ComparePage } from '@/pages/ComparePage'
 import { ConfigPage } from '@/pages/ConfigPage'
@@ -39,6 +40,12 @@ function StartScreen() {
   return <HomePage />
 }
 
+// Os endereços antigos de Testar e Avaliação levam à aba nova, com os parâmetros da rota.
+function RedirectTo({ to }: { to: string }) {
+  const params = useParams()
+  return <Navigate to={generatePath(to, params)} replace />
+}
+
 export default function App() {
   return (
     <Routes>
@@ -46,17 +53,29 @@ export default function App() {
         <Route index element={<StartScreen />} />
         <Route path="config" element={<ConfigPage />} />
         <Route path="diagnostics" element={<DiagnosticsPage />} />
-        <Route path="test" element={<TestPage />} />
         <Route path="inventory" element={<InventoryPage />} />
-        <Route path="classification" element={<ClassificationPage />} />
+        <Route path="classification" element={<ClassificationLayout />}>
+          <Route index element={<ClassificationPage />} />
+          <Route path="test" element={<TestPage />} />
+          <Route path="evaluation" element={<EvaluationPage />} />
+          <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
+          <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />
+        </Route>
+        <Route path="test" element={<RedirectTo to="/classification/test" />} />
+        <Route path="evaluation" element={<RedirectTo to="/classification/evaluation" />} />
+        <Route
+          path="evaluation/runs/:runId"
+          element={<RedirectTo to="/classification/evaluation/runs/:runId" />}
+        />
+        <Route
+          path="evaluation/compare/:firstId/:secondId"
+          element={<RedirectTo to="/classification/evaluation/compare/:firstId/:secondId" />}
+        />
         <Route path="review" element={<ReviewPage />} />
         <Route path="apply" element={<ApplyPage />} />
         <Route path="duplicates" element={<DuplicatesPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="trash" element={<TrashPage />} />
-        <Route path="evaluation" element={<EvaluationPage />} />
-        <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
-        <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

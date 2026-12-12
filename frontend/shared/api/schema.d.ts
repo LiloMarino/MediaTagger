@@ -30,13 +30,17 @@ export interface paths {
         };
         /** Get Config */
         get: operations["get_config"];
-        /** Put Config */
-        put: operations["put_config"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Patch Config
+         * @description Muda só a chave pedida e grava a configuração inteira; o valor que ela não aceita volta em
+         *     422 com a mensagem e o campo, e o arquivo fica como estava.
+         */
+        patch: operations["patch_config"];
         trace?: never;
     };
     "/api/models": {
@@ -923,6 +927,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Flow */
+        get: operations["get_flow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1056,6 +1077,23 @@ export interface components {
             /** Preview */
             preview: string;
             classification: components["schemas"]["Classification"];
+        };
+        /** ConfigPatch */
+        ConfigPatch: {
+            /** Key */
+            key: string;
+            /** Value */
+            value: unknown;
+        };
+        /**
+         * ConfigPatchRejected
+         * @description A resposta 422 do `PATCH`: a mensagem para mostrar ao lado do campo e a chave dele.
+         */
+        ConfigPatchRejected: {
+            /** Detail */
+            detail: string;
+            /** Field */
+            field: string;
         };
         /** ConfigResponse */
         ConfigResponse: {
@@ -1318,6 +1356,58 @@ export interface components {
             failed: number;
             /** Reasons */
             reasons: components["schemas"]["FailureReason"][];
+        };
+        /**
+         * FlowCounts
+         * @description Uma contagem por etapa do fluxo, lida das mesmas funções que as telas de cada etapa usam.
+         */
+        FlowCounts: {
+            /** Inbox */
+            inbox: number;
+            /** Inbox Photos */
+            inbox_photos: number;
+            /** Inbox Videos */
+            inbox_videos: number;
+            /** Inbox Others */
+            inbox_others: number;
+            /** Duplicates */
+            duplicates: number | null;
+            /** Duplicates Exact */
+            duplicates_exact: number | null;
+            /** Duplicates Perceptual */
+            duplicates_perceptual: number | null;
+            /** Waiting */
+            waiting: number;
+            classifying: components["schemas"]["FlowProgress"] | null;
+            /** Eligible */
+            eligible: number;
+            /** Answered */
+            answered: number;
+            /** Suggestion */
+            suggestion: number;
+            /** None Of These */
+            none_of_these: number;
+            /** Failed */
+            failed: number;
+            /** To Review */
+            to_review: number;
+            /** Review Answered */
+            review_answered: number;
+            /** Ready */
+            ready: number;
+            /** Approved */
+            approved: number;
+            /** Rejected */
+            rejected: number;
+            /** Trash */
+            trash: number;
+        };
+        /** FlowProgress */
+        FlowProgress: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
         };
         /**
          * Groups
@@ -2087,7 +2177,7 @@ export interface operations {
             };
         };
     };
-    put_config: {
+    patch_config: {
         parameters: {
             query?: never;
             header?: never;
@@ -2096,7 +2186,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AppConfig"];
+                "application/json": components["schemas"]["ConfigPatch"];
             };
         };
         responses: {
@@ -2109,13 +2199,13 @@ export interface operations {
                     "application/json": components["schemas"]["ConfigResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ConfigPatchRejected"];
                 };
             };
         };
@@ -3396,6 +3486,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_flow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FlowCounts"];
                 };
             };
         };

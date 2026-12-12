@@ -4,6 +4,15 @@ import httpx
 import pytest
 
 from backend import config
+from backend.config import (
+    AppConfig,
+    ClassificationConfig,
+    DigikamConfig,
+    DuplicatesConfig,
+    EventsConfig,
+    ModelConfig,
+    PathsConfig,
+)
 from backend.digikam import db
 from helpers import ORIGIN, add_root, create_digikam_db, digikam_connection, write_digikamrc
 
@@ -29,36 +38,112 @@ def test_get_config_first_time_without_digikamrc_has_an_empty_database(client) -
     assert body["config"]["digikam"]["database"] == ""
 
 
-def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
-    write_digikamrc(app_dirs / "localappdata")
-    payload = {
-        "digikam": {"database": "C:/Fotos/Outro/digikam4.db"},
-        "paths": {
-            "inbox": "C:/Fotos/Entrada",
-            "library": "C:/Fotos/Biblioteca",
-        },
-        "model": {
-            "base_url": "http://localhost:11434/v1",
-            "name": "um-modelo",
-            "max_side": 512,
-            "prompt": "Escolha as tags.",
-            "timeout_seconds": 60,
-        },
-        "duplicates": {"phash_limit": 12},
-        "classification": {"max_items": 50, "stop_at": "06:00"},
-        "events": {"branch": "Evento", "gap_hours": 2.5, "min_photos": 8},
-    }
+def patch(client, key: str, value) -> httpx.Response:
+    return client.patch("/api/config", json={"key": key, "value": value}, headers=ORIGIN)
 
-    assert client.put("/api/config", json=payload, headers=ORIGIN).json()["saved"] is True
 
-    body = client.get("/api/config").json()
-    assert body == {
-        "config": payload,
-        "saved": True,
-        "library_options": [],
-        "default_prompt": config.DEFAULT_PROMPT,
-    }
-    assert config.load_config().model.name == "um-modelo"
+def test_patch_config_saves_only_the_changed_key_and_keeps_the_others(client) -> None:
+    config.save_config(
+        AppConfig(
+            digikam=DigikamConfig(database="C:/Fotos/Banco/digikam4.db"),
+            paths=PathsConfig(inbox="C:/Fotos/Entrada", library="C:/Fotos/Biblioteca"),
+            model=ModelConfig(name="um-modelo", prompt="Escolha as tags."),
+            classification=ClassificationConfig(max_items=50, stop_at="06:00"),
+            events=EventsConfig(branch="Evento", gap_hours=2.5, min_photos=8),
+        )
+    )
+    before = config.load_config()
+
+    response = patch(client, "duplicates.phash_limit", 12)
+
+    assert response.status_code == 200
+    assert response.json()["config"]["duplicates"]["phash_limit"] == 12
+    after = config.load_config()
+    assert after == before.model_copy(update={"duplicates": DuplicatesConfig(phash_limit=12)})
+    assert client.get("/api/config").json()["config"] == after.model_dump()
+
+
+def test_patch_config_accepts_a_null_for_an_optional_limit(client) -> None:
+    config.save_config(AppConfig(classification=ClassificationConfig(max_items=50)))
+
+    assert patch(client, "classification.max_items", None).status_code == 200
+
+    assert config.load_config().classification.max_items is None
+
+
+def test_patch_config_the_first_time_saves_the_database_from_digikamrc(
+    client, app_dirs: Path
+) -> None:
+    write_digikamrc(app_dirs / "localappdata", db_folder="C:/Fotos/Banco/")
+
+    body = patch(client, "model.name", "um-modelo").json()
+
+    assert body["saved"] is True
+    saved = config.load_config()
+    assert saved.model.name == "um-modelo"
+    assert saved.digikam.database == "C:/Fotos/Banco/digikam4.db"
+
+
+def test_patch_config_keeps_the_library_options_in_the_answer(client, app_dirs: Path) -> None:
+    first_time_config(
+        client,
+        app_dirs,
+        ("volumeid:?path=D:/", "/Fotos"),
+        ("volumeid:?path=E:/", "/Videos"),
+    )
+
+    body = patch(client, "duplicates.phash_limit", 6).json()
+
+    assert body["library_options"] == [str(Path("D:/Fotos")), str(Path("E:/Videos"))]
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        ("duplicates.phash_limit", -1, "O valor mínimo é 0."),
+        ("duplicates.phash_limit", 65, "O valor máximo é 64."),
+        ("duplicates.phash_limit", None, "Informe um número."),
+        ("duplicates.phash_limit", 1.5, "Informe um número inteiro."),
+        ("model.max_side", 10, "O valor mínimo é 64."),
+        ("events.gap_hours", 0, "O valor precisa ser maior que 0."),
+        ("classification.stop_at", "25:00", "Informe o horário no formato HH:MM."),
+    ],
+)
+def test_patch_config_refuses_an_invalid_value_with_the_message_and_the_field(
+    client, key: str, value: object, message: str
+) -> None:
+    saved = AppConfig(duplicates=DuplicatesConfig(phash_limit=8))
+    config.save_config(saved)
+    text_before = config.config_path().read_text(encoding="utf-8")
+
+    response = patch(client, key, value)
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": message, "field": key}
+    assert config.config_path().read_text(encoding="utf-8") == text_before
+
+
+def test_patch_config_refused_the_first_time_creates_no_file(client) -> None:
+    assert patch(client, "duplicates.phash_limit", 65).status_code == 422
+    assert not config.config_exists()
+
+
+@pytest.mark.parametrize("key", ["duplicates", "duplicates.nope", "nope.phash_limit", ""])
+def test_patch_config_refuses_an_unknown_key(client, key: str) -> None:
+    config.save_config(AppConfig())
+    text_before = config.config_path().read_text(encoding="utf-8")
+
+    response = patch(client, key, 1)
+
+    assert response.status_code == 422
+    assert response.json()["field"] == key
+    assert config.config_path().read_text(encoding="utf-8") == text_before
+
+
+def test_patch_config_needs_the_origin_header(client) -> None:
+    response = client.patch("/api/config", json={"key": "model.name", "value": "x"})
+
+    assert response.status_code == 403
 
 
 def test_get_config_with_an_unreadable_file_behaves_like_the_first_time(client) -> None:
@@ -213,7 +298,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
     assert operation_ids == {
         "get_health",
         "get_config",
-        "put_config",
+        "patch_config",
+        "get_flow",
         "get_models",
         "get_model_in_use",
         "get_diagnostics",
@@ -304,14 +390,3 @@ def test_without_the_build_the_root_explains_how_to_generate_it(
     response = make_client(static_dir=tmp_path / "vazio").get("/")
     assert response.status_code == 200
     assert "pnpm build:frontend" in response.text
-
-
-@pytest.mark.parametrize("limit", [-1, 65])
-def test_put_config_refuses_a_phash_limit_outside_0_to_64(client, limit: int) -> None:
-    payload = client.get("/api/config").json()["config"]
-    payload["duplicates"]["phash_limit"] = limit
-
-    response = client.put("/api/config", json=payload, headers=ORIGIN)
-
-    assert response.status_code == 422
-    assert not config.config_exists()

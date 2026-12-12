@@ -10,13 +10,10 @@ export function TestPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Testar</h1>
-        <p className="text-sm text-muted-foreground">
-          Classifique uma foto para conferir o modelo e o prompt antes de um lote.
-        </p>
-      </div>
+      {/* Apresentação */}
+      <p className="text-sm text-muted-foreground">
+        Classifique uma foto para conferir o modelo e o prompt antes de um lote.
+      </p>
 
       {/* Modelo e prompt em uso */}
       <ModelInUseCard />
