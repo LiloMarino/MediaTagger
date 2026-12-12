@@ -21,6 +21,7 @@ backend/static/
 # Ambiente local
 .env
 .claude/settings.local.json
+.claude/trabalho/
 desktop.ini
 
 # Configuração e estado do MediaTagger: moram em %APPDATA% e %LOCALAPPDATA%

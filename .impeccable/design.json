@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-12T00:00:00Z",
+  "title": "Design System: MediaTagger",
+  "extensions": {
+    "colorMeta": {
+      "grafite": { "role": "primary", "displayName": "Grafite", "canonical": "#16191c", "tonalRamp": ["#16191c", "#23282c", "#5a6168", "#9aa1a7", "#dcdfda", "#e9ebe7", "#f4f5f2", "#fdfdfb"] },
+      "ambar": { "role": "secondary", "displayName": "Âmbar de seleção", "canonical": "#e3a008", "tonalRamp": ["#5a3d00", "#b97f00", "#e3a008", "#f0c24f", "#f6d98a", "#fdf3d6"] },
+      "verde": { "role": "tertiary", "displayName": "Verde aprovado", "canonical": "#22825a", "tonalRamp": ["#22825a", "#e1f2ea"] },
+      "vermelho": { "role": "tertiary", "displayName": "Vermelho de erro", "canonical": "#c2412d", "tonalRamp": ["#c2412d"] },
+      "mesa": { "role": "neutral", "displayName": "Mesa", "canonical": "#f4f5f2", "tonalRamp": ["#fdfdfb", "#f4f5f2", "#e9ebe7", "#dcdfda"] }
+    },
+    "typographyMeta": {
+      "heading": { "displayName": "Título de tela", "purpose": "h1 de cada tela." },
+      "title": { "displayName": "Título de cartão", "purpose": "CardTitle." },
+      "body": { "displayName": "Corpo", "purpose": "Texto, botões e campos." },
+      "label": { "displayName": "Rótulo", "purpose": "Selos, Kbd, legenda da moldura. Piso de 12 px." }
+    },
+    "shadows": [
+      { "name": "mount", "value": "0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent), 0 4px 10px color-mix(in oklab, var(--foreground) 6%, transparent)", "purpose": "Moldura de foto em repouso." },
+      { "name": "mount-hover", "value": "0 2px 4px color-mix(in oklab, var(--foreground) 10%, transparent), 0 8px 18px color-mix(in oklab, var(--foreground) 9%, transparent)", "purpose": "Moldura de foto sob o ponteiro." },
+      { "name": "bar", "value": "0 8px 24px color-mix(in oklab, var(--foreground) 30%, transparent), 0 2px 6px color-mix(in oklab, var(--foreground) 20%, transparent)", "purpose": "Barra escura flutuando sobre a grade." }
+    ],
+    "motion": [],
+    "breakpoints": [
+      { "name": "janela-minima", "value": "1366px" },
+      { "name": "janela-ampla", "value": "1920px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão principal",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação principal da tela: grafite, nunca colorida.",
+      "html": "<button class=\"ds-btn-primary\">Aplicar</button>",
+      "css": ".ds-btn-primary { height: 32px; padding: 0 10px; border: 1px solid transparent; border-radius: 7px; background: #16191c; color: #fff; font: 500 14px 'Figtree Variable', system-ui, sans-serif; cursor: pointer; } .ds-btn-primary:hover { background: color-mix(in oklab, #16191c 80%, transparent); } .ds-btn-primary:focus-visible { outline: none; border-color: #e3a008; box-shadow: 0 0 0 3px rgba(227,160,8,.5); } .ds-btn-primary:active { transform: translateY(1px); }"
+    },
+    {
+      "name": "Botão outline",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação secundária ao lado da principal.",
+      "html": "<button class=\"ds-btn-outline\">Voltar</button>",
+      "css": ".ds-btn-outline { height: 32px; padding: 0 10px; border: 1px solid #dcdfda; border-radius: 7px; background: #f4f5f2; color: #16191c; font: 500 14px 'Figtree Variable', system-ui, sans-serif; cursor: pointer; } .ds-btn-outline:hover { background: #e9ebe7; } .ds-btn-outline:focus-visible { outline: none; border-color: #e3a008; box-shadow: 0 0 0 3px rgba(227,160,8,.5); }"
+    },
+    {
+      "name": "Selo aprovado",
+      "kind": "chip",
+      "refersTo": "badge-success",
+      "description": "Estado já aprovado.",
+      "html": "<span class=\"ds-badge-success\">Aprovada</span>",
+      "css": ".ds-badge-success { display: inline-flex; align-items: center; height: 20px; padding: 2px 8px; border-radius: 18px; background: #e1f2ea; color: #22825a; font: 500 12px 'Figtree Variable', system-ui, sans-serif; white-space: nowrap; }"
+    },
+    {
+      "name": "Selo de aviso",
+      "kind": "chip",
+      "refersTo": "badge-warning",
+      "description": "Estado que pede atenção.",
+      "html": "<span class=\"ds-badge-warning\">Revisar</span>",
+      "css": ".ds-badge-warning { display: inline-flex; align-items: center; height: 20px; padding: 2px 8px; border-radius: 18px; background: #fdf3d6; color: #5a3d00; font: 500 12px 'Figtree Variable', system-ui, sans-serif; white-space: nowrap; }"
+    },
+    {
+      "name": "Moldura de foto",
+      "kind": "card",
+      "refersTo": "photo-mount",
+      "description": "A foto como um slide; âmbar quando selecionada.",
+      "html": "<figure class=\"ds-mount\"><div class=\"ds-mount-frame\"></div><figcaption>Evento/Natal</figcaption></figure>",
+      "css": ".ds-mount { width: 128px; margin: 0; padding: 0 6px; border-radius: 4.2px; background: #fff; box-shadow: 0 1px 2px rgba(22,25,28,.08), 0 4px 10px rgba(22,25,28,.06); transition: box-shadow .15s; font: 400 12px 'Figtree Variable', system-ui, sans-serif; color: #5a6168; } .ds-mount:hover { box-shadow: 0 2px 4px rgba(22,25,28,.1), 0 8px 18px rgba(22,25,28,.09); } .ds-mount-frame { margin-top: 6px; aspect-ratio: 1; background: #dcdfda; } .ds-mount figcaption { padding: 6px 0; } .ds-mount:focus-visible { outline: none; box-shadow: 0 0 0 3px #e3a008; }"
+    },
+    {
+      "name": "Barra de seleção",
+      "kind": "custom",
+      "refersTo": "selection-bar",
+      "description": "Barra grafite com as ações em lote.",
+      "html": "<div class=\"ds-selbar\">12 selecionadas <kbd class=\"ds-kbd\">A</kbd></div>",
+      "css": ".ds-selbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 7px; background: #16191c; color: #f1f2ee; font: 400 14px 'Figtree Variable', system-ui, sans-serif; } .ds-kbd { display: inline-flex; padding: 0 6px; border: 1px solid #dcdfda; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #16191c; font: 500 12px 'Figtree Variable', system-ui, sans-serif; }"
+    },
+    {
+      "name": "Atalho",
+      "kind": "custom",
+      "refersTo": "kbd",
+      "description": "Tecla ao lado da ação.",
+      "html": "<kbd class=\"ds-kbd\">Enter</kbd>",
+      "css": ".ds-kbd { display: inline-flex; padding: 0 6px; border: 1px solid #dcdfda; border-bottom-width: 2px; border-radius: 4px; background: #fff; color: #16191c; font: 500 12px 'Figtree Variable', system-ui, sans-serif; line-height: 1.5; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Mesa de luz",
+    "overview": "Uma mesa de luz onde as fotos são lidas como slides: fundo claro e neutro, molduras brancas com sombra leve, barras de ação em grafite. A cor é escassa: grafite no botão principal e nas barras, âmbar só na seleção e no foco, verde no aprovado, vermelho só no erro.",
+    "keyCharacteristics": [
+      "Fundo claro neutro com leve vinheta radial.",
+      "Só a moldura da foto tem relevo em repouso.",
+      "Âmbar reservado à seleção e ao foco.",
+      "Números em tabular-nums.",
+      "Piso de texto de 12 px."
+    ],
+    "rules": [
+      { "name": "A Regra do Âmbar", "body": "O âmbar marca seleção e foco e o passo atual; não colore botão, título nem enfeite.", "section": "colors" },
+      { "name": "A Regra das Variáveis", "body": "Cores e fontes só existem como variáveis CSS; um tema alternativo é outro conjunto delas num seletor [data-theme].", "section": "colors" },
+      { "name": "A Regra da Barra", "body": "Sobre superfície escura, aplicar o utilitário surface-bar.", "section": "colors" },
+      { "name": "O Piso de 12 px", "body": "Nenhum texto abaixo de 12 px.", "section": "typography" },
+      { "name": "A Regra da Foto em Relevo", "body": "Em repouso, só a moldura da foto tem sombra.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do usar só tokens.",
+      "Do criar uma variante no componente do design system quando faltar uma.",
+      "Do mostrar o atalho com Kbd ao lado da ação.",
+      "Do usar surface-bar sobre o grafite.",
+      "Do manter o texto em 12 px ou mais."
+    ],
+    "donts": [
+      "Don't usar âmbar como cor de marca.",
+      "Don't pôr sombra em cartão, campo ou botão em repouso.",
+      "Don't carregar fonte da internet.",
+      "Don't redefinir cor de tema fora do conjunto de variáveis do seletor [data-theme]."
+    ]
+  }
+}

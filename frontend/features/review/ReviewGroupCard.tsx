@@ -23,6 +23,7 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Checkbox } from '@/shared/components/ui/checkbox'
+import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { formatCount, formatDateTimeShort, formatProportion } from '@/shared/lib/format'
 
@@ -184,7 +185,7 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
           )}
 
           {/* Escolha e ações em lote */}
-          <div className="flex flex-wrap items-center gap-2 border-y py-2 text-sm">
+          <SelectionBar className="flex flex-wrap items-center gap-2">
             <label className="flex items-center gap-1.5">
               <Checkbox
                 checked={selection.whole}
@@ -235,7 +236,7 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
                 </Button>
               ))}
             </div>
-          </div>
+          </SelectionBar>
 
           {/* Fotos do grupo */}
           {photos.error && (

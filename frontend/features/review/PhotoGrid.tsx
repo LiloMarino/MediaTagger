@@ -40,6 +40,7 @@ export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridPro
               src={`/api/inventory/items/${photo.item_id}/thumbnail`}
               video={false}
               caption={photo.relative_path}
+              selected={isSelected(photo.item_id)}
             />
             {photo.tags.length === 0 ? (
               <p className="text-xs text-muted-foreground">Sem tags</p>
