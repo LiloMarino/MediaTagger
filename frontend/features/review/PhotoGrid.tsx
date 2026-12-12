@@ -13,6 +13,11 @@ const STATE_BADGE: Record<
   rejected: { label: 'Rejeitada', variant: 'destructive' },
 }
 
+// O nome da tag sem o ramo: `Evento/Natal` vira `Natal`.
+function leafName(path: string) {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
 type PhotoGridProps = {
   photos: ReviewPhoto[]
   isSelected: (itemId: number) => boolean
@@ -48,7 +53,7 @@ export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridPro
                     className="max-w-24"
                     title={`Fora do grupo: ${photo.content_tag}`}
                   >
-                    <span className="truncate">{photo.content_tag}</span>
+                    <span className="truncate">{leafName(photo.content_tag)}</span>
                   </Badge>
                 ) : undefined
               }

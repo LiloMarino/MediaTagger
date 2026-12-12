@@ -474,6 +474,123 @@ def test_a_tag_outside_the_digikam_tree_is_a_400(review: Review) -> None:
     assert review.states(review.key(item)) == {"a.jpg": "to_review"}
 
 
+def test_removing_a_tag_outside_the_digikam_tree_works(review: Review) -> None:
+    # A tag que a foto já leva vale mesmo sem estar na árvore (a tag nova ainda não criada).
+    item = review.photo("a.jpg", tags=["Evento/Nova"])
+
+    result = review.tags("remove", review.ids(item), ["Evento/Nova"])
+
+    assert result["changed"] == 1
+    assert review.photos(review.key(item))["items"][0]["tags"] == []
+
+
+def drafts(result: dict[str, Any]) -> dict[int, tuple[list[str], str]]:
+    return {d["item_id"]: (d["tags"], d["state"]) for d in result["previous"]}
+
+
+def test_a_tag_action_returns_the_draft_of_each_photo_it_changed(review: Review) -> None:
+    plain = review.photo("a.jpg", tags=[PRAIA])
+    edited = review.photo("b.jpg", tags=[PRAIA])
+    approved = review.photo("c.jpg", tags=[PRAIA])
+    untouched = review.photo("d.jpg", tags=[SERRA])
+    review.tags("add", review.ids(edited), [NATAL])
+    review.act("approve", review.ids(approved))
+
+    result = review.tags("replace", review.ids(plain, edited, approved, untouched), [SERRA])
+
+    assert drafts(result) == {
+        plain: ([PRAIA], "to_review"),
+        edited: ([PRAIA, NATAL], "edited"),
+        approved: ([PRAIA], "approved"),
+    }
+    assert result["changed"] == 3
+
+
+def test_restore_puts_each_photo_back_to_its_draft_and_state(review: Review) -> None:
+    plain = review.photo("a.jpg", tags=[PRAIA])
+    edited = review.photo("b.jpg", tags=[PRAIA])
+    review.tags("add", review.ids(edited), [NATAL])
+    changed = review.tags("replace", review.ids(plain, edited), [SERRA])
+
+    result = restore(review, changed)
+
+    assert result == {"changed": 2, "skipped": 0}
+    after = {
+        p["item_id"]: (p["tags"], p["state"]) for p in review.photos(review.key(plain))["items"]
+    }
+    assert after[plain] == ([PRAIA], "to_review")
+    after = {
+        p["item_id"]: (p["tags"], p["state"]) for p in review.photos(review.key(edited))["items"]
+    }
+    assert after[edited] == ([PRAIA, NATAL], "edited")
+    with review.database.session() as session:
+        assert [row.item_id for row in session.scalars(select(PhotoReview))] == [edited]
+
+
+def test_restore_leaves_a_photo_decided_in_the_meantime_alone(review: Review) -> None:
+    kept = review.photo("a.jpg", tags=[PRAIA])
+    approved = review.photo("b.jpg", tags=[PRAIA])
+    rejected = review.photo("c.jpg", tags=[PRAIA])
+    changed = review.tags("replace", review.ids(kept, approved, rejected), [SERRA])
+    review.act("approve", review.ids(approved))
+    review.act("reject", review.ids(rejected))
+
+    result = restore(review, changed)
+
+    assert result == {"changed": 1, "skipped": 2}
+    tags = {
+        photo["item_id"]: (photo["tags"], photo["state"])
+        for state in ("pending", "approved", "rejected")
+        for photo in [
+            *review.photos(review.key(kept), state)["items"],
+            *review.photos(review.key(approved), state)["items"],
+            *review.photos(review.key(rejected), state)["items"],
+        ]
+    }
+    assert tags[kept] == ([PRAIA], "to_review")
+    assert tags[approved] == ([SERRA], "approved")
+    assert tags[rejected] == ([SERRA], "rejected")
+
+
+def restore(review: Review, changed: dict[str, Any]) -> dict[str, Any]:
+    response = review.post("/tags/restore", {"previous": changed["previous"]})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def present(review: Review, target: dict[str, Any]) -> list[tuple[str, int]]:
+    result = review.post("/tags/present", {"target": target})
+    assert result.status_code == 200, result.text
+    return [(tag["path"], tag["count"]) for tag in result.json()]
+
+
+def test_present_tags_count_the_photos_that_carry_each_one(review: Review) -> None:
+    first = review.photo("a.jpg", tags=[PRAIA])
+    second = review.photo("b.jpg", tags=[PRAIA, SERRA])
+    bare = review.photo("c.jpg", tags=[])
+    review.tags("add", review.ids(bare), [NATAL])
+
+    assert present(review, review.ids(first, second, bare)) == [(NATAL, 1), (PRAIA, 2), (SERRA, 1)]
+    assert present(review, review.ids(first)) == [(PRAIA, 1)]
+
+
+def test_present_tags_of_the_whole_group_reach_the_pages_not_loaded(review: Review) -> None:
+    items = [review.photo(f"f{index:02d}.jpg", status=None) for index in range(70)]
+    key = review.answer_group(items, tag=PRAIA)
+    review.tags("add", review.ids(*items[65:]), [SERRA])
+
+    assert review.photos(key, limit=10)["total"] == 70
+    assert present(review, {"group": key}) == [(PRAIA, 70), (SERRA, 5)]
+
+
+def test_present_tags_ignore_the_rejected_photos(review: Review) -> None:
+    kept = review.photo("a.jpg", tags=[PRAIA])
+    rejected = review.photo("b.jpg", tags=[SERRA])
+    review.act("reject", review.ids(rejected))
+
+    assert present(review, review.ids(kept, rejected)) == [(PRAIA, 1)]
+
+
 def test_reject_and_revert(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
     key = review.key(item)
@@ -508,7 +625,7 @@ def test_a_rejected_photo_ignores_approval_and_tag_changes(review: Review) -> No
     changed = review.tags("add", review.ids(item), [SERRA])
 
     assert approved == {"changed": 0, "skipped": 1}
-    assert changed == {"changed": 0, "skipped": 1}
+    assert changed == {"changed": 0, "skipped": 1, "previous": []}
     assert review.states(review.key(item), "rejected") == {"a.jpg": "rejected"}
 
 

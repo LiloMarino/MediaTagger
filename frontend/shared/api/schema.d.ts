@@ -598,9 +598,50 @@ export interface paths {
         put?: never;
         /**
          * Change Photo Tags
-         * @description Troca, acrescenta ou tira tags das fotos; cada tag precisa existir na árvore do digiKam.
+         * @description Troca, acrescenta ou tira tags das fotos. Trocar e acrescentar exigem cada tag na árvore do
+         *     digiKam; tirar vale para qualquer tag que a foto leve.
          */
         post: operations["change_photo_tags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/tags/present": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List Present Tags
+         * @description As tags que as fotos escolhidas levam, com quantas fotos têm cada uma.
+         */
+        post: operations["list_present_tags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/tags/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Photo Tags
+         * @description Desfaz uma troca de tags: cada foto volta ao rascunho e ao estado de antes.
+         */
+        post: operations["restore_photo_tags"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2137,6 +2178,16 @@ export interface components {
             library: string;
         };
         /**
+         * PresentTag
+         * @description Uma tag que as fotos escolhidas levam e quantas delas a têm.
+         */
+        PresentTag: {
+            /** Path */
+            path: string;
+            /** Count */
+            count: number;
+        };
+        /**
          * Rate
          * @description Acertos de um total de mídias: o percentual só se lê junto com o tamanho da amostra.
          */
@@ -2194,6 +2245,11 @@ export interface components {
             operation_ids: number[];
             /** Fingerprint */
             fingerprint: string;
+        };
+        /** RestoreTagsRequest */
+        RestoreTagsRequest: {
+            /** Previous */
+            previous: components["schemas"]["ReviewPhotoDraft"][];
         };
         /** ReviewActionResult */
         ReviewActionResult: {
@@ -2281,6 +2337,22 @@ export interface components {
             /** Tags */
             tags: string[];
         };
+        /**
+         * ReviewPhotoDraft
+         * @description O rascunho de uma foto: as tags que ela levava e o estado em que estava. A foto rejeitada
+         *     não aparece: as ações de tag a deixam como está.
+         */
+        ReviewPhotoDraft: {
+            /** Item Id */
+            item_id: number;
+            /** Tags */
+            tags: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "to_review" | "edited" | "approved";
+        };
         /** ReviewPhotoPage */
         ReviewPhotoPage: {
             /** Items */
@@ -2307,6 +2379,15 @@ export interface components {
             approved: number;
             /** Rejected */
             rejected: number;
+        };
+        /** ReviewTagsResult */
+        ReviewTagsResult: {
+            /** Changed */
+            changed: number;
+            /** Skipped */
+            skipped: number;
+            /** Previous */
+            previous: components["schemas"]["ReviewPhotoDraft"][];
         };
         /**
          * ReviewTarget
@@ -3435,6 +3516,72 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangeTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewTagsResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_present_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresentTag"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_photo_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreTagsRequest"];
             };
         };
         responses: {

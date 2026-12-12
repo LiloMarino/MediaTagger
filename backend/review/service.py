@@ -1,6 +1,7 @@
 """A revisão: quem entra, os grupos da tela, as ações sobre as fotos e as tags finais que a
 gravação dos sidecars lê."""
 
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, Self, cast
@@ -335,6 +336,27 @@ class ReviewActionResult(BaseModel):
     skipped: int
 
 
+class ReviewPhotoDraft(BaseModel):
+    """O rascunho de uma foto: as tags que ela levava e o estado em que estava. A foto rejeitada
+    não aparece: as ações de tag a deixam como está."""
+
+    item_id: int
+    tags: list[str]
+    state: Literal["to_review", "edited", "approved"]
+
+
+class ReviewTagsResult(ReviewActionResult):
+    # O rascunho de antes de cada foto que mudou, o que a restauração devolve.
+    previous: list[ReviewPhotoDraft]
+
+
+class PresentTag(BaseModel):
+    """Uma tag que as fotos escolhidas levam e quantas delas a têm."""
+
+    path: str
+    count: int
+
+
 @dataclass
 class _Photo:
     item_id: int
@@ -441,20 +463,59 @@ def _new_tags(current: list[str], mode: TagMode, tags: list[str]) -> list[str]:
 
 def change_tags(
     session: Session, target: ReviewTarget, mode: TagMode, tags: list[str]
-) -> ReviewActionResult:
+) -> ReviewTagsResult:
     """Troca, acrescenta ou tira tags: a foto cujas tags mudam fica editada, e a rejeitada fica
-    como estava."""
+    como estava. O resultado leva o rascunho de antes de cada foto que mudou."""
     changed = skipped = 0
+    previous: list[ReviewPhotoDraft] = []
     for photo in _load_photos(session, target):
         if photo.state == "rejected":
             skipped += 1
             continue
         new_tags = _new_tags(photo.tags, mode, tags)
         if new_tags != photo.tags:
+            previous.append(
+                ReviewPhotoDraft(
+                    item_id=photo.item_id,
+                    tags=photo.tags,
+                    state=cast(Literal["to_review", "edited", "approved"], photo.state),
+                )
+            )
             _write(session, photo, "edited", new_tags)
             changed += 1
     session.commit()
-    return ReviewActionResult(changed=changed, skipped=skipped)
+    return ReviewTagsResult(changed=changed, skipped=skipped, previous=previous)
+
+
+def restore_tags(session: Session, previous: list[ReviewPhotoDraft]) -> ReviewActionResult:
+    """Devolve cada foto ao rascunho e ao estado de antes da troca. A foto que não está mais
+    editada (aprovada, rejeitada ou voltada à revisão depois da troca) fica como está e conta em
+    `skipped`."""
+    drafts = {draft.item_id: draft for draft in previous}
+    changed = 0
+    for photo in _load_photos(session, ReviewTarget(item_ids=list(drafts))):
+        draft = drafts[photo.item_id]
+        if photo.state != "edited" or photo.review is None:
+            continue
+        if draft.state == "to_review":
+            session.delete(photo.review)
+        else:
+            _write(session, photo, draft.state, draft.tags)
+        changed += 1
+    session.commit()
+    return ReviewActionResult(changed=changed, skipped=len(drafts) - changed)
+
+
+def present_tags(session: Session, target: ReviewTarget) -> list[PresentTag]:
+    """As tags do rascunho das fotos escolhidas, com quantas fotos levam cada uma, em ordem de
+    caminho. A foto rejeitada fica de fora: as ações de tag não a alcançam."""
+    counts = Counter(
+        tag
+        for photo in _load_photos(session, target)
+        if photo.state != "rejected"
+        for tag in photo.tags
+    )
+    return [PresentTag(path=path, count=count) for path, count in sorted(counts.items())]
 
 
 # --- a aprovação -------------------------------------------------------------------------------

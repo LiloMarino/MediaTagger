@@ -4,8 +4,16 @@ import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox'
 import { cn } from 'cn'
 import { CheckIcon, ChevronDownIcon, XIcon } from 'lucide-react'
 
+// Um bloco da lista: o cabeçalho e os itens que ele reúne.
+type ComboboxGroup = { value: string; items: string[] }
+
 type ComboboxProps = {
   items: string[]
+  // Com `groupBy`, a lista vira blocos: cada item cai no bloco que a função devolve, que serve de
+  // cabeçalho, e o filtro continua valendo sobre o texto inteiro do item.
+  groupBy?: (item: string) => string
+  // Um texto de apoio ao lado do item, como a contagem de fotos.
+  itemDetail?: (item: string) => string | undefined
   value: string | null
   onValueChange: (value: string | null) => void
   placeholder?: string
@@ -16,8 +24,19 @@ type ComboboxProps = {
   'aria-invalid'?: boolean
 }
 
+function groupItems(items: string[], groupBy: (item: string) => string): ComboboxGroup[] {
+  const groups = new Map<string, string[]>()
+  for (const item of items) {
+    const key = groupBy(item)
+    groups.set(key, [...(groups.get(key) ?? []), item])
+  }
+  return [...groups].map(([value, grouped]) => ({ value, items: grouped }))
+}
+
 function Combobox({
   items,
+  groupBy,
+  itemDetail,
   value,
   onValueChange,
   placeholder,
@@ -27,9 +46,30 @@ function Combobox({
   className,
   'aria-invalid': ariaInvalid,
 }: ComboboxProps) {
+  const renderItem = (item: string) => (
+    <ComboboxPrimitive.Item
+      key={item}
+      value={item}
+      data-slot="combobox-item"
+      className="relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
+    >
+      <span className="flex-1 truncate">{item}</span>
+      {itemDetail && (
+        <span className="shrink-0 text-xs text-muted-foreground">{itemDetail(item)}</span>
+      )}
+      <ComboboxPrimitive.ItemIndicator
+        render={
+          <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
+        }
+      >
+        <CheckIcon className="size-4" />
+      </ComboboxPrimitive.ItemIndicator>
+    </ComboboxPrimitive.Item>
+  )
+
   return (
     <ComboboxPrimitive.Root
-      items={items}
+      items={groupBy ? groupItems(items, groupBy) : items}
       value={value}
       onValueChange={onValueChange}
       disabled={disabled}
@@ -69,23 +109,19 @@ function Combobox({
               {emptyText}
             </ComboboxPrimitive.Empty>
             <ComboboxPrimitive.List className="max-h-64 scroll-py-1 overflow-y-auto p-1">
-              {(item: string) => (
-                <ComboboxPrimitive.Item
-                  key={item}
-                  value={item}
-                  data-slot="combobox-item"
-                  className="relative flex w-full cursor-default items-center gap-1.5 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
-                >
-                  <span className="flex-1 truncate">{item}</span>
-                  <ComboboxPrimitive.ItemIndicator
-                    render={
-                      <span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center" />
-                    }
-                  >
-                    <CheckIcon className="size-4" />
-                  </ComboboxPrimitive.ItemIndicator>
-                </ComboboxPrimitive.Item>
-              )}
+              {groupBy
+                ? (group: ComboboxGroup) => (
+                    <ComboboxPrimitive.Group key={group.value} items={group.items}>
+                      <ComboboxPrimitive.GroupLabel
+                        data-slot="combobox-group-label"
+                        className="px-1.5 pt-2 pb-1 text-xs font-medium text-muted-foreground"
+                      >
+                        {group.value}
+                      </ComboboxPrimitive.GroupLabel>
+                      <ComboboxPrimitive.Collection>{renderItem}</ComboboxPrimitive.Collection>
+                    </ComboboxPrimitive.Group>
+                  )
+                : renderItem}
             </ComboboxPrimitive.List>
           </ComboboxPrimitive.Popup>
         </ComboboxPrimitive.Positioner>

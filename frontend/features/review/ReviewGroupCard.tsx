@@ -1,13 +1,17 @@
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import {
   type ReviewAction,
   type ReviewFilter,
   type ReviewGroup,
+  type ReviewPhoto,
+  type ReviewTagsResult,
   type ReviewTarget,
   type TagMode,
   useChangeReviewTags,
+  useRestoreReviewTags,
   useReviewAction,
   useReviewPhotos,
 } from '@/shared/api/review'
@@ -16,18 +20,16 @@ import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/shared/components/ui/card'
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/shared/components/ui/card'
 import { Checkbox } from '@/shared/components/ui/checkbox'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { formatCount, formatDateTimeShort, formatProportion } from '@/shared/lib/format'
+import {
+  formatCount,
+  formatDateTimeShort,
+  formatNumber,
+  formatProportion,
+} from '@/shared/lib/format'
 
 import { NewTagNameDialog } from './NewTagNameDialog'
 import { PhotoGrid } from './PhotoGrid'
@@ -49,6 +51,38 @@ const TAG_ACTIONS: { mode: TagMode; label: string }[] = [
   { mode: 'add', label: 'Acrescentar tag' },
   { mode: 'remove', label: 'Tirar tag' },
 ]
+
+// O aviso de cada ação de tag, com o N de fotos que mudaram.
+const TAG_TOAST: Record<TagMode, (photos: string) => string> = {
+  replace: (photos) => `Tags trocadas em ${photos}`,
+  add: (photos) => `Tag acrescentada em ${photos}`,
+  remove: (photos) => `Tag tirada de ${photos}`,
+}
+
+// O aviso com "Desfazer" fica o bastante para quem usa ler e voltar atrás.
+const UNDO_TOAST_MS = 10_000
+
+// Quantas fotos da escolha estão em cada estado.
+type StateCounts = Record<ReviewPhoto['state'], number>
+
+// As contagens do grupo no recorte da tela: "A revisar" junta a revisar e editadas.
+function groupCounts(group: ReviewGroup, filter: ReviewFilter): StateCounts {
+  const none = { to_review: 0, edited: 0, approved: 0, rejected: 0 }
+  switch (filter) {
+    case 'pending':
+      return { ...none, to_review: group.to_review, edited: group.edited }
+    case 'approved':
+      return { ...none, approved: group.approved }
+    case 'rejected':
+      return { ...none, rejected: group.rejected }
+  }
+}
+
+function photoCounts(photos: ReviewPhoto[]): StateCounts {
+  const counts = { to_review: 0, edited: 0, approved: 0, rejected: 0 }
+  for (const photo of photos) counts[photo.state] += 1
+  return counts
+}
 
 const TIME = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
 
@@ -72,8 +106,19 @@ function OutcomeBadge({ group }: { group: ReviewGroup }) {
         Tag nova: {group.new_tag.branch}/{group.new_tag.name}
       </Badge>
     )
-  if (group.outcome === 'failure') return <Badge variant="destructive">Falha do modelo</Badge>
+  if (group.outcome === 'failure') return <Badge variant="destructive">Falha</Badge>
   return <Badge variant="outline">Nenhuma destas</Badge>
+}
+
+// "6 mídias: 2 a revisar, 1 aprovada": só os estados que o grupo tem.
+function formatCounts(group: ReviewGroup) {
+  const parts = [
+    group.to_review > 0 && `${formatNumber(group.to_review)} a revisar`,
+    group.edited > 0 && formatCount(group.edited, 'editada', 'editadas'),
+    group.approved > 0 && formatCount(group.approved, 'aprovada', 'aprovadas'),
+    group.rejected > 0 && formatCount(group.rejected, 'rejeitada', 'rejeitadas'),
+  ].filter(Boolean)
+  return `${formatCount(group.total, 'mídia', 'mídias')}: ${parts.join(', ')}`
 }
 
 // Um grupo da revisão: o horário, a resposta do modelo, as contagens, as ações sobre o grupo e,
@@ -87,11 +132,21 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
   const photos = useReviewPhotos(group.key, filter, open)
   const action = useReviewAction()
   const changeTags = useChangeReviewTags()
+  const restoreTags = useRestoreReviewTags()
 
   const loaded = photos.data?.pages.flatMap((page) => page.items) ?? []
   const total = photos.data?.pages[0]?.total ?? 0
   const selectedCount = selection.whole ? total : selection.ids.length
-  const reviewed = group.approved + group.rejected
+
+  // Os botões da barra seguem o que a escolha tem: o grupo inteiro pelas contagens dele, a lista
+  // pelas fotos carregadas.
+  const chosenPhotos = loaded.filter((photo) => selection.ids.includes(photo.item_id))
+  const counts = selection.whole ? groupCounts(group, filter) : photoCounts(chosenPhotos)
+  const canApprove = counts.to_review + counts.edited > 0
+  const canReject = counts.to_review + counts.edited + counts.approved > 0
+  const canRevert = counts.edited + counts.approved + counts.rejected > 0
+  const hasTags = selection.whole || chosenPhotos.some((photo) => photo.tags.length > 0)
+  const canTag = (mode: TagMode) => mode !== 'remove' || hasTags
 
   const selectedTarget: ReviewTarget = selection.whole
     ? { group: group.key, filter }
@@ -134,12 +189,34 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
     changeTags.mutate(
       { target: selectedTarget, mode, tags },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           setTagMode(null)
           setSelection(NOTHING_SELECTED)
+          announceTags(mode, result)
         },
       },
     )
+
+  // O aviso da ação de tag, com o "Desfazer" que devolve as fotos ao rascunho de antes. O aviso
+  // sobrevive ao cartão, então o resultado do desfazer também sai por aviso.
+  const announceTags = (mode: TagMode, result: ReviewTagsResult) => {
+    if (result.changed === 0) {
+      toast('Nenhuma foto mudou: as tags já eram essas.')
+      return
+    }
+    toast(TAG_TOAST[mode](formatCount(result.changed, 'foto', 'fotos')), {
+      duration: UNDO_TOAST_MS,
+      action: {
+        label: 'Desfazer',
+        onClick: () =>
+          restoreTags.mutateAsync(result.previous).then(
+            (restored) =>
+              toast(`Tags devolvidas em ${formatCount(restored.changed, 'foto', 'fotos')}`),
+            (error: Error) => toast.error(error.message),
+          ),
+      },
+    })
+  }
 
   const busy = action.isPending || changeTags.isPending
 
@@ -147,7 +224,7 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
     <Card>
       {/* Cabeçalho do grupo */}
       <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
+        <CardTitle className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <button
             type="button"
             className="flex items-center gap-1.5 text-left"
@@ -162,28 +239,9 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
             {formatSpan(group)}
           </button>
           <OutcomeBadge group={group} />
+          <span className="text-sm font-normal text-muted-foreground">{formatCounts(group)}</span>
         </CardTitle>
-        <CardDescription className="flex flex-col gap-0.5">
-          {group.description && <span>{group.description}</span>}
-          {group.failure_reason && <span>{group.failure_reason}</span>}
-          <CalendarNote calendar={group.calendar} />
-          <span className="flex items-center gap-1.5">
-            {formatCount(group.total, 'mídia', 'mídias')}; {formatProportion(reviewed, group.total)}{' '}
-            revisadas
-            <InfoHint>
-              <p>
-                Mídias aprovadas ou rejeitadas do grupo. Exemplo: 3 de 6 (50%) quer dizer que 3 das
-                6 mídias do grupo já têm decisão e 3 ainda esperam. Aberto, o grupo mostra só as
-                mídias do filtro escolhido.
-              </p>
-            </InfoHint>
-          </span>
-          <span>
-            A revisar: {group.to_review}; editadas: {group.edited}; aprovadas: {group.approved};
-            rejeitadas: {group.rejected} (de {group.total}).
-          </span>
-        </CardDescription>
-        {filter === 'pending' && (
+        {filter === 'pending' && group.to_review + group.edited > 0 && (
           <CardAction className="flex items-center gap-1.5">
             <Button size="sm" disabled={busy} onClick={() => approve(wholeTarget)}>
               Aprovar o grupo
@@ -200,6 +258,14 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
 
       {open && (
         <CardContent className="flex flex-col gap-4">
+          {/* O que o modelo disse do grupo */}
+          {(group.description || group.failure_reason || group.calendar.length > 0) && (
+            <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
+              {group.description && <span>{group.description}</span>}
+              {group.failure_reason && <span>{group.failure_reason}</span>}
+              <CalendarNote calendar={group.calendar} />
+            </div>
+          )}
           {action.error && (
             <Alert variant="destructive">
               <AlertDescription>{action.error.message}</AlertDescription>
@@ -234,42 +300,46 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
                 ? 'Nenhuma mídia escolhida.'
                 : `${formatProportion(selectedCount, total)} escolhidas.`}
             </span>
-            <div className="flex flex-wrap gap-1.5">
-              <Button
-                size="sm"
-                disabled={selectedCount === 0 || busy}
-                onClick={() => approve(selectedTarget)}
-              >
-                Aprovar
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={selectedCount === 0 || busy}
-                onClick={() => run('reject', selectedTarget)}
-              >
-                Rejeitar
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={selectedCount === 0 || busy}
-                onClick={() => run('revert', selectedTarget)}
-              >
-                Voltar para a revisar
-              </Button>
-              {TAG_ACTIONS.map((tagAction) => (
-                <Button
-                  key={tagAction.mode}
-                  size="sm"
-                  variant="outline"
-                  disabled={selectedCount === 0 || busy}
-                  onClick={() => setTagMode(tagAction.mode)}
-                >
-                  {tagAction.label}
-                </Button>
-              ))}
-            </div>
+            {selectedCount > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {canApprove && (
+                  <Button size="sm" disabled={busy} onClick={() => approve(selectedTarget)}>
+                    Aprovar
+                  </Button>
+                )}
+                {canReject && (
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => run('reject', selectedTarget)}
+                  >
+                    Rejeitar
+                  </Button>
+                )}
+                {canRevert && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => run('revert', selectedTarget)}
+                  >
+                    Voltar para a revisar
+                  </Button>
+                )}
+                {TAG_ACTIONS.filter((tagAction) => canTag(tagAction.mode)).map((tagAction) => (
+                  <Button
+                    key={tagAction.mode}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setTagMode(tagAction.mode)}
+                  >
+                    {tagAction.label}
+                  </Button>
+                ))}
+              </div>
+            )}
           </SelectionBar>
 
           {/* Fotos do grupo */}
@@ -328,6 +398,7 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
       {tagMode !== null && (
         <TagsDialog
           mode={tagMode}
+          target={selectedTarget}
           photoCount={selectedCount}
           pending={changeTags.isPending}
           error={changeTags.error?.message ?? null}

@@ -1,8 +1,7 @@
-import { XIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { useLibraryTags } from '@/shared/api/library'
-import { type TagMode } from '@/shared/api/review'
+import { type ReviewTarget, type TagMode, usePresentReviewTags } from '@/shared/api/review'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -38,6 +37,8 @@ const COPY: Record<TagMode, { title: string; description: string; confirm: strin
 
 type TagsDialogProps = {
   mode: TagMode
+  // As fotos que a ação alcança; "Tirar" lista as tags que elas levam.
+  target: ReviewTarget
   // Quantas fotos a ação alcança, para a pessoa saber onde está mexendo.
   photoCount: number
   pending: boolean
@@ -46,9 +47,17 @@ type TagsDialogProps = {
   onClose: () => void
 }
 
-// A escolha das tags de uma ação em lote: cada tag vem da árvore do digiKam.
+// O ramo de uma tag: o caminho até o pai; a tag sem pai fica na raiz.
+function branchOf(path: string) {
+  const slash = path.lastIndexOf('/')
+  return slash === -1 ? 'Raiz da árvore' : path.slice(0, slash)
+}
+
+// A escolha das tags de uma ação em lote: "Trocar" e "Acrescentar" escolhem da árvore do digiKam;
+// "Tirar" escolhe entre as tags que as fotos levam.
 export function TagsDialog({
   mode,
+  target,
   photoCount,
   pending,
   error,
@@ -56,9 +65,14 @@ export function TagsDialog({
   onClose,
 }: TagsDialogProps) {
   const [chosen, setChosen] = useState<string[]>([])
-  const { data: tags, error: tagsError } = useLibraryTags(true)
+  const removing = mode === 'remove'
+  const library = useLibraryTags(!removing)
+  const present = usePresentReviewTags(target, removing)
+  const tagsError = removing ? present.error : library.error
+  const counts = new Map((present.data ?? []).map((tag) => [tag.path, tag.count]))
+  const paths = removing ? [...counts.keys()] : (library.data ?? []).map((tag) => tag.path)
   const copy = COPY[mode]
-  const options = (tags ?? []).map((tag) => tag.path).filter((path) => !chosen.includes(path))
+  const options = paths.filter((path) => !chosen.includes(path))
   const canConfirm = mode === 'replace' || chosen.length > 0
 
   return (
@@ -74,24 +88,31 @@ export function TagsDialog({
         {/* Escolha das tags */}
         <Combobox
           items={options}
+          groupBy={branchOf}
+          itemDetail={
+            removing ? (path) => formatCount(counts.get(path) ?? 0, 'foto', 'fotos') : undefined
+          }
           value={null}
           onValueChange={(path) => path !== null && setChosen([...chosen, path])}
-          placeholder="Buscar uma tag da árvore do digiKam"
-          emptyText="Nenhuma tag encontrada."
+          placeholder={
+            removing ? 'Buscar entre as tags das fotos' : 'Buscar uma tag da árvore do digiKam'
+          }
+          emptyText={
+            removing && paths.length === 0
+              ? 'As fotos escolhidas não têm tags.'
+              : 'Nenhuma tag encontrada.'
+          }
         />
         {chosen.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
             {chosen.map((path) => (
               <li key={path}>
-                <Badge variant="secondary">
+                <Badge
+                  variant="secondary"
+                  removeLabel={`Tirar ${path} da escolha`}
+                  onRemove={() => setChosen(chosen.filter((item) => item !== path))}
+                >
                   {path}
-                  <button
-                    type="button"
-                    aria-label={`Tirar ${path} da escolha`}
-                    onClick={() => setChosen(chosen.filter((item) => item !== path))}
-                  >
-                    <XIcon />
-                  </button>
                 </Badge>
               </li>
             ))}

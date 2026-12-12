@@ -12,12 +12,15 @@ from ..state import StateDatabase
 from . import service
 from .service import (
     PHOTOS_PAGE_SIZE,
+    PresentTag,
     ReviewActionResult,
     ReviewError,
     ReviewFilter,
     ReviewGroups,
+    ReviewPhotoDraft,
     ReviewPhotoPage,
     ReviewSummary,
+    ReviewTagsResult,
     ReviewTarget,
     TagMode,
 )
@@ -32,6 +35,11 @@ class ChangeTagsRequest(BaseModel):
     mode: TagMode
     # Caminhos da árvore do digiKam; em `replace` a lista pode ser vazia.
     tags: list[str]
+
+
+class RestoreTagsRequest(BaseModel):
+    # O `previous` que a troca de tags devolveu.
+    previous: list[ReviewPhotoDraft]
 
 
 class ActionRequest(BaseModel):
@@ -116,17 +124,36 @@ def revert_photos(body: ActionRequest, database: Database) -> ReviewActionResult
 
 
 @router.post("/tags")
-def change_photo_tags(body: ChangeTagsRequest, database: Database) -> ReviewActionResult:
-    """Troca, acrescenta ou tira tags das fotos; cada tag precisa existir na árvore do digiKam."""
-    known = {tag.path for tag in _suggestible_tags(load_config_or_400())}
-    unknown = [tag for tag in body.tags if tag not in known]
-    if unknown:
-        raise HTTPException(
-            status_code=400,
-            detail=f'A tag "{unknown[0]}" não existe na árvore do digiKam.',
-        )
+def change_photo_tags(body: ChangeTagsRequest, database: Database) -> ReviewTagsResult:
+    """Troca, acrescenta ou tira tags das fotos. Trocar e acrescentar exigem cada tag na árvore do
+    digiKam; tirar vale para qualquer tag que a foto leve."""
+    if body.mode != "remove":
+        known = {tag.path for tag in _suggestible_tags(load_config_or_400())}
+        unknown = [tag for tag in body.tags if tag not in known]
+        if unknown:
+            raise HTTPException(
+                status_code=400,
+                detail=f'A tag "{unknown[0]}" não existe na árvore do digiKam.',
+            )
     try:
         with database.session() as session:
             return service.change_tags(session, body.target, body.mode, body.tags)
     except ReviewError as error:
         raise _bad_request(error) from error
+
+
+@router.post("/tags/present")
+def list_present_tags(body: ActionRequest, database: Database) -> list[PresentTag]:
+    """As tags que as fotos escolhidas levam, com quantas fotos têm cada uma."""
+    try:
+        with database.session() as session:
+            return service.present_tags(session, body.target)
+    except ReviewError as error:
+        raise _bad_request(error) from error
+
+
+@router.post("/tags/restore")
+def restore_photo_tags(body: RestoreTagsRequest, database: Database) -> ReviewActionResult:
+    """Desfaz uma troca de tags: cada foto volta ao rascunho e ao estado de antes."""
+    with database.session() as session:
+        return service.restore_tags(session, body.previous)

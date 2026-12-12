@@ -13,6 +13,9 @@ export type ReviewFilter = ReviewTarget['filter']
 export type ReviewActionResult = components['schemas']['ReviewActionResult']
 export type ChangeTagsRequest = components['schemas']['ChangeTagsRequest']
 export type TagMode = ChangeTagsRequest['mode']
+export type ReviewTagsResult = components['schemas']['ReviewTagsResult']
+export type ReviewPhotoDraft = ReviewTagsResult['previous'][number]
+export type PresentTag = components['schemas']['PresentTag']
 
 const PAGE_SIZE = 60
 
@@ -81,6 +84,31 @@ export function useReviewAction() {
 
 export function useChangeReviewTags() {
   return useReviewMutation((request: ChangeTagsRequest) =>
-    apiFetch<ReviewActionResult>('/review/tags', { method: 'POST', body: JSON.stringify(request) }),
+    apiFetch<ReviewTagsResult>('/review/tags', { method: 'POST', body: JSON.stringify(request) }),
   )
+}
+
+// Devolve as fotos ao rascunho e ao estado que a última troca de tags guardou.
+export function useRestoreReviewTags() {
+  return useReviewMutation((previous: ReviewPhotoDraft[]) =>
+    apiFetch<ReviewActionResult>('/review/tags/restore', {
+      method: 'POST',
+      body: JSON.stringify({ previous }),
+    }),
+  )
+}
+
+// As tags que as fotos escolhidas levam agora, com quantas fotos têm cada uma.
+export function usePresentReviewTags(target: ReviewTarget, enabled: boolean) {
+  return useQuery({
+    queryKey: ['review', 'present-tags', target],
+    queryFn: () =>
+      apiFetch<PresentTag[]>('/review/tags/present', {
+        method: 'POST',
+        body: JSON.stringify({ target }),
+      }),
+    enabled,
+    // A lista nasce da seleção de agora: cada abertura do diálogo lê de novo.
+    gcTime: 0,
+  })
 }
