@@ -1,4 +1,4 @@
-"""Rotas de mover duplicatas, sob `/api/duplicates` (D7: prévia e execução)."""
+"""Rotas de tirar duplicatas para a lixeira, sob `/api/duplicates` (D7: prévia e execução)."""
 
 import os
 from typing import Annotated
@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400
-from ..folders import DestinationFolderError
 from ..inventory.models import DuplicateMark
 from ..inventory.thumbnails import original_thumbnail
 from ..jobs import JobBusyError, JobInfo, JobRunner
@@ -40,16 +39,13 @@ def _preview_or_400(database: StateDatabase) -> DuplicateMovePreview:
     config = load_config_or_400()
     if not config.paths.inbox.strip():
         raise HTTPException(status_code=400, detail="Escolha a pasta de entrada na Configuração.")
-    try:
-        with database.session() as session:
-            return build_preview(session, config)
-    except DestinationFolderError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+    with database.session() as session:
+        return build_preview(session, config)
 
 
 @router.post("/preview")
 def preview_move_duplicates(database: Database) -> DuplicateMovePreview:
-    """O que a execução moveria agora: cada duplicata marcada, o original e o destino."""
+    """O que a execução tiraria agora: cada duplicata marcada e o original dela."""
     return _preview_or_400(database)
 
 
@@ -57,7 +53,8 @@ def preview_move_duplicates(database: Database) -> DuplicateMovePreview:
 def move_duplicates(
     request: MoveDuplicatesRequest, jobs: Jobs, database: Database
 ) -> JobInfo | JSONResponse:
-    """Confere que a prévia ainda vale e move, em segundo plano, as duplicatas marcadas na tela."""
+    """Confere que a prévia ainda vale e leva, em segundo plano, as duplicatas marcadas na tela
+    para a lixeira."""
     try:
         jobs.ensure_idle()
     except JobBusyError as error:
@@ -66,7 +63,7 @@ def move_duplicates(
     preview = _preview_or_400(database)
     if preview.fingerprint != request.fingerprint:
         changed = DuplicatesPreviewChanged(
-            detail="A prévia mudou desde que você a abriu. Confira a nova antes de mover.",
+            detail="A prévia mudou desde que você a abriu. Confira a nova antes de continuar.",
             preview=preview,
         )
         return JSONResponse(changed.model_dump(mode="json"), status_code=409)
@@ -87,7 +84,7 @@ def move_duplicates(
             run_id,
             done=0,
             total=len(selected),
-            work=make_move_work(database, run_id, preview.destination_folder, selected, kept_ids),
+            work=make_move_work(database, run_id, selected, kept_ids),
         )
     except JobBusyError as error:
         journal.discard_run(run_id)

@@ -1,0 +1,192 @@
+"""Rotas da lixeira, sob `/api/trash` (D7: prévia e execução)."""
+
+import os
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel
+
+from ..api import get_database, get_jobs
+from ..history import UndoStepInfo, undo_step_info
+from ..inventory.service import mark_present
+from ..inventory.thumbnails import original_thumbnail
+from ..jobs import JobBusyError, JobInfo, JobRunner
+from ..journal import Journal, UndoStep, make_undo_work
+from ..media import MediaError
+from ..mediafiles import media_kind
+from ..review.service import revert_rejected_at
+from ..state import StateDatabase
+from .service import (
+    EmptyPreview,
+    RestoreError,
+    TrashContents,
+    describe_trash,
+    list_trash,
+    make_empty_work,
+    plan_empty,
+    plan_restore,
+    restore_fingerprint,
+)
+
+router = APIRouter(prefix="/api/trash", generate_unique_id_function=lambda route: route.name)
+
+Jobs = Annotated[JobRunner, Depends(get_jobs)]
+Database = Annotated[StateDatabase, Depends(get_database)]
+
+
+class RestoreItems(BaseModel):
+    # As mídias da lixeira a restaurar: o id da operação que as levou para lá.
+    operation_ids: list[int]
+
+
+class RestoreRequest(RestoreItems):
+    # A impressão digital da prévia que a pessoa viu.
+    fingerprint: str
+
+
+class EmptyRequest(BaseModel):
+    fingerprint: str
+
+
+class EmptyPreviewChanged(BaseModel):
+    detail: str
+    preview: EmptyPreview
+
+
+class RestorePreview(BaseModel):
+    # Cada arquivo, para onde volta e o que o disco de agora pede.
+    steps: list[UndoStepInfo]
+    # O SHA-256 da prévia: a execução confere que ela ainda vale.
+    fingerprint: str
+
+
+class RestorePreviewChanged(BaseModel):
+    detail: str
+    preview: RestorePreview
+
+
+def _plan_or_400(database: StateDatabase, operation_ids: list[int]) -> list[UndoStep]:
+    try:
+        with database.session() as session:
+            return plan_restore(session, operation_ids)
+    except RestoreError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+def _restore_preview(steps: list[UndoStep]) -> RestorePreview:
+    return RestorePreview(
+        steps=[undo_step_info(step) for step in steps], fingerprint=restore_fingerprint(steps)
+    )
+
+
+@router.get("/items")
+def get_trash(database: Database) -> TrashContents:
+    """O que está na lixeira, agrupado pela execução que mandou."""
+    with database.session() as session:
+        return describe_trash(list_trash(session))
+
+
+@router.get("/items/{operation_id}/thumbnail", response_class=FileResponse)
+def get_trash_thumbnail(operation_id: int, database: Database) -> FileResponse:
+    """A miniatura de uma foto da lixeira: o caminho vem do diário, não da requisição."""
+    with database.session() as session:
+        entry = next(
+            (item for item in list_trash(session) if item.media.operation_id == operation_id),
+            None,
+        )
+    if entry is None:
+        raise HTTPException(status_code=404, detail="A mídia não está na lixeira.")
+    if media_kind(entry.media.path) != "photo":
+        raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+    try:
+        path = original_thumbnail(os.path.normpath(entry.media.path))
+    except (OSError, MediaError) as error:
+        raise HTTPException(status_code=404, detail="Não foi possível ler a foto.") from error
+    return FileResponse(path, media_type="image/webp")
+
+
+def back_to_flow(database: StateDatabase, path: str) -> None:
+    """A mídia restaurada pela Lixeira volta ao fluxo: presente no inventário e, se tinha sido
+    rejeitada, a revisar."""
+    mark_present(database, path)
+    revert_rejected_at(database, path)
+
+
+@router.post("/restore/preview")
+def preview_restore(body: RestoreItems, database: Database) -> RestorePreview:
+    """O que restaurar as mídias faria agora, arquivo a arquivo."""
+    return _restore_preview(_plan_or_400(database, body.operation_ids))
+
+
+@router.post("/restore", response_model=JobInfo, responses={409: {"model": RestorePreviewChanged}})
+def restore(request: RestoreRequest, jobs: Jobs, database: Database) -> JobInfo | JSONResponse:
+    """Confere que a prévia ainda vale e restaura as mídias em segundo plano."""
+    try:
+        jobs.ensure_idle()
+    except JobBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    steps = _plan_or_400(database, request.operation_ids)
+    preview = _restore_preview(steps)
+    if preview.fingerprint != request.fingerprint:
+        changed = RestorePreviewChanged(
+            detail="O estado dos arquivos mudou desde a prévia. Confira a nova antes de restaurar.",
+            preview=preview,
+        )
+        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
+
+    journal = Journal(database)
+    run_id = journal.begin_run("restore")
+    try:
+        return jobs.start(
+            "restore",
+            run_id,
+            done=0,
+            total=len(steps),
+            work=make_undo_work(database, run_id, steps, lambda path: back_to_flow(database, path)),
+        )
+    except JobBusyError as error:
+        journal.discard_run(run_id)
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@router.post("/empty/preview")
+def preview_empty(database: Database) -> EmptyPreview:
+    """Quantos arquivos e quanto espaço o esvaziamento libera."""
+    with database.session() as session:
+        return plan_empty(list_trash(session))[0]
+
+
+@router.post("/empty", response_model=JobInfo, responses={409: {"model": EmptyPreviewChanged}})
+def empty_trash(request: EmptyRequest, jobs: Jobs, database: Database) -> JobInfo | JSONResponse:
+    """Confere que a prévia ainda vale e apaga de vez o que está na lixeira, em segundo plano."""
+    try:
+        jobs.ensure_idle()
+    except JobBusyError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+    with database.session() as session:
+        preview, files = plan_empty(list_trash(session))
+    if preview.fingerprint != request.fingerprint:
+        changed = EmptyPreviewChanged(
+            detail="A lixeira mudou desde a prévia. Confira a nova antes de esvaziar.",
+            preview=preview,
+        )
+        return JSONResponse(changed.model_dump(mode="json"), status_code=409)
+    if not files:
+        raise HTTPException(status_code=400, detail="A lixeira está vazia.")
+
+    journal = Journal(database)
+    run_id = journal.begin_run("empty_trash")
+    try:
+        return jobs.start(
+            "empty_trash",
+            run_id,
+            done=0,
+            total=len(files),
+            work=make_empty_work(database, run_id, files),
+        )
+    except JobBusyError as error:
+        journal.discard_run(run_id)
+        raise HTTPException(status_code=409, detail=str(error)) from error

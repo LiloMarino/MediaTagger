@@ -21,11 +21,14 @@ from .jobs import JobContext, Work
 from .moves import COLLISION_REASONS, PART_SUFFIX, MoveResult, collision_of, move_file, sha256_of
 from .state import Base, StateDatabase, UtcDateTime, utc_now
 
-RunKind = Literal["move_duplicates", "apply", "undo"]
+# `restore` devolve mídias da lixeira ao lugar de origem; `empty_trash` apaga o que está nela.
+RunKind = Literal["move_duplicates", "apply", "undo", "restore", "empty_trash"]
 RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
 OperationStatus = Literal["pending", "done", "skipped", "failed"]
 # `sidecar_write` é a gravação de tags num sidecar: a origem e o destino são o próprio sidecar.
-OperationRole = Literal["media", "sidecar", "sidecar_write"]
+# `purge` é o apagamento de um arquivo da lixeira: a origem e o destino são o próprio arquivo, e
+# `reverts_id` aponta a operação que o levou para lá.
+OperationRole = Literal["media", "sidecar", "sidecar_write", "purge"]
 # O que o desfazer faz com uma operação, conforme o que o disco mostra agora.
 UndoAction = Literal[
     "restore",
@@ -343,6 +346,19 @@ class Journal:
         self.resolve(operation_id, "done", reason, digest)
         return MoveResult("done", reason, digest)
 
+    def purge(self, run_id: int, path: str, *, reverts_id: int) -> MoveResult:
+        """Apaga de vez o arquivo `path` da lixeira. A operação entra no diário antes, e o
+        apagamento encerra o desfazer da execução que mandou o arquivo para lá."""
+        operation_id = self._open(run_id, "purge", path, path, reverts_id=reverts_id)
+        try:
+            os.remove(path)
+        except OSError as error:
+            self.resolve(operation_id, "failed", str(error))
+            return MoveResult("failed", str(error))
+        reason = "Apagado ao esvaziar a lixeira."
+        self.resolve(operation_id, "done", reason)
+        return MoveResult("done", reason)
+
     def remove_copy(
         self, run_id: int, copy: str, kept: str, role: OperationRole, *, reverts_id: int
     ) -> MoveResult:
@@ -451,6 +467,22 @@ def undoable_operations(session: Session, run_id: int) -> list[JournalOperation]
     )
 
 
+def trash_emptied_at(session: Session, run_id: int) -> datetime | None:
+    """Quando a lixeira foi esvaziada por último levando arquivos desta execução; `None` se nenhum
+    arquivo dela foi apagado."""
+    own_operations = select(JournalOperation.id).where(JournalOperation.run_id == run_id)
+    return session.scalars(
+        select(JournalRun.started_at)
+        .join(JournalOperation, JournalOperation.run_id == JournalRun.id)
+        .where(
+            JournalOperation.role == "purge",
+            JournalOperation.status == "done",
+            JournalOperation.reverts_id.in_(own_operations),
+        )
+        .order_by(JournalRun.id.desc())
+    ).first()
+
+
 def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
     """O que desfazer uma execução faria agora, lido só do diário e do disco."""
     run = session.get(JournalRun, run_id)
@@ -458,8 +490,14 @@ def plan_undo(session: Session, run_id: int) -> list[UndoStep]:
         raise RunNotFoundError(run_id)
     if run.kind == "undo":
         raise UndoError("Uma execução de desfazer não se desfaz.")
+    if run.kind in ("restore", "empty_trash"):
+        raise UndoError("Esta execução não se desfaz: ela mexeu só na lixeira.")
     if run.status == "running":
         raise UndoError("Esta execução ainda está rodando.")
+    emptied_at = trash_emptied_at(session, run_id)
+    if emptied_at is not None:
+        day = f"{emptied_at.astimezone():%d/%m/%Y}"
+        raise UndoError(f"Os arquivos foram apagados ao esvaziar a lixeira em {day}.")
     already_undone = session.scalars(
         select(JournalRun.id).where(JournalRun.undoes_run_id == run_id, JournalRun.status == "done")
     ).first()

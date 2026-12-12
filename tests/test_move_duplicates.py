@@ -30,29 +30,29 @@ RUNS = "/api/history/runs"
 
 
 class Env(Workspace):
-    """A entrada, a Biblioteca, o banco do digiKam e a pasta de duplicatas sintéticos."""
+    """A entrada, a Biblioteca e o banco do digiKam sintéticos."""
 
     def __init__(self, root: Path) -> None:
         super().__init__(root)
         self.root = root
-        self.duplicates = root / "Duplicatas"
+        self.old_folder = root / "Duplicatas antigas"
+
+    def trash(self, run_id: int) -> Path:
+        """A pasta que a execução `run_id` usa dentro da lixeira do app."""
+        return self.root / "localappdata" / "mediatagger" / "trash" / str(run_id)
 
     def configure(  # type: ignore[override]
         self,
         *,
         digikam: bool = True,
         limit: int = DEFAULT_PHASH_LIMIT,
-        duplicates: Path | str | None = None,
         library: Path | None = None,
     ) -> None:
-        folder = self.duplicates if duplicates is None else duplicates
         library = self.library if library is None else library
         save_config(
             AppConfig(
                 digikam=DigikamConfig(database=str(self.database) if digikam else ""),
-                paths=PathsConfig(
-                    inbox=str(self.inbox), library=str(library), duplicates=str(folder)
-                ),
+                paths=PathsConfig(inbox=str(self.inbox), library=str(library)),
                 duplicates=DuplicatesConfig(phash_limit=limit),
             )
         )
@@ -143,7 +143,7 @@ def operations(client: TestClient, run_id: int) -> list[JournalOperation]:
 
 
 @pytest.mark.parametrize("between_volumes", [False, True], ids=["same_volume", "between_volumes"])
-def test_the_exact_duplicates_go_to_the_folder_and_undo_brings_each_back_with_the_same_hash(
+def test_the_exact_duplicates_go_to_the_trash_and_undo_brings_each_back_with_the_same_hash(
     make_client, env: Env, monkeypatch: pytest.MonkeyPatch, between_volumes: bool
 ) -> None:
     if between_volumes:
@@ -155,7 +155,6 @@ def test_the_exact_duplicates_go_to_the_folder_and_undo_brings_each_back_with_th
     env.put("outra.jpg", photo(2))
     client = make_client()
     run_entry(client)
-    assert not env.duplicates.exists()
 
     data = preview(client)
     assert [item["relative_path"] for item in data["items"]] == [
@@ -165,14 +164,13 @@ def test_the_exact_duplicates_go_to_the_folder_and_undo_brings_each_back_with_th
     first = data["items"][0]
     assert first["original_path"] == os.path.normpath(env.inbox / "a.jpg")
     assert (first["original_location"], first["kind"], first["distance"]) == ("inbox", "exact", 0)
-    assert first["destination"] == str(env.duplicates / "evento" / "y.jpg")
-    assert first["name_exists"] is False
 
     job = move_all(client)
 
     assert job["kind"] == "move_duplicates"
+    trash = env.trash(job["subject_id"])
     for name in ("y.jpg", "z.jpg"):
-        assert (env.duplicates / "evento" / name).read_bytes() == content
+        assert (trash / "evento" / name).read_bytes() == content
         assert not (env.inbox / "evento" / name).exists()
     assert (env.inbox / "a.jpg").exists() and (env.inbox / "outra.jpg").exists()
     assert missing_by_name(client) == {
@@ -192,7 +190,7 @@ def test_the_exact_duplicates_go_to_the_folder_and_undo_brings_each_back_with_th
     for name in ("y.jpg", "z.jpg"):
         back = env.inbox / "evento" / name
         assert sha(back.read_bytes()) == sha(content)
-        assert not (env.duplicates / "evento" / name).exists()
+        assert not (trash / "evento" / name).exists()
     assert missing_by_name(client)["y.jpg"] is False
     newest, original = runs(client)
     assert (newest["kind"], newest["status"], newest["undoes_run_id"], newest["done"]) == (
@@ -207,37 +205,6 @@ def test_the_exact_duplicates_go_to_the_folder_and_undo_brings_each_back_with_th
     # A próxima rodada da Entrada marca de novo o que ainda é duplicata.
     run_entry(client)
     assert marked_names(client) == {"y.jpg", "z.jpg"}
-
-
-def test_a_name_that_exists_at_the_destination_stays_in_the_inbox_and_in_the_report(
-    make_client, env: Env
-) -> None:
-    content = photo(1)
-    env.put("a.jpg", content)
-    env.put("z.jpg", content)
-    env.put("y.jpg", content)
-    (env.duplicates).mkdir()
-    (env.duplicates / "z.jpg").write_bytes(b"outro arquivo")
-    client = make_client()
-    run_entry(client)
-
-    data = preview(client)
-    assert {item["relative_path"]: item["name_exists"] for item in data["items"]} == {
-        "y.jpg": False,
-        "z.jpg": True,
-    }
-    job = move_all(client)
-
-    assert (env.duplicates / "z.jpg").read_bytes() == b"outro arquivo"
-    assert (env.inbox / "z.jpg").read_bytes() == content
-    assert (env.duplicates / "y.jpg").read_bytes() == content
-    assert missing_by_name(client)["z.jpg"] is False
-    [run] = runs(client)
-    assert (run["done"], run["skipped"]) == (1, 1)
-    [issue] = report(client, job["subject_id"])["issues"]
-    assert issue["status"] == "skipped"
-    assert issue["source"] == str(env.inbox / "z.jpg")
-    assert "já existe" in issue["reason"]
 
 
 def test_the_sidecar_goes_with_the_media_and_arrives_first_in_both_directions(
@@ -262,7 +229,7 @@ def test_the_sidecar_goes_with_the_media_and_arrives_first_in_both_directions(
 
     assert calls == ["z.jpg.xmp", "z.jpg"]
     assert [op.role for op in operations(client, job["subject_id"])] == ["sidecar", "media"]
-    assert (env.duplicates / "z.jpg.xmp").read_bytes() == b"tags"
+    assert (env.trash(job["subject_id"]) / "z.jpg.xmp").read_bytes() == b"tags"
     assert not (env.inbox / "z.jpg.xmp").exists()
 
     calls.clear()
@@ -284,34 +251,20 @@ def test_a_preview_that_changed_answers_409_with_the_new_preview_and_moves_nothi
     client = make_client()
     run_entry(client)
     seen = preview(client)
-    env.duplicates.mkdir()
-    (env.duplicates / "z.jpg").write_bytes(b"chegou depois")
+    (env.inbox / "z.jpg.xmp").write_bytes(b"chegou depois")
 
     response = move_request(client, seen)
 
     assert response.status_code == 409
     body = response.json()
     assert body["preview"]["fingerprint"] != seen["fingerprint"]
-    assert body["preview"]["items"][0]["name_exists"] is True
+    assert body["preview"]["items"][0]["has_sidecar"] is True
     assert "mudou" in body["detail"]
     assert (env.inbox / "z.jpg").exists()
     assert runs(client) == []
     # Com a prévia nova, a execução segue.
     assert move_request(client, body["preview"]).status_code == 200
     wait(client)
-
-
-def test_the_fingerprint_covers_the_destination_folder(make_client, env: Env) -> None:
-    content = photo(1)
-    env.put("a.jpg", content)
-    env.put("z.jpg", content)
-    client = make_client()
-    run_entry(client)
-    seen = preview(client)
-
-    env.configure(digikam=False, duplicates=env.root / "Outra")
-
-    assert move_request(client, seen).status_code == 409
 
 
 def test_a_busy_executor_answers_409_with_the_reason(make_client, env: Env) -> None:
@@ -422,7 +375,7 @@ def test_undo_with_the_origin_taken_by_the_same_content_removes_only_the_copy(
     undo(client, run_id)
 
     assert (env.inbox / "z.jpg").read_bytes() == content
-    assert not (env.duplicates / "z.jpg").exists()
+    assert not (env.trash(run_id) / "z.jpg").exists()
     newest = runs(client)[0]
     assert (newest["kind"], newest["done"]) == ("undo", 1)
 
@@ -437,7 +390,7 @@ def test_undo_with_the_origin_taken_by_another_file_touches_nothing_and_reports(
     undo_job = undo(client, run_id)
 
     assert (env.inbox / "z.jpg").read_bytes() == b"outro arquivo"
-    assert (env.duplicates / "z.jpg").read_bytes() == content
+    assert (env.trash(run_id) / "z.jpg").read_bytes() == content
     [issue] = report(client, undo_job["subject_id"])["issues"]
     assert issue["status"] == "skipped"
     assert "ocupada" in issue["reason"]
@@ -455,15 +408,16 @@ def test_an_undo_preview_that_changed_answers_409(make_client, env: Env) -> None
 
     assert response.status_code == 409
     assert response.json()["preview"]["steps"][0]["action"] == "conflict"
-    assert (env.duplicates / "z.jpg").exists()
+    assert (env.trash(run_id) / "z.jpg").exists()
 
 
 def seed_interrupted_run(client: TestClient, env: Env) -> int:
-    """Uma execução interrompida com uma operação pendente em cada estado do disco."""
+    """Uma execução interrompida, de antes da lixeira (o destino é uma pasta qualquer, que a
+    configuração não conhece), com uma operação pendente em cada estado do disco."""
     db = state(client)
     log = Journal(db)
     run_id = log.begin_run("move_duplicates")
-    env.duplicates.mkdir()
+    env.old_folder.mkdir()
     cases = {
         # só o destino existe: a operação aconteceu
         "so_destino.jpg": (False, True, b"1", b"1"),
@@ -479,13 +433,13 @@ def seed_interrupted_run(client: TestClient, env: Env) -> int:
             if at_source:
                 (env.inbox / name).write_bytes(source_bytes)
             if at_destination:
-                (env.duplicates / name).write_bytes(destination_bytes)
+                (env.old_folder / name).write_bytes(destination_bytes)
             session.add(
                 JournalOperation(
                     run_id=run_id,
                     role="media",
                     source=str(env.inbox / name),
-                    destination=str(env.duplicates / name),
+                    destination=str(env.old_folder / name),
                     status="pending",
                 )
             )
@@ -511,12 +465,12 @@ def test_undo_of_an_interrupted_run_reads_each_pending_operation_from_the_disk(
     undo_job = undo(client, run_id)
 
     assert (env.inbox / "so_destino.jpg").read_bytes() == b"1"
-    assert not (env.duplicates / "so_destino.jpg").exists()
+    assert not (env.old_folder / "so_destino.jpg").exists()
     assert (env.inbox / "so_origem.jpg").read_bytes() == b"2"
     assert (env.inbox / "mesmo_hash.jpg").read_bytes() == b"3"
-    assert not (env.duplicates / "mesmo_hash.jpg").exists()
+    assert not (env.old_folder / "mesmo_hash.jpg").exists()
     assert (env.inbox / "hash_diferente.jpg").read_bytes() == b"4"
-    assert (env.duplicates / "hash_diferente.jpg").read_bytes() == b"5"
+    assert (env.old_folder / "hash_diferente.jpg").read_bytes() == b"5"
     original = {Path(op.source).name: op.status for op in operations(client, run_id)}
     assert original["so_destino.jpg"] == "done"
     assert original["so_origem.jpg"] == "skipped"
@@ -540,73 +494,20 @@ def test_a_run_left_running_by_a_dead_app_becomes_interrupted(make_client, env: 
         assert (run.status, run.finished_at is not None) == ("interrupted", True)
 
 
-# --- a pasta de duplicatas ------------------------------------------------------------------
+# --- sem pasta de destino na configuração ---------------------------------------------------
 
 
-def test_an_empty_duplicates_folder_is_refused_pointing_to_the_configuration(
-    make_client, env: Env
-) -> None:
-    env.put("a.jpg", photo(1))
-    env.configure(digikam=False, duplicates="")
-    client = make_client()
-
-    response = client.post(PREVIEW, headers=ORIGIN)
-
-    assert response.status_code == 400
-    assert "Configuração" in response.json()["detail"]
-
-
-@pytest.mark.parametrize(
-    "where",
-    ["inbox", "inside_inbox", "library", "inside_library", "collection_root", "contains_inbox"],
-)
-def test_a_folder_inside_the_inbox_the_library_or_a_collection_root_is_refused(
-    make_client, env: Env, where: str
-) -> None:
-    env.put("a.jpg", photo(1))
-    folders = {
-        "inbox": env.inbox,
-        "inside_inbox": env.inbox / "Duplicatas",
-        "library": env.library,
-        "inside_library": env.library / "Duplicatas",
-        "collection_root": env.library.parent / "Duplicatas",
-        "contains_inbox": env.root,
-    }
-    # A Biblioteca configurada fica fora da raiz: só a raiz do digiKam acusa essa pasta.
-    other_library = env.root / "Outra" if where == "collection_root" else None
-    env.configure(digikam=True, duplicates=folders[where], library=other_library)
-    client = make_client()
-
-    response = client.post(PREVIEW, headers=ORIGIN)
-
-    assert response.status_code == 400
-    assert "fora de" in response.json()["detail"]
-
-
-def test_the_execution_checks_the_folder_again(make_client, env: Env) -> None:
+def test_the_preview_and_the_move_need_only_the_inbox(make_client, env: Env) -> None:
     content = photo(1)
     env.put("a.jpg", content)
     env.put("z.jpg", content)
+    save_config(AppConfig(paths=PathsConfig(inbox=str(env.inbox), library=str(env.library))))
     client = make_client()
     run_entry(client)
-    seen = preview(client)
 
-    env.configure(digikam=False, duplicates=env.inbox / "Duplicatas")
+    job = move_all(client)
 
-    response = move_request(client, seen)
-    assert response.status_code == 400
-    assert (env.inbox / "z.jpg").exists()
-
-
-def test_the_duplicates_folder_is_a_configuration_key(make_client) -> None:
-    client = make_client()
-    config = client.get("/api/config").json()["config"]
-    assert config["paths"]["duplicates"] == ""
-    config["paths"]["duplicates"] = "D:/Duplicatas"
-
-    assert client.put("/api/config", json=config, headers=ORIGIN).status_code == 200
-
-    assert client.get("/api/config").json()["config"]["paths"]["duplicates"] == "D:/Duplicatas"
+    assert (env.trash(job["subject_id"]) / "z.jpg").read_bytes() == content
 
 
 # --- a miniatura do original ----------------------------------------------------------------

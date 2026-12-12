@@ -25,7 +25,7 @@ export function DuplicatesPage() {
         <h1 className="font-heading text-xl font-semibold">Duplicatas</h1>
         <p className="text-sm text-muted-foreground">
           As duplicatas que a Entrada marcou, cada uma ao lado do original. Nada é apagado: o
-          arquivo vai para a pasta de duplicatas, e o Histórico desfaz.
+          arquivo vai para a Lixeira, e o Histórico desfaz.
         </p>
         <div className="flex gap-2">
           <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>

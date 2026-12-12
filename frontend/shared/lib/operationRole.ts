@@ -5,4 +5,5 @@ export const ROLE_SUFFIX: Record<OperationInfo['role'], string> = {
   media: '',
   sidecar: ' (sidecar)',
   sidecar_write: ' (tags no sidecar)',
+  purge: ' (apagado da lixeira)',
 }

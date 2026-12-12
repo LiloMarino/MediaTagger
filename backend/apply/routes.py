@@ -7,7 +7,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from ..api import get_database, get_jobs, load_config_or_400, read_library_or_400
-from ..folders import DestinationFolderError
 from ..jobs import JobBusyError, JobInfo, JobRunner
 from ..journal import Journal
 from ..state import StateDatabase
@@ -53,14 +52,14 @@ def _plan_or_400(database: StateDatabase, exiftool: ExifTool) -> ApplyPlan:
         exiftool.executable()
         with database.session() as session:
             return build_plan(session, exiftool, config, [tag.path for tag in library.tags])
-    except (XmpError, ApplyConfigError, DestinationFolderError) as error:
+    except (XmpError, ApplyConfigError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post("/preview")
 def preview_apply(database: Database, exiftool: Tool) -> ApplyPreview:
-    """O que aplicar a revisão faria agora: os sidecars, a Biblioteca, as rejeitadas e os nomes
-    que já existem no destino."""
+    """O que aplicar a revisão faria agora: os sidecars, a Biblioteca, a lixeira e os nomes que
+    já existem no destino."""
     return _plan_or_400(database, exiftool).preview
 
 

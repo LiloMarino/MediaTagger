@@ -23,7 +23,7 @@ flowchart LR
     cls --> rev["Revisão<br/>você aprova na grade"]
     rev --> apl["Aplicar<br/>grava o sidecar XMP e move"]
     apl --> bib[("Biblioteca, uma pasta por ano")]
-    apl -->|rejeitadas e duplicatas| out["Pastas próprias, fora da coleção"]
+    apl -->|rejeitadas e duplicatas| out["Lixeira do app, fora da coleção"]
     bib --> dk["digiKam importa as tags<br/>e cuida dos rostos e do acervo"]
     dk --> ver["Conferir"]
 ```
@@ -55,7 +55,7 @@ O digiKam precisa estar configurado para ler os sidecars no formato `nome.ext.xm
 ## Regras
 
 - A mídia original nunca é editada nem renomeada.
-- Nenhum arquivo é apagado. Rejeitadas e duplicatas vão para pastas próprias.
+- Nenhum arquivo é apagado até você esvaziar a lixeira do app: rejeitadas e duplicatas vão para ela, e dá para restaurar.
 - Toda ação que muda arquivo mostra a prévia e só roda com a sua confirmação.
 - Toda mudança entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira.
 - O modelo só escolhe de uma lista fechada: a árvore de tags do digiKam, menos as pessoas, que ficam com o reconhecimento facial dele. Tag nova só nasce depois que você aprova.

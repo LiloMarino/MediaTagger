@@ -47,6 +47,17 @@ const JOB_COPY: Record<JobInfo['kind'], { title: string; running: string; stoppi
     running: 'O desfazer segue em segundo plano. Dá para sair desta tela.',
     stopping: 'Parando: o desfazer termina o arquivo em curso e pode ser repetido depois.',
   },
+  restore: {
+    title: 'Restaurando da lixeira',
+    running: 'A restauração segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: a restauração termina o arquivo em curso, e o que sobrar segue na lixeira.',
+  },
+  empty_trash: {
+    title: 'Esvaziando a lixeira',
+    running: 'O esvaziamento segue em segundo plano. Dá para sair desta tela.',
+    stopping:
+      'Parando: o esvaziamento termina o arquivo em curso, e o que sobrar segue na lixeira.',
+  },
 }
 
 type JobProgressCardProps = {

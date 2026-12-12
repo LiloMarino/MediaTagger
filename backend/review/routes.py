@@ -105,7 +105,7 @@ def approve_photos(body: ActionRequest, database: Database) -> ReviewActionResul
 
 @router.post("/reject")
 def reject_photos(body: ActionRequest, database: Database) -> ReviewActionResult:
-    """Marca as fotos como rejeitadas; a pasta de rejeitadas é da etapa de levar para a
+    """Marca as fotos como rejeitadas; elas vão para a lixeira na etapa de levar para a
     Biblioteca."""
     try:
         with database.session() as session:

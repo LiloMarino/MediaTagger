@@ -11,8 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table'
-
-import { ROLE_SUFFIX } from './operationRole'
+import { ROLE_SUFFIX } from '@/shared/lib/operationRole'
 
 const OPERATION_STATUS = {
   skipped: { label: 'Pulada', variant: 'warning' },

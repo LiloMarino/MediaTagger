@@ -13,8 +13,7 @@ import {
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Spinner } from '@/shared/components/ui/spinner'
 import { formatCount } from '@/shared/lib/format'
-
-import { ROLE_SUFFIX } from './operationRole'
+import { ROLE_SUFFIX } from '@/shared/lib/operationRole'
 
 // As ações do desfazer que mudam algo no disco; as outras só registram por que nada foi tocado.
 const RESTORING_ACTIONS = new Set<UndoPreview['steps'][number]['action']>([

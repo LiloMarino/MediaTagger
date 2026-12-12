@@ -47,9 +47,6 @@ export function DuplicateRow({ item, selected, onSelectedChange }: DuplicateRowP
             <Badge variant="outline">Perceptual, distância {item.distance}</Badge>
           )}
           {item.has_sidecar && <Badge variant="outline">Com sidecar</Badge>}
-          {item.name_exists && (
-            <Badge variant="warning">Nome já existe no destino: fica na entrada</Badge>
-          )}
         </div>
       </div>
     </li>

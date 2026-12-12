@@ -201,6 +201,15 @@ def mark_moved(database: StateDatabase, item_id: int) -> None:
         session.commit()
 
 
+def mark_present(database: StateDatabase, path: str) -> None:
+    """A mídia que voltou para a entrada deixa de estar ausente no inventário."""
+    with database.session() as session:
+        session.execute(
+            update(InventoryItem).where(InventoryItem.path == path).values(missing=False)
+        )
+        session.commit()
+
+
 def _set_missing(database: StateDatabase, item_ids: list[int], missing: bool) -> None:
     if not item_ids:
         return

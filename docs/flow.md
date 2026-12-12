@@ -2,7 +2,7 @@
 
 O MediaTagger cuida da etapa das tags: separa as duplicatas, sugere as tags, passa pela sua revisão, grava os sidecars e leva a mídia para a pasta do ano na Biblioteca. O digiKam cuida do resto: no primeiro scan ele importa as tags do sidecar, e daí em diante reconhece os rostos, busca e gerencia o acervo.
 
-Na primeira vez, a Configuração recebe a pasta de entrada, a Biblioteca, o banco do digiKam, o servidor do modelo e as pastas de duplicatas e de rejeitadas, e o Diagnóstico confere cada uma.
+Na primeira vez, a Configuração recebe a pasta de entrada, a Biblioteca, o banco do digiKam, o servidor do modelo, e o Diagnóstico confere cada um.
 
 ## O caminho de sempre
 
@@ -20,10 +20,10 @@ flowchart LR
 | Tela | O que acontece |
 |---|---|
 | Entrada | Lista o que chegou na pasta de entrada, com a data de cada mídia, e marca as duplicatas: as que já estão na Biblioteca e as repetidas dentro da própria entrada. |
-| Duplicatas | Mostra os pares, com a prévia, e move as duplicatas marcadas para a pasta de duplicatas. |
+| Duplicatas | Mostra os pares, com a prévia, e move as duplicatas marcadas para a Lixeira do app. |
 | Classificação | O modelo sugere as tags de cada foto, escolhidas da árvore de tags do digiKam, e depois agrupa as fotos em eventos pelo horário. Roda em lotes, e um lote pode parar num número de fotos ou num horário. |
 | Revisão | Você confere as sugestões por evento e por grupo, troca o que estiver errado, aprova ou rejeita. |
-| Aplicar | A prévia mostra o que vai mudar. Na confirmação, cada foto aprovada ganha as tags no sidecar, ainda na entrada, e só depois vai para `Biblioteca/<ano>`, com o sidecar chegando antes dela. As rejeitadas vão para a pasta de rejeitadas. |
+| Aplicar | A prévia mostra o que vai mudar. Na confirmação, cada foto aprovada ganha as tags no sidecar, ainda na entrada, e só depois vai para `Biblioteca/<ano>`, com o sidecar chegando antes dela. As rejeitadas vão para a Lixeira do app. |
 | Conferir | Depois de o digiKam procurar itens novos, confere se cada mídia levada está lá com as tags do sidecar e lista as que faltam. |
 | Histórico | Mostra o relatório de cada execução e desfaz uma execução inteira. |
 
@@ -47,7 +47,7 @@ flowchart LR
 flowchart LR
     entrada["Pasta de entrada"] --> inv["Entrada"]
     inv --> q{"Já está na<br/>Biblioteca?"}
-    q -- sim --> dup["Duplicatas<br/>pasta de duplicatas"]
+    q -- sim --> dup["Duplicatas<br/>Lixeira"]
     q -- não --> fluxo["Classificação → Revisão → Aplicar → Conferir"]
     fluxo --> bib["Biblioteca/2024"]
 ```
@@ -83,9 +83,9 @@ flowchart LR
 |---|---|
 | Aprovada | `Biblioteca/<ano>`, pela data da foto, com o sidecar ao lado |
 | Aprovada sem tag | `Biblioteca/<ano>`, sem sidecar novo; um sidecar que ela já tinha vai junto |
-| Rejeitada | A pasta de rejeitadas, com as subpastas da entrada; sem essa pasta na Configuração, fica na entrada |
-| Duplicata | A pasta de duplicatas, com as subpastas da entrada |
-| Nome que já existe na Biblioteca, com a mesma foto | A pasta de duplicatas |
+| Rejeitada | A Lixeira do app, com as subpastas da entrada |
+| Duplicata | A Lixeira do app, com as subpastas da entrada |
+| Nome que já existe na Biblioteca, com a mesma foto | A Lixeira do app |
 | Nome que já existe na Biblioteca, com outro conteúdo | Fica na entrada, e a prévia e o relatório do Histórico a mostram |
 | Ainda não revisada | Fica na entrada |
 | Vídeo | Fica na entrada: a classificação ainda é só de fotos |

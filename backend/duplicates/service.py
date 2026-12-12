@@ -1,4 +1,4 @@
-"""A prévia e a execução de mover as duplicatas que a Entrada marcou para a pasta de duplicatas."""
+"""A prévia e a execução de tirar as duplicatas que a Entrada marcou: elas vão para a lixeira."""
 
 import hashlib
 import json
@@ -11,18 +11,18 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from ..config import AppConfig
-from ..folders import resolve_destination_folder
 from ..inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
 from ..inventory.service import mark_moved, relative_to_inbox
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
 from ..mediafiles import MediaKind, media_kind
 from ..state import StateDatabase
+from ..trash.service import send_to_trash
 
 
 class DuplicateMoveItem(BaseModel):
     item_id: int
-    # O caminho completo na entrada e o relativo a ela (que se repete dentro da pasta de destino).
+    # O caminho completo na entrada e o relativo a ela (que se repete dentro da lixeira).
     path: str
     relative_path: str
     media_kind: MediaKind
@@ -34,16 +34,12 @@ class DuplicateMoveItem(BaseModel):
     kind: Literal["exact", "perceptual"]
     # A distância de Hamming entre os pHashes; 0 na exata.
     distance: int
-    destination: str
-    # O nome já existe no destino: o arquivo fica na entrada e entra no relatório.
-    name_exists: bool
 
 
 class DuplicateMovePreview(BaseModel):
-    destination_folder: str
     items: list[DuplicateMoveItem]
-    # O SHA-256 do conteúdo da prévia, pasta de destino incluída: o servidor confere que o que
-    # vai ser movido é o que a pessoa viu.
+    # O SHA-256 do conteúdo da prévia: o servidor confere que o que vai para a lixeira é o que a
+    # pessoa viu.
     fingerprint: str
 
 
@@ -54,20 +50,16 @@ class DuplicatesPreviewChanged(BaseModel):
     preview: DuplicateMovePreview
 
 
-def _fingerprint(folder: str, items: Sequence[DuplicateMoveItem]) -> str:
-    content = {
-        "destination_folder": folder,
-        "items": [item.model_dump(mode="json") for item in items],
-    }
+def _fingerprint(items: Sequence[DuplicateMoveItem]) -> str:
+    content = [item.model_dump(mode="json") for item in items]
     return hashlib.sha256(
         json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
     ).hexdigest()
 
 
 def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
-    """Cada mídia marcada e presente na entrada, com o original e o destino dela."""
+    """Cada mídia marcada e presente na entrada, com o original dela."""
     inbox = config.paths.inbox
-    folder = resolve_destination_folder(config, config.paths.duplicates, "de duplicatas")
     prefix = os.path.join(os.path.normpath(inbox), "")
     rows = session.execute(
         select(DuplicateMark, InventoryItem)
@@ -81,7 +73,6 @@ def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
     items: list[DuplicateMoveItem] = []
     for mark, item in rows:
         relative = relative_to_inbox(item.path, inbox)
-        destination = os.path.join(folder, relative)
         items.append(
             DuplicateMoveItem(
                 item_id=item.id,
@@ -95,13 +86,9 @@ def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
                 original_kind=media_kind(mark.original_path),
                 kind="exact" if mark.kind == "exact" else "perceptual",
                 distance=mark.distance,
-                destination=destination,
-                name_exists=os.path.lexists(destination),
             )
         )
-    return DuplicateMovePreview(
-        destination_folder=folder, items=items, fingerprint=_fingerprint(folder, items)
-    )
+    return DuplicateMovePreview(items=items, fingerprint=_fingerprint(items))
 
 
 def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
@@ -139,24 +126,22 @@ def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
 def make_move_work(
     database: StateDatabase,
     run_id: int,
-    folder: str,
     selected: Sequence[DuplicateMoveItem],
     kept_ids: Sequence[int],
 ) -> Work:
-    """O trabalho da execução: lembra as desmarcadas e move cada mídia marcada, com o sidecar,
-    pelo diário. A parada vale depois do arquivo em curso."""
+    """O trabalho da execução: lembra as desmarcadas e leva cada mídia marcada, com o sidecar, para
+    a lixeira pelo diário. A parada vale depois do arquivo em curso."""
     journal = Journal(database)
 
     def work(context: JobContext) -> None:
         done = 0
         try:
             _record_kept(database, kept_ids)
-            os.makedirs(folder, exist_ok=True)
             for item in selected:
                 if context.stop_requested:
                     journal.finish_run(run_id, "stopped")
                     return
-                result = journal.move_with_sidecar(run_id, item.path, item.destination)
+                result = send_to_trash(journal, run_id, item.path, item.relative_path)
                 if result.status == "done":
                     mark_moved(database, item.item_id)
                 done += 1

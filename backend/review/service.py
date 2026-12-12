@@ -20,6 +20,7 @@ from ..classification.models import (
 from ..inventory.models import InventoryItem
 from ..inventory.service import relative_to_inbox
 from ..llm import MAX_EVENT_NAME_LENGTH
+from ..state import StateDatabase
 from .models import EventReview, EventReviewState, PhotoReview
 
 # O estado de uma foto na tela: o gravado (`edited`, `approved`, `rejected`) ou `to_review`, sem
@@ -516,6 +517,19 @@ def revert(session: Session, target: ReviewTarget) -> ReviewActionResult:
         session.delete(photo.review)
     session.commit()
     return ReviewActionResult(changed=changed, skipped=0)
+
+
+def revert_rejected_at(database: StateDatabase, path: str) -> None:
+    """A foto rejeitada que voltou do lixo para a entrada volta a "a revisar": a rejeição sai e a
+    sugestão do modelo vale de novo."""
+    with database.session() as session:
+        item_ids = select(InventoryItem.id).where(InventoryItem.path == path)
+        session.execute(
+            delete(PhotoReview).where(
+                PhotoReview.item_id.in_(item_ids), PhotoReview.state == "rejected"
+            )
+        )
+        session.commit()
 
 
 def _new_tags(current: list[str], mode: TagMode, tags: list[str]) -> list[str]:

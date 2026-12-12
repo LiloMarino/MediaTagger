@@ -36,8 +36,8 @@ export function ApplySection({ busy }: ApplySectionProps) {
         <CardTitle>Aplicar a revisão</CardTitle>
         <CardDescription>
           Grava as tags aprovadas nos sidecars e leva cada foto decidida para o destino: as
-          aprovadas para a pasta do ano na Biblioteca e as rejeitadas para a pasta de rejeitadas.
-          Nenhum arquivo é sobrescrito, e o Histórico desfaz.
+          aprovadas para a pasta do ano na Biblioteca e as rejeitadas para a Lixeira. Nenhum arquivo
+          é sobrescrito, e o Histórico desfaz.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
@@ -201,29 +201,15 @@ export function ApplySection({ busy }: ApplySectionProps) {
                   na entrada: sem data para escolher a pasta do ano.
                 </p>
               )}
-              {library.rejected > 0 &&
-                (library.rejected_folder ? (
-                  <CountRow
-                    label="Rejeitadas que vão para a pasta de rejeitadas"
-                    count={library.to_rejected}
-                    of={library.rejected}
-                    hint={
-                      <p>
-                        Fotos que você rejeitou na Revisão. Elas vão para {library.rejected_folder},
-                        com as subpastas que tinham na entrada. Exemplo: 5 de 6 (83%) quer dizer que
-                        5 das 6 rejeitadas vão; a outra bate num nome que já existe no destino.
-                      </p>
-                    }
-                  />
-                ) : (
-                  <p className="text-muted-foreground">
-                    {formatCount(library.rejected, 'foto rejeitada fica', 'fotos rejeitadas ficam')}{' '}
-                    na entrada: falta escolher a pasta de rejeitadas.
-                    <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-                      Abrir a Configuração
-                    </Button>
-                  </p>
-                ))}
+              {library.rejected > 0 && (
+                <p className="text-muted-foreground">
+                  {formatCount(library.rejected, 'foto rejeitada vai', 'fotos rejeitadas vão')} para
+                  a Lixeira, com as subpastas que tinham na entrada.
+                  <Button variant="link" nativeButton={false} render={<Link to="/trash" />}>
+                    Abrir a Lixeira
+                  </Button>
+                </p>
+              )}
             </div>
 
             {/* Nomes que já existem no destino */}
@@ -234,9 +220,9 @@ export function ApplySection({ busy }: ApplySectionProps) {
                   <InfoHint>
                     <p>
                       Nenhum arquivo é sobrescrito. Se o destino tem a mesma foto (mesmo conteúdo),
-                      ela vai para a pasta de duplicatas; se tem outro arquivo com o mesmo nome, ela
-                      fica na entrada. Exemplo: 3 de 40 (8%) quer dizer que 3 das 40 fotos batem num
-                      nome que já existe.
+                      ela vai para a Lixeira; se tem outro arquivo com o mesmo nome, ela fica na
+                      entrada. Exemplo: 3 de 40 (8%) quer dizer que 3 das 40 fotos batem num nome
+                      que já existe.
                     </p>
                   </InfoHint>
                 </p>
@@ -244,30 +230,14 @@ export function ApplySection({ busy }: ApplySectionProps) {
                   {library.collisions.map((collision) => (
                     <li key={collision.path} className="flex items-center justify-between gap-4">
                       <span className="break-all">{collision.relative}</span>
-                      <Badge
-                        variant={
-                          collision.same_content && library.duplicates_folder
-                            ? 'secondary'
-                            : 'warning'
-                        }
-                      >
+                      <Badge variant={collision.same_content ? 'secondary' : 'warning'}>
                         {collision.same_content
-                          ? library.duplicates_folder
-                            ? 'mesma foto: vai para as duplicatas'
-                            : 'mesma foto: fica na entrada'
+                          ? 'mesma foto: vai para a Lixeira'
                           : 'outro arquivo: fica na entrada'}
                       </Badge>
                     </li>
                   ))}
                 </ul>
-                {!library.duplicates_folder && library.collisions.some((c) => c.same_content) && (
-                  <p className="text-muted-foreground">
-                    Sem a pasta de duplicatas, a mesma foto também fica na entrada.
-                    <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
-                      Abrir a Configuração
-                    </Button>
-                  </p>
-                )}
               </div>
             )}
 

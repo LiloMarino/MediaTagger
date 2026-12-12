@@ -14,6 +14,7 @@ import { InventoryPage } from '@/pages/InventoryPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { RunReportPage } from '@/pages/RunReportPage'
 import { TestPage } from '@/pages/TestPage'
+import { TrashPage } from '@/pages/TrashPage'
 import { useConfig } from '@/shared/api/config'
 import { useQuickDiagnostics } from '@/shared/api/diagnostics'
 import { Spinner } from '@/shared/components/ui/spinner'
@@ -52,6 +53,7 @@ export default function App() {
         <Route path="apply" element={<ApplyPage />} />
         <Route path="duplicates" element={<DuplicatesPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="trash" element={<TrashPage />} />
         <Route path="evaluation" element={<EvaluationPage />} />
         <Route path="evaluation/runs/:runId" element={<RunReportPage />} />
         <Route path="evaluation/compare/:firstId/:secondId" element={<ComparePage />} />

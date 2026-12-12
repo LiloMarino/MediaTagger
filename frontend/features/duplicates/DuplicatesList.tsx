@@ -81,9 +81,8 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
             </InfoHint>
           </div>
           <CardDescription>
-            Vão para {preview.destination_folder}, com o mesmo caminho que têm na entrada. Quem
-            ficar desmarcado deixa de ser duplicata e segue o fluxo comum, da classificação em
-            diante.
+            Vão para a Lixeira, com o mesmo caminho que têm na entrada. Quem ficar desmarcado deixa
+            de ser duplicata e segue o fluxo comum, da classificação em diante.
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">

@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from backend.apply import service
 from backend.config import load_config, save_config
 from backend.inventory.models import InventoryItem
+from backend.trash.service import trash_dir
 from helpers import ORIGIN, add_album, add_image, add_root, digikam_connection, image_bytes
 from test_apply import (
     PREVIEW,
@@ -45,17 +46,13 @@ def review(client: TestClient, app_dirs: Path) -> Review:
     return make_review(client, app_dirs)
 
 
-def configure(
-    review: Review, *, rejected: Path | None = None, duplicates: Path | None = None
-) -> None:
-    config = load_config()
-    config.paths.rejected = "" if rejected is None else str(rejected)
-    config.paths.duplicates = "" if duplicates is None else str(duplicates)
-    save_config(config)
-
-
 def folder_of(review: Review, name: str) -> Path:
     return review.inbox.folder.parent / name
+
+
+def trashed(run_id: int, relative: str) -> Path:
+    """Onde a mídia de `relative` fica na lixeira depois da execução `run_id`."""
+    return trash_dir() / str(run_id) / relative
 
 
 def rejected(review: Review, name: str, year: int = 2024) -> int:
@@ -94,7 +91,6 @@ def item_missing(review: Review, item: int) -> bool:
 def test_the_preview_counts_the_library_by_year_and_the_rejected(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, rejected=folder_of(review, "Rejeitadas"))
     approved(review, "a.jpg", [PRAIA])
     approved(review, "b.jpg", [], datetime(2023, 12, 31, 23, 0))
     approved(review, "c.jpg", [])
@@ -109,28 +105,13 @@ def test_the_preview_counts_the_library_by_year_and_the_rejected(
         {"year": 2023, "media_count": 1},
         {"year": 2024, "media_count": 2},
     ]
-    assert (library["rejected"], library["to_rejected"]) == (1, 1)
-    assert Path(library["rejected_folder"]) == folder_of(review, "Rejeitadas")
+    assert library["rejected"] == 1
     assert library["collisions"] == []
-
-
-def test_without_a_rejected_folder_the_preview_says_they_stay(
-    client: TestClient, review: Review
-) -> None:
-    approved(review, "a.jpg", [])
-    rejected(review, "r.jpg")
-
-    library = preview(client)["library"]
-
-    assert library["rejected_folder"] is None
-    assert (library["rejected"], library["to_rejected"]) == (1, 0)
-    assert library["to_library"] == 1
 
 
 def test_the_preview_lists_the_names_that_already_exist_at_the_destination(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, duplicates=folder_of(review, "Duplicatas"))
     approved(review, "igual.jpg", [])
     approved(review, "outra.jpg", [])
     approved(review, "livre.jpg", [])
@@ -142,7 +123,6 @@ def test_the_preview_lists_the_names_that_already_exist_at_the_destination(
 
     assert library["to_library"] == 1
     assert library["years"] == [{"year": 2024, "media_count": 1}]
-    assert Path(library["duplicates_folder"]) == folder_of(review, "Duplicatas")
     assert {(item["relative"], item["same_content"]) for item in library["collisions"]} == {
         ("igual.jpg", True),
         ("outra.jpg", False),
@@ -152,7 +132,6 @@ def test_the_preview_lists_the_names_that_already_exist_at_the_destination(
 def test_the_photos_count_is_the_distinct_photos_the_execution_touches(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, rejected=folder_of(review, "Rejeitadas"))
     approved(review, "tag.jpg", [PRAIA])
     approved(review, "semtag.jpg", [])
     approved(review, "outra.jpg", [])
@@ -167,15 +146,12 @@ def test_the_photos_count_is_the_distinct_photos_the_execution_touches(
     assert data["sidecars"]["to_create"] == 1
 
 
-def test_the_same_content_collision_counts_only_with_the_duplicates_folder(
+def test_the_same_content_collision_counts_because_the_copy_goes_to_the_trash(
     client: TestClient, review: Review
 ) -> None:
     approved(review, "igual.jpg", [])
     library_of(review, "igual.jpg").parent.mkdir(parents=True)
     library_of(review, "igual.jpg").write_bytes(SAME_CONTENT)
-    assert preview(client)["photos"] == 0
-
-    configure(review, duplicates=folder_of(review, "Duplicatas"))
 
     assert preview(client)["photos"] == 1
 
@@ -199,9 +175,9 @@ def test_an_approved_media_without_a_date_is_counted_and_stays(
 def test_the_execution_refuses_when_no_photo_would_be_touched(
     client: TestClient, review: Review
 ) -> None:
-    approved(review, "igual.jpg", [])
-    library_of(review, "igual.jpg").parent.mkdir(parents=True)
-    library_of(review, "igual.jpg").write_bytes(SAME_CONTENT)
+    approved(review, "outra.jpg", [])
+    library_of(review, "outra.jpg").parent.mkdir(parents=True)
+    library_of(review, "outra.jpg").write_bytes(b"outro conteudo")
     data = preview(client)
 
     response = client.post(WRITE, json={"fingerprint": data["fingerprint"]}, headers=ORIGIN)
@@ -240,33 +216,6 @@ def test_the_preview_without_the_library_folder_points_to_the_configuration(
 
     assert response.status_code == 400
     assert "Biblioteca" in response.json()["detail"]
-
-
-# --- pasta de rejeitadas -----------------------------------------------------------------------
-
-
-def test_a_rejected_folder_inside_the_inbox_is_refused(client: TestClient, review: Review) -> None:
-    configure(review, rejected=review.inbox.folder / "Rejeitadas")
-
-    response = client.post(PREVIEW, headers=ORIGIN)
-
-    assert response.status_code == 400
-    assert "fora de" in response.json()["detail"]
-    assert "de rejeitadas" in response.json()["detail"]
-
-
-def test_a_rejected_folder_inside_a_collection_root_is_refused(
-    client: TestClient, review: Review
-) -> None:
-    root = folder_of(review, "Raiz")
-    with digikam_connection(review.inbox.digikam) as connection:
-        add_root(connection, 1, f"volumeid:?path={quote(root.as_posix(), safe='/:')}", "")
-    configure(review, rejected=root / "Rejeitadas")
-
-    response = client.post(PREVIEW, headers=ORIGIN)
-
-    assert response.status_code == 400
-    assert "raiz da coleção" in response.json()["detail"]
 
 
 # --- execução ----------------------------------------------------------------------------------
@@ -318,50 +267,65 @@ def test_an_approved_media_without_tags_goes_without_a_new_sidecar_and_takes_the
     assert writes_of(client, last_run(client)["id"]) == []
 
 
-def test_the_rejected_go_to_their_folder_in_the_inbox_layout(
+def test_the_rejected_go_to_the_trash_in_the_inbox_layout_with_the_sidecar(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, rejected=folder_of(review, "Rejeitadas"))
     (review.inbox.folder / "Fotos ç").mkdir()
     item = rejected(review, "Fotos ç/r.jpg")
     approved(review, "a.jpg", [])
+    sidecar_of(review, "Fotos ç/r.jpg").write_bytes(b"tags")
 
     apply_now(client)
 
-    assert (folder_of(review, "Rejeitadas") / "Fotos ç" / "r.jpg").exists()
+    run_id = last_run(client)["id"]
+    assert trashed(run_id, str(Path("Fotos ç") / "r.jpg")).exists()
+    assert trashed(run_id, str(Path("Fotos ç") / "r.jpg.xmp")).read_bytes() == b"tags"
     assert not media_of(review, "Fotos ç/r.jpg").exists()
     assert item_missing(review, item)
     assert library_of(review, "a.jpg").exists()
 
 
-def test_without_a_rejected_folder_the_rejected_stay_and_the_approved_go(
+def test_restoring_a_rejected_photo_from_the_trash_puts_it_back_to_review(
     client: TestClient, review: Review
 ) -> None:
+    item = rejected(review, "r.jpg")
     approved(review, "a.jpg", [])
-    rejected(review, "r.jpg")
-
     apply_now(client)
+    run_id = last_run(client)["id"]
+    assert trashed(run_id, "r.jpg").exists()
 
-    assert library_of(review, "a.jpg").exists()
+    contents = client.get("/api/trash/items").json()
+    ids = [entry["operation_id"] for group in contents["groups"] for entry in group["items"]]
+    assert len(ids) == 1
+    body = {"operation_ids": ids}
+    restore_preview = client.post("/api/trash/restore/preview", json=body, headers=ORIGIN).json()
+    restored = client.post(
+        "/api/trash/restore",
+        json={**body, "fingerprint": restore_preview["fingerprint"]},
+        headers=ORIGIN,
+    )
+    assert restored.status_code == 200, restored.text
+    wait(client)
+
     assert media_of(review, "r.jpg").exists()
+    assert not item_missing(review, item)
+    assert item not in review.outcome().rejected
+    states = {
+        name: state
+        for group in review.groups()
+        for name, state in review.states(group["key"]).items()
+    }
+    assert states["r.jpg"] == "to_review"
+    assert preview(client)["library"]["rejected"] == 0
 
 
 @pytest.mark.parametrize(
-    ("content", "folder_configured", "expected"),
-    [
-        (SAME_CONTENT, True, "duplicates"),
-        (SAME_CONTENT, False, "inbox"),
-        (b"outro conteudo", True, "inbox"),
-    ],
+    ("content", "expected"),
+    [(SAME_CONTENT, "trash"), (b"outro conteudo", "inbox")],
 )
 def test_a_name_that_appears_at_the_destination_during_the_execution_is_never_overwritten(
-    client: TestClient,
-    review: Review,
-    content: bytes,
-    folder_configured: bool,
-    expected: str,
+    client: TestClient, review: Review, content: bytes, expected: str
 ) -> None:
-    configure(review, duplicates=folder_of(review, "Duplicatas") if folder_configured else None)
     approved(review, "a.jpg", [PRAIA])
     approved(review, "b.jpg", [])
     target = library_of(review, "b.jpg")
@@ -375,39 +339,15 @@ def test_a_name_that_appears_at_the_destination_during_the_execution_is_never_ov
 
     apply_now(client)
 
+    run_id = last_run(client)["id"]
     assert target.read_bytes() == content
     assert library_of(review, "a.jpg").exists()
-    duplicate = folder_of(review, "Duplicatas") / "b.jpg"
-    assert duplicate.exists() == (expected == "duplicates")
+    assert trashed(run_id, "b.jpg").exists() == (expected == "trash")
     assert media_of(review, "b.jpg").exists() == (expected == "inbox")
     if expected == "inbox":
-        report = client.get(f"{RUNS}/{last_run(client)['id']}/report").json()
+        report = client.get(f"{RUNS}/{run_id}/report").json()
         (issue,) = report["issues"]
         assert issue["source"] == str(media_of(review, "b.jpg"))
-
-
-@pytest.mark.parametrize(("duplicates_configured", "moved"), [(True, True), (False, False)])
-def test_a_rejected_whose_destination_has_the_same_content_goes_to_duplicates(
-    client: TestClient, review: Review, duplicates_configured: bool, moved: bool
-) -> None:
-    rejected_folder = folder_of(review, "Rejeitadas")
-    duplicates = folder_of(review, "Duplicatas")
-    configure(
-        review, rejected=rejected_folder, duplicates=duplicates if duplicates_configured else None
-    )
-    rejected(review, "r.jpg")
-    rejected_folder.mkdir()
-    (rejected_folder / "r.jpg").write_bytes(SAME_CONTENT)
-    data = preview(client)
-
-    # Sem a pasta de duplicatas nenhuma foto se move, e a execução recusa.
-    response = client.post(WRITE, json={"fingerprint": data["fingerprint"]}, headers=ORIGIN)
-    assert response.status_code == (200 if moved else 400)
-    wait(client)
-
-    assert (duplicates / "r.jpg").exists() == moved
-    assert media_of(review, "r.jpg").exists() == (not moved)
-    assert (rejected_folder / "r.jpg").read_bytes() == SAME_CONTENT
 
 
 def test_the_moved_media_is_missing_in_the_inventory_and_comes_back_with_the_undo(
@@ -426,7 +366,6 @@ def test_the_moved_media_is_missing_in_the_inventory_and_comes_back_with_the_und
 def test_the_undo_of_the_whole_run_returns_media_and_sidecars_byte_for_byte(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, rejected=folder_of(review, "Rejeitadas"))
     approved(review, "tag.jpg", [PRAIA])
     approved(review, "sem.jpg", [])
     rejected(review, "r.jpg")
@@ -455,7 +394,7 @@ def test_the_undo_of_the_whole_run_returns_media_and_sidecars_byte_for_byte(
     assert {name: sha(sidecar_of(review, name)) for name in names[:2]} == sidecars_before
     assert not library_of(review, "tag.jpg").exists()
     assert not library_sidecar_of(review, "tag.jpg").exists()
-    assert not (folder_of(review, "Rejeitadas") / "r.jpg").exists()
+    assert not trashed(run_id, "r.jpg").exists()
     assert last_run(client)["status"] == "done"
 
 
@@ -491,7 +430,6 @@ def test_stopping_between_the_moves_keeps_what_was_moved_and_the_rest_can_follow
 def test_the_check_tells_what_digikam_has_what_it_lacks_and_which_tags_are_missing(
     client: TestClient, review: Review
 ) -> None:
-    configure(review, rejected=folder_of(review, "Rejeitadas"))
     register_library(review)
     approved(review, "ok.jpg", [PRAIA])
     approved(review, "falta.jpg", [PRAIA])

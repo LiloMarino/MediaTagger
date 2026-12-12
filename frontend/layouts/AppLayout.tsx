@@ -17,6 +17,28 @@ const SCREENS = [
   { to: '/evaluation', label: 'Avaliação' },
 ]
 
+// A Lixeira fecha o menu, separada das etapas do fluxo.
+const FOOTER_SCREEN = { to: '/trash', label: 'Lixeira' }
+
+type ScreenLinkProps = {
+  screen: { to: string; label: string; end?: boolean }
+  className?: string
+}
+
+function ScreenLink({ screen, className }: ScreenLinkProps) {
+  return (
+    <NavLink
+      to={screen.to}
+      end={screen.end}
+      className={({ isActive }) =>
+        cn(buttonVariants({ variant: isActive ? 'secondary' : 'ghost' }), className)
+      }
+    >
+      {screen.label}
+    </NavLink>
+  )
+}
+
 export function AppLayout() {
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -25,17 +47,9 @@ export function AppLayout() {
         <nav className="mx-auto flex max-w-4xl items-center gap-1 px-4 py-2">
           <span className="mr-4 font-heading text-base font-semibold">MediaTagger</span>
           {SCREENS.map((screen) => (
-            <NavLink
-              key={screen.to}
-              to={screen.to}
-              end={screen.end}
-              className={({ isActive }) =>
-                cn(buttonVariants({ variant: isActive ? 'secondary' : 'ghost' }))
-              }
-            >
-              {screen.label}
-            </NavLink>
+            <ScreenLink key={screen.to} screen={screen} />
           ))}
+          <ScreenLink screen={FOOTER_SCREEN} className="ml-auto" />
         </nav>
       </header>
       {/* Tela atual */}

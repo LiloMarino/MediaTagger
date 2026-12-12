@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
-import { formatCount, formatDateTime } from '@/shared/lib/format'
+import { formatCount, formatDate, formatDateTime } from '@/shared/lib/format'
 
 import { RunReportTable } from './RunReportTable'
 import { RunStatusBadge } from './RunStatusBadge'
@@ -21,6 +21,8 @@ const KIND_TITLE: Record<JournalRunInfo['kind'], string> = {
   move_duplicates: 'Mover duplicatas',
   apply: 'Aplicar a revisão',
   undo: 'Desfazer',
+  restore: 'Restaurar da lixeira',
+  empty_trash: 'Esvaziar a lixeira',
 }
 
 type RunCardProps = {
@@ -59,6 +61,12 @@ export function RunCard({ run }: RunCardProps) {
           {formatCount(run.failed, 'falha', 'falhas')}
           {run.pending > 0 && `, ${formatCount(run.pending, 'pendente', 'pendentes')}`}.
         </p>
+        {run.trash_emptied_at !== null && (
+          <p className="text-sm text-muted-foreground">
+            Sem desfazer: os arquivos foram apagados ao esvaziar a lixeira em{' '}
+            {formatDate(run.trash_emptied_at)}.
+          </p>
+        )}
         <div>
           <Button variant="link" onClick={() => setReportOpen(!reportOpen)}>
             {reportOpen ? 'Esconder o relatório' : 'Ver o relatório'}

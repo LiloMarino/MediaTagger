@@ -1,5 +1,6 @@
 """A prévia e a execução de aplicar a revisão: gravar as tags aprovadas nos sidecars e levar cada
-mídia para a Biblioteca (aprovadas), para a pasta de rejeitadas ou para a de duplicatas."""
+mídia para a Biblioteca (aprovadas) ou para a lixeira (rejeitadas e cópias do que a Biblioteca
+já tem)."""
 
 import hashlib
 import json
@@ -12,7 +13,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import AppConfig
-from ..folders import is_within, resolve_destination_folder
 from ..inventory.models import InventoryItem
 from ..inventory.service import mark_moved, relative_to_inbox
 from ..jobs import JobContext, Work
@@ -20,6 +20,7 @@ from ..journal import SIDECAR_SUFFIX, Journal, JournalOperation, JournalRun, cop
 from ..moves import Collision, collision_of, sha256_of
 from ..review.service import review_outcome
 from ..state import StateDatabase
+from ..trash.service import send_to_trash, trash_destination
 from ..xmp import (
     Runner,
     SidecarContent,
@@ -32,6 +33,16 @@ from ..xmp import (
 
 PHASE_SIDECARS = "Sidecars"
 PHASE_LIBRARY = "Biblioteca"
+
+
+def is_within(path: str, folder: str) -> bool:
+    """`path` é `folder` ou está dentro dele, comparados sem diferença de caixa e com os links
+    resolvidos."""
+    try:
+        normalized = [os.path.normcase(os.path.realpath(item)) for item in (path, folder)]
+        return os.path.commonpath(normalized) == normalized[1]
+    except ValueError:
+        return False
 
 
 class ApplyConfigError(Exception):
@@ -73,7 +84,7 @@ class NameCollision(BaseModel):
     # O caminho relativo à entrada.
     relative: str
     destination: str
-    # O destino tem o mesmo conteúdo (vai para as duplicatas) ou outro (fica na entrada).
+    # O destino tem o mesmo conteúdo (a mídia vai para a lixeira) ou outro (fica na entrada).
     same_content: bool
 
 
@@ -88,13 +99,6 @@ class LibraryPreview(BaseModel):
     years: list[YearCount]
     # As fotos rejeitadas na revisão.
     rejected: int
-    # A pasta de rejeitadas da configuração; vazia, as rejeitadas ficam na entrada.
-    rejected_folder: str | None
-    # As rejeitadas que chegam à pasta de rejeitadas (sem colisão de nome).
-    to_rejected: int
-    # A pasta de duplicatas, para onde vai a mídia cujo nome existe no destino com o mesmo
-    # conteúdo; vazia, ela fica na entrada.
-    duplicates_folder: str | None
     collisions: list[NameCollision]
 
 
@@ -102,7 +106,7 @@ class ApplyPreview(BaseModel):
     sidecars: SidecarPreview
     library: LibraryPreview
     # Quantas fotos distintas a execução toca: as que ganham sidecar e as que de fato se movem
-    # (a pasta do ano, a de rejeitadas ou a de duplicatas).
+    # (a pasta do ano ou a lixeira).
     photos: int
     # O SHA-256 do que a execução vai fazer: o servidor confere que o que vai ser feito é o que
     # a pessoa viu.
@@ -130,10 +134,10 @@ class PlannedWrite:
 class PlannedMove:
     item_id: int
     path: str
-    destination: str
-    # Para onde a mídia vai quando o nome já existe no destino com o mesmo conteúdo; vazio sem a
-    # pasta de duplicatas.
-    duplicate_destination: str | None
+    # O caminho relativo à entrada, que a mídia mantém dentro da lixeira.
+    relative: str
+    # A pasta do ano na Biblioteca; vazio nas rejeitadas, que vão para a lixeira.
+    destination: str | None
     # As tags finais: a mídia só sai da entrada com o sidecar que já as tem.
     tags: tuple[str, ...]
     # A colisão que existia na prévia.
@@ -155,8 +159,6 @@ class MovePlan:
     years: list[int]
     # Aprovadas sem data de captura: não entram em `approved`.
     without_date: int
-    rejected_folder: str | None
-    duplicates_folder: str | None
 
 
 def _fingerprint(
@@ -164,23 +166,14 @@ def _fingerprint(
     without_tags: Sequence[str],
     new_tags: Sequence[str],
     moves: Sequence[PlannedMove],
-    folders: Sequence[str | None],
+    library_folder: str,
 ) -> str:
     content = {
         "media": [[path, list(tags), sha] for path, tags, sha in audited],
         "without_tags": list(without_tags),
         "new_tags": list(new_tags),
-        "moves": [
-            [
-                move.path,
-                move.destination,
-                move.duplicate_destination,
-                list(move.tags),
-                move.collision,
-            ]
-            for move in moves
-        ],
-        "folders": list(folders),
+        "moves": [[move.path, move.destination, list(move.tags), move.collision] for move in moves],
+        "library_folder": library_folder,
     }
     return hashlib.sha256(
         json.dumps(content, separators=(",", ":"), ensure_ascii=False).encode()
@@ -193,27 +186,10 @@ def _plan_moves(
     approved_tags: dict[int, tuple[str, ...]],
     rejected: list[int],
 ) -> MovePlan:
-    """As mídias aprovadas (para a pasta do ano) e as rejeitadas (para a pasta de rejeitadas), com
-    o destino de cada uma e a colisão de nome que já existe. As pastas de rejeitadas e de
-    duplicatas vêm vazias quando não configuradas."""
+    """As mídias aprovadas (para a pasta do ano) e as rejeitadas (para a lixeira), com o destino
+    de cada aprovada e a colisão de nome que já existe nele."""
     inbox = config.paths.inbox
     library = os.path.normpath(config.paths.library)
-    rejected_folder = (
-        resolve_destination_folder(config, config.paths.rejected, "de rejeitadas")
-        if config.paths.rejected.strip()
-        else None
-    )
-    duplicates_folder = (
-        resolve_destination_folder(config, config.paths.duplicates, "de duplicatas")
-        if config.paths.duplicates.strip()
-        else None
-    )
-
-    def duplicate_destination(path: str) -> str | None:
-        if duplicates_folder is None:
-            return None
-        return os.path.join(duplicates_folder, relative_to_inbox(path, inbox))
-
     rows = {
         item_id: (path, taken_at)
         for item_id, path, taken_at in session.execute(
@@ -235,39 +211,26 @@ def _plan_moves(
             PlannedMove(
                 item_id,
                 path,
+                relative_to_inbox(path, inbox),
                 destination,
-                duplicate_destination(path),
                 tags,
                 collision_of(path, destination),
             )
         )
         years.append(taken_at.year)
-    rejected_moves: list[PlannedMove] = []
-    if rejected_folder is not None:
-        for item_id in rejected:
-            path, _ = rows[item_id]
-            destination = os.path.join(rejected_folder, relative_to_inbox(path, inbox))
-            rejected_moves.append(
-                PlannedMove(
-                    item_id,
-                    path,
-                    destination,
-                    duplicate_destination(path),
-                    (),
-                    collision_of(path, destination),
-                )
-            )
-    return MovePlan(
-        approved_moves, rejected_moves, years, without_date, rejected_folder, duplicates_folder
-    )
+    rejected_moves = [
+        PlannedMove(
+            item_id, rows[item_id][0], relative_to_inbox(rows[item_id][0], inbox), None, (), None
+        )
+        for item_id in rejected
+    ]
+    return MovePlan(approved_moves, rejected_moves, years, without_date)
 
 
 def _moves_for_real(move: PlannedMove) -> bool:
-    """A mídia sai da entrada: sem colisão, ou com a mesma foto no destino e a pasta de duplicatas
-    para recebê-la."""
-    if move.collision is None:
-        return True
-    return move.collision == "same_content" and move.duplicate_destination is not None
+    """A mídia sai da entrada: sem colisão, ou com a mesma foto já no destino, caso em que ela vai
+    para a lixeira."""
+    return move.collision != "different_content"
 
 
 def build_plan(
@@ -339,12 +302,12 @@ def build_plan(
     collisions = [
         NameCollision(
             path=move.path,
-            relative=relative_to_inbox(move.path, config.paths.inbox),
+            relative=move.relative,
             destination=move.destination,
             same_content=move.collision == "same_content",
         )
         for move in moves
-        if move.collision is not None
+        if move.collision is not None and move.destination is not None
     ]
     library_folder = os.path.normpath(config.paths.library)
     library_preview = LibraryPreview(
@@ -356,9 +319,6 @@ def build_plan(
             YearCount(year=year, media_count=count) for year, count in sorted(year_counts.items())
         ],
         rejected=len(outcome.rejected),
-        rejected_folder=move_plan.rejected_folder,
-        to_rejected=sum(1 for move in move_plan.rejected if move.collision is None),
-        duplicates_folder=move_plan.duplicates_folder,
         collisions=collisions,
     )
     # A mesma foto com escrita e com movimentação conta uma vez.
@@ -369,13 +329,7 @@ def build_plan(
         sidecars=sidecar_preview,
         library=library_preview,
         photos=len(touched),
-        fingerprint=_fingerprint(
-            audited,
-            without_tags,
-            new_tags,
-            moves,
-            [library_folder, move_plan.rejected_folder, move_plan.duplicates_folder],
-        ),
+        fingerprint=_fingerprint(audited, without_tags, new_tags, moves, library_folder),
     )
     return ApplyPlan(preview, writes, moves)
 
@@ -435,9 +389,11 @@ def make_apply_work(
 
     def move_one(planned: PlannedMove, contents: dict[str, SidecarContent]) -> None:
         path = planned.path
+        trash = trash_destination(run_id, planned.relative)
+        destination = planned.destination if planned.destination is not None else trash
         if not os.path.isfile(path):
             journal.record_skip(
-                run_id, "media", path, planned.destination, "A mídia não está mais no lugar."
+                run_id, "media", path, destination, "A mídia não está mais no lugar."
             )
             return
         if planned.tags:
@@ -448,12 +404,11 @@ def make_apply_work(
                     run_id,
                     "media",
                     path,
-                    planned.destination,
+                    destination,
                     "Fica na entrada: o sidecar não tem todas as tags da revisão "
                     "(a gravação falhou ou foi pulada).",
                 )
                 return
-        destination = planned.destination
         # O nome no destino é conferido de novo na hora de mover.
         collision = collision_of(path, destination)
         if collision == "different_content":
@@ -465,19 +420,11 @@ def make_apply_work(
                 "Fica na entrada: já existe um arquivo com esse nome e outro conteúdo.",
             )
             return
-        if collision == "same_content":
-            if planned.duplicate_destination is None:
-                journal.record_skip(
-                    run_id,
-                    "media",
-                    path,
-                    destination,
-                    "Fica na entrada: o destino já tem esta mídia e a pasta de duplicatas não "
-                    "está na Configuração.",
-                )
-                return
-            destination = planned.duplicate_destination
-        result = journal.move_with_sidecar(run_id, path, destination)
+        if collision == "same_content" and destination != trash:
+            # A mesma mídia já está na Biblioteca: esta cópia sai do fluxo, para a lixeira.
+            result = send_to_trash(journal, run_id, path, planned.relative)
+        else:
+            result = journal.move_with_sidecar(run_id, path, destination)
         if result.status == "done":
             mark_moved(database, planned.item_id)
 

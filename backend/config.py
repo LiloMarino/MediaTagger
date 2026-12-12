@@ -35,7 +35,8 @@ class ConfigError(Exception):
 
 
 class ConfigModel(BaseModel):
-    """Os campos com valor padrão saem como obrigatórios no OpenAPI: a API sempre os devolve."""
+    """Os campos com valor padrão saem como obrigatórios no OpenAPI: a API sempre os devolve. Chave
+    desconhecida no `config.toml` é ignorada ao ler e some no próximo salvamento."""
 
     model_config = ConfigDict(
         json_schema_mode_override="serialization", json_schema_serialization_defaults_required=True
@@ -49,11 +50,6 @@ class DigikamConfig(ConfigModel):
 class PathsConfig(ConfigModel):
     inbox: str = ""
     library: str = ""
-    # Para onde vão as duplicatas que saem da entrada: fora dela, da Biblioteca e da coleção.
-    duplicates: str = ""
-    # Para onde vão as fotos rejeitadas na revisão; vazio, elas ficam na entrada. Mesmas regras da
-    # pasta de duplicatas: fora da entrada, da Biblioteca e da coleção.
-    rejected: str = ""
 
 
 class ModelConfig(ConfigModel):

@@ -531,7 +531,7 @@ export interface paths {
         put?: never;
         /**
          * Reject Photos
-         * @description Marca as fotos como rejeitadas; a pasta de rejeitadas é da etapa de levar para a
+         * @description Marca as fotos como rejeitadas; elas vão para a lixeira na etapa de levar para a
          *     Biblioteca.
          */
         post: operations["reject_photos"];
@@ -613,7 +613,7 @@ export interface paths {
         put?: never;
         /**
          * Preview Move Duplicates
-         * @description O que a execução moveria agora: cada duplicata marcada, o original e o destino.
+         * @description O que a execução tiraria agora: cada duplicata marcada e o original dela.
          */
         post: operations["preview_move_duplicates"];
         delete?: never;
@@ -633,7 +633,8 @@ export interface paths {
         put?: never;
         /**
          * Move Duplicates
-         * @description Confere que a prévia ainda vale e move, em segundo plano, as duplicatas marcadas na tela.
+         * @description Confere que a prévia ainda vale e leva, em segundo plano, as duplicatas marcadas na tela
+         *     para a lixeira.
          */
         post: operations["move_duplicates"];
         delete?: never;
@@ -673,8 +674,8 @@ export interface paths {
         put?: never;
         /**
          * Preview Apply
-         * @description O que aplicar a revisão faria agora: os sidecars, a Biblioteca, as rejeitadas e os nomes
-         *     que já existem no destino.
+         * @description O que aplicar a revisão faria agora: os sidecars, a Biblioteca, a lixeira e os nomes que
+         *     já existem no destino.
          */
         post: operations["preview_apply"];
         delete?: never;
@@ -796,6 +797,126 @@ export interface paths {
          * @description Confere que a prévia do desfazer ainda vale e desfaz a execução em segundo plano.
          */
         post: operations["undo_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash
+         * @description O que está na lixeira, agrupado pela execução que mandou.
+         */
+        get: operations["get_trash"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/items/{operation_id}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash Thumbnail
+         * @description A miniatura de uma foto da lixeira: o caminho vem do diário, não da requisição.
+         */
+        get: operations["get_trash_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/restore/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Restore
+         * @description O que restaurar as mídias faria agora, arquivo a arquivo.
+         */
+        post: operations["preview_restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore
+         * @description Confere que a prévia ainda vale e restaura as mídias em segundo plano.
+         */
+        post: operations["restore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/empty/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Empty
+         * @description Quantos arquivos e quanto espaço o esvaziamento libera.
+         */
+        post: operations["preview_empty"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/empty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Empty Trash
+         * @description Confere que a prévia ainda vale e apaga de vez o que está na lixeira, em segundo plano.
+         */
+        post: operations["empty_trash"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1013,15 +1134,9 @@ export interface components {
             kind: "exact" | "perceptual";
             /** Distance */
             distance: number;
-            /** Destination */
-            destination: string;
-            /** Name Exists */
-            name_exists: boolean;
         };
         /** DuplicateMovePreview */
         DuplicateMovePreview: {
-            /** Destination Folder */
-            destination_folder: string;
             /** Items */
             items: components["schemas"]["DuplicateMoveItem"][];
             /** Fingerprint */
@@ -1059,6 +1174,28 @@ export interface components {
             /** Detail */
             detail: string;
             preview: components["schemas"]["DuplicateMovePreview"];
+        };
+        /** EmptyPreview */
+        EmptyPreview: {
+            /** Files */
+            files: number;
+            /** Sidecars */
+            sidecars: number;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** EmptyPreviewChanged */
+        EmptyPreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["EmptyPreview"];
+        };
+        /** EmptyRequest */
+        EmptyRequest: {
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** EventInfo */
         EventInfo: {
@@ -1264,7 +1401,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "apply" | "undo";
+            kind: "classification" | "evaluation" | "inventory" | "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -1298,7 +1435,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "move_duplicates" | "apply" | "undo";
+            kind: "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
             /**
              * Status
              * @enum {string}
@@ -1323,6 +1460,8 @@ export interface components {
             undoes_run_id: number | null;
             /** Undone */
             undone: boolean;
+            /** Trash Emptied At */
+            trash_emptied_at: string | null;
             /** Can Undo */
             can_undo: boolean;
         };
@@ -1354,12 +1493,6 @@ export interface components {
             years: components["schemas"]["YearCount"][];
             /** Rejected */
             rejected: number;
-            /** Rejected Folder */
-            rejected_folder: string | null;
-            /** To Rejected */
-            to_rejected: number;
-            /** Duplicates Folder */
-            duplicates_folder: string | null;
             /** Collisions */
             collisions: components["schemas"]["NameCollision"][];
         };
@@ -1441,7 +1574,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar" | "sidecar_write";
+            role: "media" | "sidecar" | "sidecar_write" | "purge";
             /** Source */
             source: string;
             /** Destination */
@@ -1466,16 +1599,6 @@ export interface components {
              * @default
              */
             library: string;
-            /**
-             * Duplicates
-             * @default
-             */
-            duplicates: string;
-            /**
-             * Rejected
-             * @default
-             */
-            rejected: string;
         };
         /**
          * PeopleOnly
@@ -1511,6 +1634,31 @@ export interface components {
              * @enum {string}
              */
             source: "loaded" | "pinned";
+        };
+        /** RestoreItems */
+        RestoreItems: {
+            /** Operation Ids */
+            operation_ids: number[];
+        };
+        /** RestorePreview */
+        RestorePreview: {
+            /** Steps */
+            steps: components["schemas"]["UndoStepInfo"][];
+            /** Fingerprint */
+            fingerprint: string;
+        };
+        /** RestorePreviewChanged */
+        RestorePreviewChanged: {
+            /** Detail */
+            detail: string;
+            preview: components["schemas"]["RestorePreview"];
+        };
+        /** RestoreRequest */
+        RestoreRequest: {
+            /** Operation Ids */
+            operation_ids: number[];
+            /** Fingerprint */
+            fingerprint: string;
         };
         /** ReviewActionResult */
         ReviewActionResult: {
@@ -1782,6 +1930,53 @@ export interface components {
             /** Projected Hours */
             projected_hours: number | null;
         };
+        /** TrashContents */
+        TrashContents: {
+            /** Groups */
+            groups: components["schemas"]["TrashGroupInfo"][];
+            /** Media */
+            media: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /**
+         * TrashGroupInfo
+         * @description O que uma execução mandou para a lixeira.
+         */
+        TrashGroupInfo: {
+            /** Run Id */
+            run_id: number;
+            /**
+             * Run Kind
+             * @enum {string}
+             */
+            run_kind: "move_duplicates" | "apply" | "undo" | "restore" | "empty_trash";
+            /**
+             * Trashed At
+             * Format: date-time
+             */
+            trashed_at: string;
+            /** Items */
+            items: components["schemas"]["TrashItemInfo"][];
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** TrashItemInfo */
+        TrashItemInfo: {
+            /** Operation Id */
+            operation_id: number;
+            /** Origin Path */
+            origin_path: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "photo" | "video" | "other";
+            /** Has Sidecar */
+            has_sidecar: boolean;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** UndoPreview */
         UndoPreview: {
             /** Run Id */
@@ -1810,7 +2005,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar" | "sidecar_write";
+            role: "media" | "sidecar" | "sidecar_write" | "purge";
             /** Source */
             source: string;
             /** Destination */
@@ -3006,6 +3201,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UndoPreviewChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrashContents"];
+                };
+            };
+        };
+    };
+    get_trash_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreItems"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestorePreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestorePreviewChanged"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_empty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyPreview"];
+                };
+            };
+        };
+    };
+    empty_trash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmptyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyPreviewChanged"];
                 };
             };
             /** @description Validation Error */

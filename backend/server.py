@@ -24,6 +24,7 @@ from .jobs import JobRunner
 from .journal import mark_interrupted as mark_journal_interrupted
 from .review.routes import router as review_router
 from .state import StateDatabase
+from .trash.routes import router as trash_router
 from .xmp import ExifTool
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -120,6 +121,7 @@ def create_app(
     app.include_router(duplicates_router)
     app.include_router(apply_router)
     app.include_router(history_router)
+    app.include_router(trash_router)
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:

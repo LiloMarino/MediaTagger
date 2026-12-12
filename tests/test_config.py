@@ -150,3 +150,20 @@ def test_the_events_gap_must_be_positive_and_the_minimum_at_least_two(
 ) -> None:
     with pytest.raises(ValueError, match=r"gap_hours|min_photos"):
         EventsConfig(gap_hours=gap_hours, min_photos=min_photos)
+
+
+def test_an_old_config_toml_with_the_removed_folder_keys_loads_and_drops_them_on_save() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        '[paths]\ninbox = "C:/Entrada"\nduplicates = "C:/Duplicatas"\nrejected = "C:/Rejeitadas"\n',
+        encoding="utf-8",
+    )
+
+    loaded = config.load_config()
+
+    assert loaded.paths.inbox == "C:/Entrada"
+    assert not hasattr(loaded.paths, "duplicates")
+    config.save_config(loaded)
+    saved = path.read_text(encoding="utf-8")
+    assert "Duplicatas" not in saved and "Rejeitadas" not in saved

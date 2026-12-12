@@ -6,11 +6,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .api import get_database, get_jobs
-from .inventory.models import InventoryItem
+from .inventory.service import mark_present
 from .jobs import JobBusyError, JobInfo, JobRunner
 from .journal import (
     UNDO_MESSAGES,
@@ -27,6 +27,7 @@ from .journal import (
     UndoStep,
     make_undo_work,
     plan_undo,
+    trash_emptied_at,
     undo_fingerprint,
     undoable_operations,
 )
@@ -52,6 +53,8 @@ class JournalRunInfo(BaseModel):
     # Uma execução de desfazer aponta para a que ela desfaz; a desfeita sabe que foi.
     undoes_run_id: int | None
     undone: bool
+    # Quando a lixeira foi esvaziada levando arquivos desta execução; ela deixa de ter desfazer.
+    trash_emptied_at: datetime | None
     can_undo: bool
 
 
@@ -119,10 +122,12 @@ def _run_info(session: Session, run: JournalRun) -> JournalRunInfo:
         ).first()
         is not None
     )
+    emptied_at = trash_emptied_at(session, run.id)
     can_undo = (
-        run.kind != "undo"
+        run.kind not in ("undo", "restore", "empty_trash")
         and run.status != "running"
         and not undone
+        and emptied_at is None
         and bool(undoable_operations(session, run.id))
     )
     return JournalRunInfo(
@@ -137,24 +142,26 @@ def _run_info(session: Session, run: JournalRun) -> JournalRunInfo:
         pending=counts.get("pending", 0),
         undoes_run_id=run.undoes_run_id,
         undone=undone,
+        trash_emptied_at=emptied_at,
         can_undo=can_undo,
+    )
+
+
+def undo_step_info(step: UndoStep) -> UndoStepInfo:
+    return UndoStepInfo(
+        operation_id=step.operation_id,
+        role=step.role,
+        source=step.source,
+        destination=step.destination,
+        action=step.action,
+        message=UNDO_MESSAGES[step.action],
     )
 
 
 def _undo_preview(run_id: int, steps: list[UndoStep]) -> UndoPreview:
     return UndoPreview(
         run_id=run_id,
-        steps=[
-            UndoStepInfo(
-                operation_id=step.operation_id,
-                role=step.role,
-                source=step.source,
-                destination=step.destination,
-                action=step.action,
-                message=UNDO_MESSAGES[step.action],
-            )
-            for step in steps
-        ],
+        steps=[undo_step_info(step) for step in steps],
         fingerprint=undo_fingerprint(run_id, steps),
     )
 
@@ -250,18 +257,9 @@ def undo_run(
             done=0,
             total=len(steps),
             work=make_undo_work(
-                database, undo_run_id, steps, lambda path: _mark_present(database, path)
+                database, undo_run_id, steps, lambda path: mark_present(database, path)
             ),
         )
     except JobBusyError as error:
         journal.discard_run(undo_run_id)
         raise HTTPException(status_code=409, detail=str(error)) from error
-
-
-def _mark_present(database: StateDatabase, path: str) -> None:
-    """A mídia que voltou para a entrada deixa de estar ausente no inventário."""
-    with database.session() as session:
-        session.execute(
-            update(InventoryItem).where(InventoryItem.path == path).values(missing=False)
-        )
-        session.commit()

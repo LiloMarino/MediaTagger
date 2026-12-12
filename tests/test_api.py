@@ -36,8 +36,6 @@ def test_put_config_saves_and_get_returns_it(client, app_dirs: Path) -> None:
         "paths": {
             "inbox": "C:/Fotos/Entrada",
             "library": "C:/Fotos/Biblioteca",
-            "duplicates": "C:/Fotos/Duplicatas",
-            "rejected": "C:/Fotos/Rejeitadas",
         },
         "model": {
             "base_url": "http://localhost:11434/v1",
@@ -248,6 +246,12 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "get_run_report",
         "preview_undo",
         "undo_run",
+        "get_trash",
+        "get_trash_thumbnail",
+        "preview_restore",
+        "restore",
+        "preview_empty",
+        "empty_trash",
         "get_review_summary",
         "list_review_groups",
         "list_review_photos",
