@@ -32,7 +32,6 @@
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | Médio | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
-| [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | Baixo | Excelente | ⏳ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | Médio | Bom | ⏳ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 | — | Médio | Bom | ⏳ |
@@ -45,7 +44,7 @@
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (27 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (28 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,6 +75,7 @@
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
+| [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -90,7 +90,6 @@
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 1 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
-| [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 · 17º | 2 | Baixo | Excelente | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 · 20º | 2 | Médio | Bom | ⏳ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 · 24º | 0 | Baixo | Excelente | ⏳ |
@@ -126,7 +125,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 13/25 concluídos
+> **Progresso:** 14/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -146,7 +145,7 @@
 | 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ✅ Concluído |
 | 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ⏳ Pendente |
 | 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
-| 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ⏳ Pendente |
+| 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ✅ Concluído |
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | [F28](#f28), [F29](#f29) | ⏳ Pendente |
 | 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ⏳ Pendente |
 | 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ⏳ Pendente |
@@ -205,7 +204,6 @@
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 | — | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
-| **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 | — | Baixo | Baixo | Médio | Excelente |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
 | **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 | — | Médio | Médio | Alto | Bom |
 | **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 | — | Médio | Médio | Alto | Bom |
@@ -241,16 +239,6 @@
 - tudo salva sozinho: cada campo grava no `config.toml` quando muda (o texto, ao parar de digitar), por uma rota que recebe só a chave mudada e valida como hoje, e a tela mostra "Salvo" ao lado; um valor inválido fica marcado no campo e não é gravado.
 
 O `config.toml` e as chaves continuam os mesmos (D7). Gatilho: depois da F23, para as telas mudarem uma vez só.
-
-<a id="f29"></a>
-**F29 — O modelo carregado no servidor, e a imagem a 1024 px.** Hoje a Configuração pede o modelo numa lista com tudo o que o servidor conhece, inclusive os modelos baixados e não carregados. Com o carregamento sob demanda do LM Studio, ligado por padrão, pedir um modelo não carregado carrega esse modelo: a primeira foto espera o carregamento, e o modelo que estava na memória pode sair. E a imagem vai reduzida a 768 px no lado maior, abaixo do que os modelos de visão desse porte usam (perto de 1024 px, D8). O que muda:
-
-- o app pergunta ao servidor qual modelo está carregado: no LM Studio, `GET /api/v0/models` traz o campo `state` (`loaded` ou `not-loaded`); nos servidores sem esse campo (Ollama, `llama-server`), vale o primeiro modelo de `/v1/models`;
-- a chave `model.name` vazia passa a significar "o carregado", e esse é o padrão; fixar outro modelo fica no "Avançado" da Classificação, com o aviso de que ele vai ser carregado na primeira chamada;
-- a Classificação e o Diagnóstico mostram o modelo em uso e de onde ele vem ("carregado no servidor" ou "fixado");
-- o padrão do lado maior passa a 1024 px, e a configuração salva com o padrão antigo (768) passa para o novo; um valor escolhido por quem usa fica como está.
-
-Cada rodada do Medir acerto continua guardando o nome do modelo usado. Gatilho: antes do assistente de primeiro uso (F30), que mostra o modelo.
 
 <a id="f30"></a>
 **F30 — Assistente de primeiro uso.** Hoje, quem abre o app pela primeira vez cai no Diagnóstico, com a lista do que falta, e na Configuração, com todos os campos de uma vez. Com o assistente, a primeira abertura (sem `config.toml`, ou com algum pré-requisito faltando) passa por quatro passos, um por tela, com voltar e avançar:
@@ -395,6 +383,7 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 | **F27** | Performance | Testes rápidos | — | — | M2 |
+| **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -465,6 +454,16 @@ O que não muda por fora: as rotas, as telas, a configuração e o estado de que
 - ~1 s em cada teste que usa o exiftool, que abre um processo novo a cada vez.
 
 O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist` (`-n auto`), já que o `tmp_path`, o `APPDATA` e o `LOCALAPPDATA` são isolados por teste; migrar o banco uma vez por sessão e copiar o arquivo para cada teste; um processo do exiftool por worker, compartilhado entre os testes; e imagens menores nos testes de semelhança, mantendo o que cada um prova. Como medir: `pnpm test` três vezes com a máquina parada, a mediana do relógio de parede, antes e depois de cada passo; a saída não muda (o mesmo número de testes, todos passando). A execução segue a skill performance-tuning. **Aceite:** a suíte inteira roda em menos de 30 s, na mediana de três rodadas. Gatilho: logo depois da reorganização (F26), antes dos cards que acrescentam testes.
+
+<a id="f29"></a>
+**F29 — O modelo carregado no servidor, e a imagem a 1024 px.** Hoje a Configuração pede o modelo numa lista com tudo o que o servidor conhece, inclusive os modelos baixados e não carregados. Com o carregamento sob demanda do LM Studio, ligado por padrão, pedir um modelo não carregado carrega esse modelo: a primeira foto espera o carregamento, e o modelo que estava na memória pode sair. E a imagem vai reduzida a 768 px no lado maior, abaixo do que os modelos de visão desse porte usam (perto de 1024 px, D8). O que muda:
+
+- o app pergunta ao servidor qual modelo está carregado: no LM Studio, `GET /api/v0/models` traz o campo `state` (`loaded` ou `not-loaded`); nos servidores sem esse campo (Ollama, `llama-server`), vale o primeiro modelo de `/v1/models`;
+- a chave `model.name` vazia passa a significar "o carregado", e esse é o padrão; fixar outro modelo fica no "Avançado" da Classificação, com o aviso de que ele vai ser carregado na primeira chamada;
+- a Classificação e o Diagnóstico mostram o modelo em uso e de onde ele vem ("carregado no servidor" ou "fixado");
+- o padrão do lado maior passa a 1024 px, e a configuração salva com o padrão antigo (768) passa para o novo; um valor escolhido por quem usa fica como está.
+
+Cada rodada do Medir acerto continua guardando o nome do modelo usado. Gatilho: antes do assistente de primeiro uso (F30), que mostra o modelo.
 
 ---
 
