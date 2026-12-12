@@ -30,7 +30,6 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 | — | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | Médio | Bom | ⏳ |
@@ -43,7 +42,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (30 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (31 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -75,6 +74,7 @@
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
+| [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | — | — | ✅ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | — | — | ✅ |
 | [**F32**](#f32) | Feature | Lixeira do app | M2 | — | — | — | ✅ |
 
@@ -89,7 +89,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
+| [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 · 18º | 1 | Médio | Bom | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 · 21º | 0 | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 · 22º | 0 | Médio | Bom | ⏳ |
@@ -127,7 +127,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 16/25 concluídos
+> **Progresso:** 17/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -146,7 +146,7 @@
 | 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ✅ Concluído |
 | 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ✅ Concluído |
 | 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ✅ Concluído |
-| 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
+| 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ✅ Concluído |
 | 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ✅ Concluído |
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | [F28](#f28), [F29](#f29) | ⏳ Pendente |
 | 19 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | — | ⏳ Pendente |
@@ -204,7 +204,6 @@
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
 | **F31** | Feature | Painel de tarefas, com fila e tempo restante | N1 | D7 | M2 | — | Médio | Médio | Alto | Bom |
 | **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 | [F32](#f32) | Médio | Baixo | Alto | Bom |
@@ -226,16 +225,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f28"></a>
-**F28 — Menu pelo fluxo e configuração na tela de cada etapa.** Hoje o menu lista as telas fora da ordem de uso, com Testar e Avaliação no meio das etapas do dia a dia, e todo ajuste mora numa tela de Configuração só, com um botão de salvar: quem quer mudar a tolerância das duplicatas sai da tela de Duplicatas para achar o campo. No uso, isso perdeu quem chegava e obrigou a ir e voltar. O que muda:
-
-- o menu segue o fluxo, Entrada → Duplicatas → Classificação → Revisão → Aplicar, com Histórico e Configuração à parte, no rodapé do menu; Limpeza e Lixeira entram com os cards delas (F34, F32);
-- a Classificação ganha abas: "Lote" (a de hoje), "Uma foto" (o Testar de hoje) e "Medir acerto" (a Avaliação de hoje);
-- cada ajuste vai para a tela da etapa que ele afeta: a tolerância das duplicatas na Duplicatas; o limite de mídias e o horário de parar na aba Lote; o servidor do modelo, o modelo, o prompt e o tamanho da imagem num "Avançado" da Classificação; a pasta de entrada e a Biblioteca na Entrada; e o banco do digiKam na Configuração, que fica com o que não é de etapa nenhuma;
-- tudo salva sozinho: cada campo grava no `config.toml` quando muda (o texto, ao parar de digitar), por uma rota que recebe só a chave mudada e valida como hoje, e a tela mostra "Salvo" ao lado; um valor inválido fica marcado no campo e não é gravado.
-
-O `config.toml` e as chaves continuam os mesmos (D7). Gatilho: depois da F23, para as telas mudarem uma vez só.
 
 <a id="f30"></a>
 **F30 — Assistente de primeiro uso.** Hoje, quem abre o app pela primeira vez cai no Diagnóstico, com a lista do que falta, e na Configuração, com todos os campos de uma vez. Com o assistente, a primeira abertura (sem `config.toml`, ou com algum pré-requisito faltando) passa por quatro passos, um por tela, com voltar e avançar:
@@ -380,6 +369,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 | **F27** | Performance | Testes rápidos | — | — | M2 |
+| **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 |
 | **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 |
 | **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 |
 
@@ -466,6 +456,16 @@ O que não muda por fora: as rotas, as telas, a configuração e o estado de que
 - ~1 s em cada teste que usa o exiftool, que abre um processo novo a cada vez.
 
 O plano, um passo por vez, cada um medido: rodar em paralelo com o `pytest-xdist` (`-n auto`), já que o `tmp_path`, o `APPDATA` e o `LOCALAPPDATA` são isolados por teste; migrar o banco uma vez por sessão e copiar o arquivo para cada teste; um processo do exiftool por worker, compartilhado entre os testes; e imagens menores nos testes de semelhança, mantendo o que cada um prova. Como medir: `pnpm test` três vezes com a máquina parada, a mediana do relógio de parede, antes e depois de cada passo; a saída não muda (o mesmo número de testes, todos passando). A execução segue a skill performance-tuning. **Aceite:** a suíte inteira roda em menos de 30 s, na mediana de três rodadas. Gatilho: logo depois da reorganização (F26), antes dos cards que acrescentam testes.
+
+<a id="f28"></a>
+**F28 — Menu pelo fluxo e configuração na tela de cada etapa.** Hoje o menu lista as telas fora da ordem de uso, com Testar e Avaliação no meio das etapas do dia a dia, e todo ajuste mora numa tela de Configuração só, com um botão de salvar: quem quer mudar a tolerância das duplicatas sai da tela de Duplicatas para achar o campo. No uso, isso perdeu quem chegava e obrigou a ir e voltar. O que muda:
+
+- o menu segue o fluxo, Entrada → Duplicatas → Classificação → Revisão → Aplicar, com Histórico e Configuração à parte, no rodapé do menu; Limpeza e Lixeira entram com os cards delas (F34, F32);
+- a Classificação ganha abas: "Lote" (a de hoje), "Uma foto" (o Testar de hoje) e "Medir acerto" (a Avaliação de hoje);
+- cada ajuste vai para a tela da etapa que ele afeta: a tolerância das duplicatas na Duplicatas; o limite de mídias e o horário de parar na aba Lote; o servidor do modelo, o modelo, o prompt e o tamanho da imagem num "Avançado" da Classificação; a pasta de entrada e a Biblioteca na Entrada; e o banco do digiKam na Configuração, que fica com o que não é de etapa nenhuma;
+- tudo salva sozinho: cada campo grava no `config.toml` quando muda (o texto, ao parar de digitar), por uma rota que recebe só a chave mudada e valida como hoje, e a tela mostra "Salvo" ao lado; um valor inválido fica marcado no campo e não é gravado.
+
+O `config.toml` e as chaves continuam os mesmos (D7). Gatilho: depois da F23, para as telas mudarem uma vez só.
 
 <a id="f29"></a>
 **F29 — O modelo carregado no servidor, e a imagem a 1024 px.** Hoje a Configuração pede o modelo numa lista com tudo o que o servidor conhece, inclusive os modelos baixados e não carregados. Com o carregamento sob demanda do LM Studio, ligado por padrão, pedir um modelo não carregado carrega esse modelo: a primeira foto espera o carregamento, e o modelo que estava na memória pode sair. E a imagem vai reduzida a 768 px no lado maior, abaixo do que os modelos de visão desse porte usam (perto de 1024 px, D8). O que muda:
