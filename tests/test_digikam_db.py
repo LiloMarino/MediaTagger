@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from backend.digikam import db
+from backend.digikam.db import read_library, take_snapshot
 from helpers import (
     add_album,
     add_image,
@@ -12,8 +14,6 @@ from helpers import (
     create_digikam_db,
     digikam_connection,
 )
-from mediatagger.digikam import db
-from mediatagger.digikam.db import read_library, take_snapshot
 
 DRIVES = {"1a2b3c4d": "C:"}
 

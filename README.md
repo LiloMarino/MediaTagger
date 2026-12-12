@@ -101,34 +101,37 @@ gh release verify-asset v<versão> .\MediaTagger-<versão>-windows-x64.zip   # c
 
 O comando `mediatagger` sobe o app em `127.0.0.1` e o abre numa janela própria.
 
+Precisa do [uv](https://docs.astral.sh/uv/), do Node 22 e do [pnpm](https://pnpm.io/).
+
 ```powershell
-uv sync                          # instala as dependências do Python
-cd web; npm install; npm run build; cd ..   # gera o frontend, que o pacote serve
+pnpm run setup                   # instala as dependências do Python e do frontend
+pnpm build:frontend              # gera o frontend, que o pacote serve
 uv run mediatagger               # abre o app
 ```
 
 ### Gerar o executável localmente
 
-O PyInstaller empacota o app numa pasta, `dist/MediaTagger/`, com o `MediaTagger.exe`. O `packaging/mediatagger.spec` o descreve, e o build do `web/` vem antes:
+O PyInstaller empacota o app numa pasta, `dist/MediaTagger/`, com o `MediaTagger.exe`. O `packaging/mediatagger.spec` o descreve, e o build do `frontend/` vem antes:
 
 ```powershell
-uv sync
-cd web; npm ci; npm run build; cd ..
-uv run pyinstaller packaging/mediatagger.spec --noconfirm
+pnpm run setup
+pnpm build                       # o frontend e o executável, nesta ordem
 ```
 
 Para o executável levar o ExifTool e o FFmpeg, preencha antes o `packaging/vendor/` (fora do Git): os programas em `tools/` (`exiftool.exe` com a pasta `exiftool_files/`, e `ffmpeg.exe`) e as licenças em `licenses/`. O spec copia o conteúdo das duas pastas para a pasta final. Sem o `packaging/vendor/`, o executável usa o ExifTool e o FFmpeg do PATH. Cada tag `v*` faz o workflow `.github/workflows/release.yml` gerar o zip no GitHub e publicá-lo nos Releases.
 
 ### Desenvolvimento
 
-O servidor e o frontend sobem separados, e o frontend abre no navegador, sem janela:
+O `pnpm dev` sobe o servidor em modo dev (127.0.0.1:8765) e o Vite juntos; o app abre no navegador, sem janela, em http://localhost:5173, com proxy de `/api` para o servidor, e recarrega ao salvar.
 
 ```powershell
-uv run python -m mediatagger.dev # o servidor, em modo dev, em 127.0.0.1:8765
-cd web; npm run dev              # o Vite, em http://localhost:5173, com proxy de /api para o servidor
+pnpm run setup   # instala as dependências do Python e do frontend
+pnpm dev         # o servidor e o Vite, juntos
+pnpm check       # ruff, pyright, oxlint, oxfmt, tsc, a checagem do schema da API e os testes
+pnpm test        # só os testes do Python
 ```
 
-Os tipos do frontend vêm do OpenAPI do servidor: depois de mudar uma rota ou um modelo da API, rode `npm run api` no `web/` e inclua o `src/api/schema.d.ts`.
+Os tipos do frontend vêm do OpenAPI do servidor: depois de mudar uma rota ou um modelo da API, rode `pnpm api` e inclua o `frontend/shared/api/schema.d.ts`.
 
 ## Configuração e estado
 

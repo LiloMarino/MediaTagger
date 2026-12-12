@@ -7,10 +7,10 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.apply import service
+from backend.config import load_config, save_config
+from backend.inventory.models import InventoryItem
 from helpers import ORIGIN, add_album, add_image, add_root, digikam_connection, image_bytes
-from mediatagger.apply import service
-from mediatagger.config import load_config, save_config
-from mediatagger.inventory.models import InventoryItem
 from test_apply import (
     PREVIEW,
     RUNS,

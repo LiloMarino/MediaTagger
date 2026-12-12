@@ -4,15 +4,15 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from helpers import encode, scene
-from mediatagger.inventory import similarity
-from mediatagger.inventory.photo import make_thumbnail
-from mediatagger.inventory.similarity import (
+from backend.inventory import similarity
+from backend.inventory.photo import make_thumbnail
+from backend.inventory.similarity import (
     ThumbnailComparer,
     block_difference,
     load_thumbnail,
     thumbnails_match,
 )
+from helpers import encode, scene
 
 
 def thumbnail_of(tmp_path: Path, name: str, image: Image.Image) -> Path:

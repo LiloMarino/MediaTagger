@@ -5,16 +5,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from helpers import (
-    add_root,
-    add_tag,
-    create_digikam_db,
-    digikam_connection,
-    write_digikamrc,
-)
-from mediatagger import tools
-from mediatagger.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
-from mediatagger.diagnostics import (
+from backend import tools
+from backend.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
+from backend.diagnostics import (
     check_config,
     check_database,
     check_digikamrc,
@@ -22,6 +15,13 @@ from mediatagger.diagnostics import (
     check_model_response,
     check_model_server,
     run_diagnostics,
+)
+from helpers import (
+    add_root,
+    add_tag,
+    create_digikam_db,
+    digikam_connection,
+    write_digikamrc,
 )
 
 

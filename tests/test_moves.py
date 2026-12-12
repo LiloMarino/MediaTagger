@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from mediatagger import journal, moves
-from mediatagger.journal import Journal, JournalOperation
-from mediatagger.moves import MoveResult, move_file
-from mediatagger.state import StateDatabase
+from backend import journal, moves
+from backend.journal import Journal, JournalOperation
+from backend.moves import MoveResult, move_file
+from backend.state import StateDatabase
 
 
 def write(path: Path, content: bytes) -> Path:

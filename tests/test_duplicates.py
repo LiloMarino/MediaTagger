@@ -11,6 +11,28 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from backend import tools
+from backend.config import (
+    DEFAULT_PHASH_LIMIT,
+    AppConfig,
+    DigikamConfig,
+    DuplicatesConfig,
+    PathsConfig,
+    save_config,
+)
+from backend.inventory import duplicates, fingerprint, library, service
+from backend.inventory.duplicates import MediaRecord, compute_marks
+from backend.inventory.models import (
+    DuplicateMark,
+    DuplicateRound,
+    InventoryItem,
+    LibraryHash,
+)
+from backend.inventory.similarity import ThumbnailComparer
+from backend.inventory.thumbnails import original_thumbnail_path
+from backend.jobs import Job
+from backend.mediafiles import SourceFile
+from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
     add_album,
@@ -21,28 +43,6 @@ from helpers import (
     encode,
     scene,
 )
-from mediatagger import tools
-from mediatagger.config import (
-    DEFAULT_PHASH_LIMIT,
-    AppConfig,
-    DigikamConfig,
-    DuplicatesConfig,
-    PathsConfig,
-    save_config,
-)
-from mediatagger.inventory import duplicates, fingerprint, library, service
-from mediatagger.inventory.duplicates import MediaRecord, compute_marks
-from mediatagger.inventory.models import (
-    DuplicateMark,
-    DuplicateRound,
-    InventoryItem,
-    LibraryHash,
-)
-from mediatagger.inventory.similarity import ThumbnailComparer
-from mediatagger.inventory.thumbnails import original_thumbnail_path
-from mediatagger.jobs import Job
-from mediatagger.mediafiles import SourceFile
-from mediatagger.state import StateDatabase
 
 RUN = "/api/inventory/run"
 SUMMARY = "/api/inventory/summary"

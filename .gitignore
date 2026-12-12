@@ -13,10 +13,10 @@ dist/
 packaging/vendor/
 
 # Frontend
-web/node_modules/
-web/dist/
+node_modules/
+frontend/dist/
 # Build do frontend: o wheel o inclui, e o git não
-src/mediatagger/static/
+backend/static/
 
 # Ambiente local
 .env

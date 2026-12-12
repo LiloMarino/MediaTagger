@@ -7,6 +7,13 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
+from backend.digikam.db import read_library
+from backend.evaluation.models import EvalItem, EvalRun
+from backend.evaluation.service import candidates_from_library, create_run, make_work
+from backend.jobs import Job
+from backend.llm import NONE_OF_THESE
+from backend.state import StateDatabase, utc_now
 from helpers import (
     ORIGIN,
     add_album,
@@ -17,13 +24,6 @@ from helpers import (
     digikam_connection,
     image_bytes,
 )
-from mediatagger.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
-from mediatagger.digikam.db import read_library
-from mediatagger.evaluation.models import EvalItem, EvalRun
-from mediatagger.evaluation.service import candidates_from_library, create_run, make_work
-from mediatagger.jobs import Job
-from mediatagger.llm import NONE_OF_THESE
-from mediatagger.state import StateDatabase, utc_now
 
 RUNS = "/api/evaluation/runs"
 NATAL, COMIDA, ANA, INTERNAL = 2, 4, 6, 8

@@ -10,13 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from backend.config import AppConfig, PathsConfig, save_config
+from backend.inventory import service
+from backend.inventory.models import InventoryItem
+from backend.jobs import Job
+from backend.mediafiles import iter_source_files
+from backend.state import StateDatabase
 from helpers import ORIGIN, image_bytes
-from mediatagger.config import AppConfig, PathsConfig, save_config
-from mediatagger.inventory import service
-from mediatagger.inventory.models import InventoryItem
-from mediatagger.jobs import Job
-from mediatagger.mediafiles import iter_source_files
-from mediatagger.state import StateDatabase
 
 RUN = "/api/inventory/run"
 SUMMARY = "/api/inventory/summary"

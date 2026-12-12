@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from backend.browse import BrowseError, list_directory
 from helpers import ORIGIN
-from mediatagger.browse import BrowseError, list_directory
 
 
 @pytest.fixture

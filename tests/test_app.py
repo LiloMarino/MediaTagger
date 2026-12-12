@@ -9,10 +9,10 @@ import httpx
 import pytest
 from PIL import Image
 
-from mediatagger import app as app_module
-from mediatagger.config import state_dir
-from mediatagger.jobs import JobContext, JobRunner
-from mediatagger.state import StateDatabase
+from backend import app as app_module
+from backend.config import state_dir
+from backend.jobs import JobContext, JobRunner
+from backend.state import StateDatabase
 
 
 class FakeEvent:

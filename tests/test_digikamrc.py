@@ -1,5 +1,5 @@
+from backend.digikamrc import parse_digikamrc, read_database_file, read_digikam_settings
 from helpers import write_digikamrc
-from mediatagger.digikamrc import parse_digikamrc, read_database_file, read_digikam_settings
 
 SAMPLE = """\
 # comentário

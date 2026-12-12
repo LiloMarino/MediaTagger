@@ -1,6 +1,6 @@
 # Receita do PyInstaller para o executável do MediaTagger (pasta com o MediaTagger.exe).
 # Roda a partir da raiz do repositório: `uv run pyinstaller packaging/mediatagger.spec`.
-# O build do `web/` vem antes: o spec empacota o que está em `src/mediatagger/static`.
+# O build do `frontend/` vem antes: o spec empacota o que está em `backend/static`.
 
 import shutil
 import tomllib
@@ -20,12 +20,12 @@ from PyInstaller.utils.win32.versioninfo import (
 PRODUCT_NAME = "MediaTagger"
 
 root = Path(SPECPATH).parent  # noqa: F821  (SPECPATH vem do PyInstaller)
-package = root / "src" / "mediatagger"
+package = root / "backend"
 vendor = Path(SPECPATH) / "vendor"  # noqa: F821
 
 if not (package / "static" / "index.html").is_file():
     raise SystemExit(
-        "O frontend ainda não foi gerado: rode `npm run build` no `web/` antes do PyInstaller."
+        "O frontend ainda não foi gerado: rode `pnpm build:frontend` na raiz antes do PyInstaller."
     )
 
 
@@ -62,15 +62,15 @@ def version_resource() -> VSVersionInfo:
 
 
 # Os módulos acham estes arquivos por `Path(__file__).parent`: o destino de cada um é a pasta
-# `mediatagger/...` dentro do `_internal`.
+# `backend/...` dentro do `_internal`.
 migration_sources = [
-    (str(path), f"mediatagger/{path.parent.relative_to(package).as_posix()}")
+    (str(path), f"backend/{path.parent.relative_to(package).as_posix()}")
     for pattern in ("*.py", "*.mako")
     for path in sorted((package / "migrations").rglob(pattern))
 ]
 datas = [
-    (str(package / "static"), "mediatagger/static"),
-    (str(package / "assets"), "mediatagger/assets"),
+    (str(package / "static"), "backend/static"),
+    (str(package / "assets"), "backend/assets"),
     *migration_sources,
 ]
 
@@ -80,12 +80,12 @@ datas = [
 hiddenimports = [
     *collect_submodules("uvicorn"),
     *collect_submodules("alembic", filter=lambda name: not name.startswith("alembic.testing")),
-    *collect_submodules("mediatagger"),
+    *collect_submodules("backend"),
 ]
 
 analysis = Analysis(  # noqa: F821
     [str(Path(SPECPATH) / "entry.py")],  # noqa: F821
-    pathex=[str(root / "src")],
+    pathex=[str(root)],
     datas=datas,
     hiddenimports=hiddenimports,
 )

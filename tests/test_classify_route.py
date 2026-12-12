@@ -6,6 +6,9 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
+from backend import llm
+from backend.config import AppConfig, DigikamConfig, ModelConfig, save_config
+from backend.llm import NONE_OF_THESE
 from helpers import (
     ORIGIN,
     add_tag,
@@ -13,9 +16,6 @@ from helpers import (
     digikam_connection,
     image_bytes,
 )
-from mediatagger import llm
-from mediatagger.config import AppConfig, DigikamConfig, ModelConfig, save_config
-from mediatagger.llm import NONE_OF_THESE
 
 URL = "/api/classify/test"
 

@@ -3,8 +3,8 @@ from collections.abc import Iterator
 
 import pytest
 
-from mediatagger.jobs import Job, JobBusyError, JobContext, JobRunner
-from mediatagger.state import StateDatabase, utc_now
+from backend.jobs import Job, JobBusyError, JobContext, JobRunner
+from backend.state import StateDatabase, utc_now
 
 
 @pytest.fixture

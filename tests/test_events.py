@@ -9,16 +9,16 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from backend import llm
+from backend.classification.events import Candidate, group_candidates
+from backend.classification.models import Event, EventMember
+from backend.classification.mosaic import build_mosaic, spread_indexes
+from backend.config import EventsConfig, load_config, save_config
+from backend.inventory.models import InventoryItem
+from backend.inventory.thumbnails import thumbnail_path
+from backend.jobs import Job
+from backend.state import StateDatabase
 from helpers import ORIGIN
-from mediatagger import llm
-from mediatagger.classification.events import Candidate, group_candidates
-from mediatagger.classification.models import Event, EventMember
-from mediatagger.classification.mosaic import build_mosaic, spread_indexes
-from mediatagger.config import EventsConfig, load_config, save_config
-from mediatagger.inventory.models import InventoryItem
-from mediatagger.inventory.thumbnails import thumbnail_path
-from mediatagger.jobs import Job
-from mediatagger.state import StateDatabase
 from test_classification_batch import (
     FAILURES,
     NATAL,

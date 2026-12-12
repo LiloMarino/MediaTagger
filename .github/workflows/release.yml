@@ -27,11 +27,15 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: frontend/package.json
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
 
       # A tag sem o `v` é a versão do pyproject.toml: o executável e o zip levam esse número.
       - name: Conferir a versão da tag
@@ -48,11 +52,11 @@ jobs:
           "VERSION=$projectVersion" >> $env:GITHUB_ENV
 
       - name: Gerar o frontend
-        working-directory: web
+        working-directory: frontend
         run: |
-          npm ci
+          pnpm install --frozen-lockfile
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          npm run build
+          pnpm run build
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # O ExifTool vem do SourceForge, que guarda todas as versões; o exiftool.org só guarda a atual.

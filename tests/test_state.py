@@ -7,7 +7,7 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import inspect, text
 
-from mediatagger.state import (
+from backend.state import (
     MIGRATIONS_DIR,
     Base,
     StateDatabase,

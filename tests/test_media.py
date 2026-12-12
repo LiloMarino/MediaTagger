@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
+from backend.media import MediaError, jpeg_data_url, prepare_image
 from helpers import image_bytes
-from mediatagger.media import MediaError, jpeg_data_url, prepare_image
 
 
 def decoded(jpeg: bytes) -> Image.Image:

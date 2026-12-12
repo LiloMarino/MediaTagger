@@ -9,11 +9,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.config import load_config, save_config, state_dir
+from backend.inventory.models import InventoryItem
+from backend.journal import JournalOperation, classify_sidecar_undo
+from backend.xmp import ExifTool, ExifToolOutput, XmpError, create_sidecar
 from helpers import ORIGIN
-from mediatagger.config import load_config, save_config, state_dir
-from mediatagger.inventory.models import InventoryItem
-from mediatagger.journal import JournalOperation, classify_sidecar_undo
-from mediatagger.xmp import ExifTool, ExifToolOutput, XmpError, create_sidecar
 from test_review import PRAIA, SERRA, Review, make_inbox
 
 pytestmark = pytest.mark.skipif(shutil.which("exiftool") is None, reason="sem exiftool")

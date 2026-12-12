@@ -3,8 +3,8 @@ import json
 import httpx
 import pytest
 
-from mediatagger import llm
-from mediatagger.llm import NONE_OF_THESE, Classification, Failure, Suggestion
+from backend import llm
+from backend.llm import NONE_OF_THESE, Classification, Failure, Suggestion
 
 TAGS = ["Evento/Natal", "Conteúdo/Comida", "Biblioteca/2024"]
 

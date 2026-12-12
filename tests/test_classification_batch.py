@@ -8,16 +8,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
-from helpers import (
-    ORIGIN,
-    add_tag,
-    create_digikam_db,
-    digikam_connection,
-    image_bytes,
-)
-from mediatagger.classification.models import ClassificationResult
-from mediatagger.classification.service import next_stop_time, plan_classification
-from mediatagger.config import (
+from backend.classification.models import ClassificationResult
+from backend.classification.service import next_stop_time, plan_classification
+from backend.config import (
     AppConfig,
     ClassificationConfig,
     DigikamConfig,
@@ -26,10 +19,17 @@ from mediatagger.config import (
     load_config,
     save_config,
 )
-from mediatagger.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
-from mediatagger.jobs import Job
-from mediatagger.llm import NONE_OF_THESE
-from mediatagger.state import StateDatabase, utc_now
+from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
+from backend.jobs import Job
+from backend.llm import NONE_OF_THESE
+from backend.state import StateDatabase, utc_now
+from helpers import (
+    ORIGIN,
+    add_tag,
+    create_digikam_db,
+    digikam_connection,
+    image_bytes,
+)
 
 RUN = "/api/classification/run"
 SUMMARY = "/api/classification/summary"

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from mediatagger.evaluation.inbox import count_inbox_photos
+from backend.evaluation.inbox import count_inbox_photos
 
 
 def test_the_inbox_count_takes_the_subfolders_and_leaves_the_videos_out(tmp_path: Path) -> None:

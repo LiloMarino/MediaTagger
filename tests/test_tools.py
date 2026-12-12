@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from mediatagger import tools
-from mediatagger.tools import find_tool, searched_places
+from backend import tools
+from backend.tools import find_tool, searched_places
 
 
 def freeze(monkeypatch: pytest.MonkeyPatch, folder: Path) -> None:

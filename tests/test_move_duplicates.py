@@ -7,9 +7,8 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from helpers import ORIGIN, encode, image_bytes, scene
-from mediatagger import journal, moves
-from mediatagger.config import (
+from backend import journal, moves
+from backend.config import (
     DEFAULT_PHASH_LIMIT,
     AppConfig,
     DigikamConfig,
@@ -17,11 +16,12 @@ from mediatagger.config import (
     PathsConfig,
     save_config,
 )
-from mediatagger.inventory.duplicates import MediaRecord
-from mediatagger.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
-from mediatagger.jobs import Job
-from mediatagger.journal import Journal, JournalOperation, JournalRun
-from mediatagger.moves import MoveResult
+from backend.inventory.duplicates import MediaRecord
+from backend.inventory.models import DuplicateMark, InventoryItem, KeptDuplicate
+from backend.jobs import Job
+from backend.journal import Journal, JournalOperation, JournalRun
+from backend.moves import MoveResult
+from helpers import ORIGIN, encode, image_bytes, scene
 from test_duplicates import Workspace, compute, run_entry, state
 
 PREVIEW = "/api/duplicates/preview"

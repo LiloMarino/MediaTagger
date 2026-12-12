@@ -6,13 +6,13 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
+from backend.classification.models import ClassificationResult, Event, EventMember
+from backend.config import EventsConfig, load_config, save_config
+from backend.inventory.models import DuplicateMark, InventoryItem
+from backend.review.models import EventReview, PhotoReview
+from backend.review.service import ReviewOutcome, review_outcome
+from backend.state import StateDatabase, utc_now
 from helpers import ORIGIN, add_tag, digikam_connection
-from mediatagger.classification.models import ClassificationResult, Event, EventMember
-from mediatagger.config import EventsConfig, load_config, save_config
-from mediatagger.inventory.models import DuplicateMark, InventoryItem
-from mediatagger.review.models import EventReview, PhotoReview
-from mediatagger.review.service import ReviewOutcome, review_outcome
-from mediatagger.state import StateDatabase, utc_now
 from test_classification_batch import NATAL, Inbox, database_of
 
 SUMMARY = "/api/review/summary"

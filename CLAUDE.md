@@ -31,8 +31,9 @@ O app segue a D6 e a D7:
 
 ## Convenções
 
-- Python 3.13 com uv. Verificação: `uv run pytest`, `uv run ruff check`, `uv run ruff format --check` e `uv run pyright`; no `web/`, `npm run lint`, `npm run typecheck`, `npm run build` e `npm run api:check`. Quem muda uma rota ou um modelo da API roda `npm run api` no `web/` e inclui o `src/api/schema.d.ts`.
+- Python 3.13 com uv. Os comandos moram no `package.json` da raiz: `pnpm run setup` instala tudo, `pnpm dev` sobe o servidor e o Vite, `pnpm check` roda a verificação inteira (ruff, pyright, oxlint, oxfmt, tsc, `api:check` e os testes), `pnpm test` roda só o pytest e `pnpm build` gera o frontend e o executável. Quem muda uma rota ou um modelo da API roda `pnpm api` e inclui o `frontend/shared/api/schema.d.ts`.
 - Interface, documentos e comentários em pt-BR; nomes de arquivos, identificadores, rotas da API e chaves da configuração em inglês.
-- O frontend mora em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), conforme a D6, e o build entra no pacote Python e no executável.
+- O backend mora em `backend/` (o pacote `backend`) e o frontend em `frontend/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), conforme a D6; o build do frontend sai em `backend/static` e entra no pacote Python e no executável.
+- O código do frontend fica em `features/<etapa>/` (componentes e hooks de API da etapa), `pages/` (as rotas, que montam as features), `layouts/` e `shared/`. O arquivo vai para o ancestral comum mais baixo de quem o usa, e uma feature não importa de outra.
 - `ROADMAP.md` é gerado pela skill feature-roadmap e muda só pelo script dela. `DECISIONS.md` é prosa livre; criar ou mudar uma `N#`/`D#` nele é espelhado no Glossário do `ROADMAP.md` na mesma mudança.
 - Commits: `tipo: Descrição em pt-BR` no particípio, sem escopo, só a linha de assunto.

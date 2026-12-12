@@ -8,8 +8,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.server import create_app
 from helpers import BASE_URL, PORT
-from mediatagger.server import create_app
 
 Handler = Callable[[httpx.Request], httpx.Response]
 ClientFactory = Callable[..., TestClient]

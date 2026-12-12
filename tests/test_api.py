@@ -3,9 +3,9 @@ from pathlib import Path
 import httpx
 import pytest
 
+from backend import config
+from backend.digikam import db
 from helpers import ORIGIN, add_root, create_digikam_db, digikam_connection, write_digikamrc
-from mediatagger import config
-from mediatagger.digikam import db
 
 
 def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_dirs: Path) -> None:
@@ -298,7 +298,7 @@ def test_without_the_build_the_root_explains_how_to_generate_it(
 ) -> None:
     response = make_client(static_dir=tmp_path / "vazio").get("/")
     assert response.status_code == 200
-    assert "npm run build" in response.text
+    assert "pnpm build:frontend" in response.text
 
 
 @pytest.mark.parametrize("limit", [-1, 65])

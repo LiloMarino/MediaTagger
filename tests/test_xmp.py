@@ -4,8 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers import image_bytes
-from mediatagger.xmp import (
+from backend.xmp import (
     ExifTool,
     ExifToolMissingError,
     XmpError,
@@ -15,6 +14,7 @@ from mediatagger.xmp import (
     read_sidecars,
     tag_arguments,
 )
+from helpers import image_bytes
 
 requires_exiftool = pytest.mark.skipif(shutil.which("exiftool") is None, reason="sem exiftool")
 

@@ -2,8 +2,8 @@ import tomllib
 
 import pytest
 
-from mediatagger import config
-from mediatagger.config import (
+from backend import config
+from backend.config import (
     AppConfig,
     ClassificationConfig,
     ConfigError,

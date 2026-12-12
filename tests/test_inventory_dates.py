@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from mediatagger.inventory.dates import (
+from backend.inventory.dates import (
     date_from_exif,
     date_from_filename,
     date_from_mtime,

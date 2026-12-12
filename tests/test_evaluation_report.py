@@ -1,8 +1,8 @@
 import pytest
 
-from mediatagger.evaluation.models import EvalItem
-from mediatagger.evaluation.report import classify_photo, compute_report
-from mediatagger.llm import NONE_OF_THESE
+from backend.evaluation.models import EvalItem
+from backend.evaluation.report import classify_photo, compute_report
+from backend.llm import NONE_OF_THESE
 
 
 def item(

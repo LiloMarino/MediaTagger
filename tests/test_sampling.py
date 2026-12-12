@@ -2,7 +2,7 @@ from collections import Counter
 from collections.abc import Sequence
 from itertools import count
 
-from mediatagger.evaluation.sampling import Candidate, draw_sample
+from backend.evaluation.sampling import Candidate, draw_sample
 
 _ids = count(1)
 

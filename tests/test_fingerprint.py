@@ -9,13 +9,13 @@ import imagehash
 import pytest
 from PIL import Image
 
+from backend import tools
+from backend.config import DEFAULT_PHASH_LIMIT
+from backend.inventory import fingerprint
+from backend.inventory.fingerprint import fingerprint_file, fingerprint_image
+from backend.inventory.photo import decode_photo
+from backend.media import MediaError
 from helpers import encode, scene
-from mediatagger import tools
-from mediatagger.config import DEFAULT_PHASH_LIMIT
-from mediatagger.inventory import fingerprint
-from mediatagger.inventory.fingerprint import fingerprint_file, fingerprint_image
-from mediatagger.inventory.photo import decode_photo
-from mediatagger.media import MediaError
 
 SEEDS = range(1, 7)
 WHATSAPP_SIDE = 1600

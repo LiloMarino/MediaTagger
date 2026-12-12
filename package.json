@@ -1,0 +1,24 @@
+{
+  "name": "mediatagger-dev",
+  "private": true,
+  "packageManager": "pnpm@10.33.2",
+  "scripts": {
+    "setup": "uv sync --dev && pnpm --dir frontend install",
+    "backend": "uv run python -m backend.dev",
+    "frontend": "pnpm --dir frontend run dev",
+    "dev": "concurrently --kill-others -n backend,frontend -c cyan,yellow \"pnpm run backend\" \"pnpm run frontend\"",
+    "lint": "uv run ruff check && uv run ruff format --check",
+    "typecheck": "uv run pyright",
+    "test": "uv run pytest",
+    "check:back": "pnpm run lint && pnpm run typecheck",
+    "check:front": "pnpm --dir frontend run check",
+    "check": "concurrently --group -n back,pytest,front \"pnpm run check:back\" \"pnpm run test\" \"pnpm run check:front\"",
+    "api": "pnpm --dir frontend run api",
+    "build:frontend": "pnpm --dir frontend run build",
+    "build:exe": "uv run pyinstaller packaging/mediatagger.spec --noconfirm",
+    "build": "pnpm run build:frontend && pnpm run build:exe"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}
