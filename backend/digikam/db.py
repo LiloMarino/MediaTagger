@@ -4,6 +4,7 @@ import os
 import sqlite3
 import tempfile
 import threading
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -44,7 +45,8 @@ class Tag:
     name: str
     # `A/B/C`, com o nome exato do banco: acento e maiúscula contam (D3).
     path: str
-    # Quantas mídias visíveis têm a tag dada direto, sem contar as das filhas.
+    # Quantas mídias visíveis têm a tag dada direto e nenhuma tag abaixo dela: a tag-pai que vem
+    # junto com uma filha na mesma mídia só repete a filha.
     usage: int = 0
 
 
@@ -155,17 +157,27 @@ def read_tags(connection: sqlite3.Connection) -> tuple[Tag, ...]:
     rows = connection.execute("SELECT id, pid, name FROM Tags ORDER BY id").fetchall()
     paths = _tag_paths(rows)
     # O uso direto conta só mídia visível: a que o digiKam já tirou da coleção não dá rótulo.
-    usage = dict(
-        connection.execute(
-            """
-            SELECT ImageTags.tagid, COUNT(DISTINCT ImageTags.imageid)
-            FROM ImageTags JOIN Images ON Images.id = ImageTags.imageid
-            WHERE Images.status = ?
-            GROUP BY ImageTags.tagid
-            """,
-            (STATUS_VISIBLE,),
-        ).fetchall()
-    )
+    assigned: dict[int, set[int]] = {}
+    for image_id, tag_id in connection.execute(
+        """
+        SELECT ImageTags.imageid, ImageTags.tagid
+        FROM ImageTags JOIN Images ON Images.id = ImageTags.imageid
+        WHERE Images.status = ?
+        """,
+        (STATUS_VISIBLE,),
+    ):
+        assigned.setdefault(image_id, set()).add(tag_id)
+    parents = {id: pid or 0 for id, pid, _ in rows}
+    usage: Counter[int] = Counter()
+    for tag_ids in assigned.values():
+        # Os ancestrais de cada tag da mídia: a tag que aparece aqui tem uma filha na mesma mídia.
+        covered: set[int] = set()
+        for tag_id in tag_ids:
+            parent = parents.get(tag_id, 0)
+            while parent and parent not in covered:
+                covered.add(parent)
+                parent = parents.get(parent, 0)
+        usage.update(tag_ids - covered)
     return tuple(Tag(id, pid or 0, name, paths[id], usage.get(id, 0)) for id, pid, name in rows)
 
 

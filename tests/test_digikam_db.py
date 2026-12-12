@@ -204,6 +204,27 @@ def test_a_parent_with_no_direct_use_leaves_the_list_and_one_with_direct_use_sta
     assert {tag.path for tag in library.branch_tags} == {"Evento", "Lugar"}
 
 
+def test_a_parent_given_together_with_a_child_on_the_same_media_is_not_a_direct_use(
+    tmp_path: Path,
+) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db")
+    with digikam_connection(database) as connection:
+        add_tag(connection, 1, 0, "Evento")
+        add_tag(connection, 2, 1, "Natal")
+        add_tag(connection, 3, 0, "Trabalho")
+        add_tag(connection, 4, 3, "Projeto")
+        add_root(connection, 1, "volumeid:?uuid=1a2b3c4d", "/Fotos/Biblioteca")
+        add_album(connection, 1, 1, "/")
+        # Evento vem junto com a filha Natal; Trabalho é dado sozinho.
+        add_image(connection, 1, 1, "a.jpg", 2, 1)
+        add_image(connection, 2, 1, "b.jpg", 3)
+
+    library = library_of(database)
+    suggestible = {tag.path: tag.usage for tag in library.suggestible_tags}
+
+    assert suggestible == {"Evento/Natal": 1, "Trabalho": 1, "Trabalho/Projeto": 0}
+
+
 def test_internal_branch_is_dropped_with_its_descendants(tagged_database: Path) -> None:
     paths = {tag.path for tag in library_of(tagged_database).suggestible_tags}
     assert not any("Internal" in path or "Color Label" in path for path in paths)
