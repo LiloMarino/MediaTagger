@@ -8,8 +8,6 @@ from typing import Any, cast
 import tomli_w
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from .llm import NONE_OF_THESE
-
 APP_DIR_NAME = "mediatagger"
 DEFAULT_MODEL_URL = "http://localhost:1234/v1"
 DEFAULT_MAX_SIDE = 1024
@@ -26,14 +24,6 @@ DEFAULT_PHASH_LIMIT = 4
 # O 50 fica acima do desfoque forte (6 px ou mais) e abaixo do moderado (3 px), então só a foto
 # claramente borrada é marcada.
 DEFAULT_BLUR_LIMIT = 50.0
-DEFAULT_EVENT_GAP_HOURS = 3
-DEFAULT_EVENT_MIN_PHOTOS = 5
-DEFAULT_PROMPT = (
-    "Você rotula as fotos de um acervo pessoal. "
-    "Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. "
-    f'Se nenhuma tag da lista serve, responda só "{NONE_OF_THESE}". '
-    'No campo "descricao", escreva uma frase curta, em português, que descreve a foto.'
-)
 # O horário de parada do lote, em hora local: "HH:MM".
 STOP_AT_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 
@@ -66,8 +56,6 @@ class ModelConfig(ConfigModel):
     name: str = ""
     # Lado maior da imagem que o modelo recebe, em pixels.
     max_side: int = Field(default=DEFAULT_MAX_SIDE, ge=64, le=4096)
-    # A lista de tags vai na mensagem, montada pelo app; o prompt é só a instrução.
-    prompt: str = DEFAULT_PROMPT
     timeout_seconds: int = Field(default=DEFAULT_TIMEOUT_SECONDS, ge=1)
 
     @field_validator("max_side")
@@ -86,24 +74,16 @@ class CleanupConfig(ConfigModel):
 
 
 class ClassificationConfig(ConfigModel):
-    """Os dois limites opcionais do lote; o último valor usado fica salvo."""
+    """Os dois limites opcionais do lote, que ficam salvos com o último valor usado, e o ramo de
+    eventos que quem usa confirmou no primeiro uso."""
 
     # Quantas mídias o lote classifica; vazio, sem limite.
     max_items: int | None = Field(default=None, ge=1)
     # O horário local em que o lote para, "HH:MM"; vazio, sem horário.
     stop_at: str | None = Field(default=None, pattern=STOP_AT_PATTERN)
-
-
-class EventsConfig(ConfigModel):
-    """Como as fotos viram eventos e de onde vêm os tipos de evento que o modelo sugere."""
-
-    # O caminho exato da tag do ramo de eventos na árvore do digiKam (`Evento`); os filhos dela
-    # são os tipos. Vazio, a fase de eventos não roda.
-    branch: str | None = None
-    # O maior intervalo, em horas, entre duas fotos seguidas do mesmo evento.
-    gap_hours: float = Field(default=DEFAULT_EVENT_GAP_HOURS, gt=0)
-    # Um grupo com menos fotos que isto fica como fotos avulsas.
-    min_photos: int = Field(default=DEFAULT_EVENT_MIN_PHOTOS, ge=2)
+    # O caminho exato da tag do ramo de eventos na árvore do digiKam (`Evento`); vazio, vale o ramo
+    # deduzido da Biblioteca.
+    events_branch: str | None = None
 
 
 class AppConfig(ConfigModel):
@@ -113,7 +93,6 @@ class AppConfig(ConfigModel):
     duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
     cleanup: CleanupConfig = Field(default_factory=CleanupConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
-    events: EventsConfig = Field(default_factory=EventsConfig)
 
 
 def _env_dir(variable: str) -> Path:

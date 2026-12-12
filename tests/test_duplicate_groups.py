@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
+from sqlalchemy import select
 
+from backend.classification.models import GroupMember
 from backend.classification.service import plan_classification
 from backend.inventory.models import DuplicateGroup, DuplicateReference, InventoryItem
 from helpers import ORIGIN, encode, scene
@@ -239,6 +241,14 @@ def test_a_search_asked_while_another_job_runs_is_one_queued_task(make_client, e
     wait(client)
 
 
+def _queued_items(session) -> list[int]:
+    """Os itens dos grupos que esperam resposta."""
+    queued = [group.id for group in plan_classification(session).queue]
+    return sorted(
+        session.scalars(select(GroupMember.item_id).where(GroupMember.group_id.in_(queued)))
+    )
+
+
 def test_the_reference_and_the_unticked_copy_stay_in_the_ordinary_flow_after_the_move(
     make_client, env: Env
 ) -> None:
@@ -250,12 +260,12 @@ def test_the_reference_and_the_unticked_copy_stay_in_the_ordinary_flow_after_the
     run_entry(client)
     ids = {name: item_id_of(client, name) for name in ("a.jpg", "b.jpg", "c.jpg")}
     with state(client).session() as session:
-        assert sorted(plan_classification(session).queue) == [ids["a.jpg"]]
+        assert _queued_items(session) == [ids["a.jpg"]]
 
     move_all(client, [ids["c.jpg"]])
 
     with state(client).session() as session:
-        queue = sorted(plan_classification(session).queue)
+        queue = _queued_items(session)
         assert session.query(DuplicateGroup).count() == 0
     assert queue == sorted([ids["a.jpg"], ids["b.jpg"]])
     assert groups(client)["total"] == 0

@@ -1,15 +1,18 @@
 import json
 import threading
-from collections.abc import Callable
-from datetime import datetime
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import quote
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
-from backend.classification.models import ClassificationResult
+from backend.classification.group_call import NO_THUMBNAIL_REASON
+from backend.classification.models import ClassificationGroup, GroupMember
 from backend.classification.service import next_stop_time, plan_classification
 from backend.config import (
     AppConfig,
@@ -26,7 +29,10 @@ from backend.llm import NONE_OF_THESE
 from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
+    add_album,
     add_duplicate_mark,
+    add_image,
+    add_root,
     add_tag,
     blocked_until,
     create_digikam_db,
@@ -56,7 +62,18 @@ class Inbox:
         with digikam_connection(self.digikam) as connection:
             add_tag(connection, 1, 0, "Evento")
             add_tag(connection, 2, 1, "Natal")
+            add_tag(connection, 3, 0, "Lugar")
+            add_tag(connection, 4, 3, "Praia")
+            add_tag(connection, 5, 1, "Aniversário")
+            add_root(
+                connection,
+                1,
+                f"volumeid:?path={quote((root / 'Biblioteca').as_posix(), safe='/:')}",
+                "",
+            )
+            add_album(connection, 1, 1, "/")
         self._counter = 0
+        self._library_images = 0
 
     def save_config(self, *, digikam: bool = True, model: str = "um-modelo") -> None:
         save_config(
@@ -67,11 +84,23 @@ class Inbox:
                     base_url="http://modelo.test/v1",
                     name=model,
                     max_side=64,
-                    prompt="Escolha as tags.",
                     timeout_seconds=7,
                 ),
             )
         )
+
+    def add_to_library(self, tag_id: int, taken: str) -> None:
+        """Uma mídia da Biblioteca com a tag e a data, para o calendário e o ramo de eventos."""
+        self._library_images += 1
+        with digikam_connection(self.digikam) as connection:
+            add_image(
+                connection,
+                self._library_images,
+                1,
+                f"b{self._library_images}.jpg",
+                tag_id,
+                taken=taken,
+            )
 
     def add(
         self,
@@ -82,8 +111,13 @@ class Inbox:
         content_hash: str | None = "",
         missing: bool = False,
         failure_reason: str | None = None,
+        taken_at: datetime | None = None,
+        undated: bool = False,
     ) -> int:
+        """Sem `taken_at`, cada foto fica um dia depois da anterior e forma um grupo sozinha."""
         self._counter += 1
+        if taken_at is None and not undated:
+            taken_at = datetime(2024, 1, 1, 10, 0) + timedelta(days=self._counter)
         if content_hash == "":
             content_hash = f"hash-{self._counter}"
         path = self.folder / name
@@ -95,6 +129,7 @@ class Inbox:
                 mtime_ns=1,
                 kind=kind,
                 content_hash=content_hash,
+                taken_at=taken_at,
                 has_thumbnail=False,
                 failure_reason=failure_reason,
                 missing=missing,
@@ -111,8 +146,25 @@ def inbox(app_dirs: Path) -> Inbox:
     return inbox
 
 
-def reply(tags: list[str], description: str = "Uma foto.") -> httpx.Response:
-    content = json.dumps({"tags": tags, "descricao": description}, ensure_ascii=False)
+def reply(
+    group_tag: str,
+    description: str = "Um grupo.",
+    *,
+    outliers: Sequence[tuple[int, str]] = (),
+    new_tag: tuple[str, str] | None = None,
+) -> httpx.Response:
+    content = json.dumps(
+        {
+            "group_tag": group_tag,
+            "new_tag": {
+                "branch": new_tag[0] if new_tag else "",
+                "name": new_tag[1] if new_tag else "",
+            },
+            "outliers": [{"number": number, "tag": tag} for number, tag in outliers],
+            "description": description,
+        },
+        ensure_ascii=False,
+    )
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
 
@@ -128,13 +180,21 @@ def start(client: TestClient, **body: object) -> httpx.Response:
     return client.post(RUN, json=body, headers=ORIGIN)
 
 
-def results(client: TestClient) -> dict[str, ClassificationResult]:
-    """As respostas guardadas pelo nome do arquivo."""
+class Stored(NamedTuple):
+    group: ClassificationGroup
+    member: GroupMember
+
+
+def results(client: TestClient) -> dict[str, Stored]:
+    """Os grupos respondidos, pelo nome do arquivo de cada mídia."""
     with database_of(client).session() as session:
-        rows = session.query(ClassificationResult, InventoryItem.path).join(
-            InventoryItem, InventoryItem.id == ClassificationResult.item_id
+        rows = (
+            session.query(ClassificationGroup, GroupMember, InventoryItem.path)
+            .join(GroupMember, GroupMember.group_id == ClassificationGroup.id)
+            .join(InventoryItem, InventoryItem.id == GroupMember.item_id)
+            .filter(ClassificationGroup.answered_at.is_not(None))
         )
-        return {Path(path).name: result for result, path in rows}
+        return {Path(path).name: Stored(group, member) for group, member, path in rows}
 
 
 def last_job(client: TestClient) -> Job:
@@ -173,12 +233,17 @@ def test_the_queue_skips_marked_duplicates_failed_files_videos_and_missing_but_k
 
         plan = plan_classification(session)
 
-    assert sorted(plan.queue) == sorted([plain, kept])
+    assert len(plan.queue) == 2
+    with database.session() as session:
+        queued = session.query(GroupMember.item_id).filter(
+            GroupMember.group_id.in_([group.id for group in plan.queue])
+        )
+        assert sorted(item_id for (item_id,) in queued) == sorted([plain, kept])
     assert (plan.total, plan.done) == (2, 0)
 
 
 def test_a_photo_whose_content_changes_returns_to_the_queue(make_client, inbox: Inbox) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     database = database_of(client)
     inbox.add(database, "a.jpg")
     start(client)
@@ -195,9 +260,9 @@ def test_a_photo_whose_content_changes_returns_to_the_queue(make_client, inbox: 
     wait_for_job(client)
 
     stored = results(client)["a.jpg"]
-    assert stored.content_hash == "outro-conteudo"
+    assert stored.member.content_hash == "outro-conteudo"
     assert client.get(SUMMARY).json()["waiting"] == 0
-    # A linha foi refeita, não duplicada.
+    # O grupo foi refeito, não duplicado.
     assert len(results(client)) == 1
 
 
@@ -211,7 +276,7 @@ def test_the_batch_resolves_the_loaded_model_once_and_stores_its_name(
     requests: list[httpx.Request] = []
     handler = fake_model_server(
         lm_studio=[lm_studio_model("carregado", "loaded")],
-        chat=lambda request: reply([NATAL]),
+        chat=lambda request: reply(NATAL),
         requests=requests,
     )
     client = make_client(handler)
@@ -225,7 +290,7 @@ def test_the_batch_resolves_the_loaded_model_once_and_stores_its_name(
     assert paths.count("/api/v0/models") == 1
     assert paths.count("/v1/chat/completions") == 3
     assert {json.loads(r.content)["model"] for r in requests if r.method == "POST"} == {"carregado"}
-    assert {stored.model for stored in results(client).values()} == {"carregado"}
+    assert {stored.group.model for stored in results(client).values()} == {"carregado"}
 
 
 def test_the_batch_does_not_start_when_no_model_is_loaded(make_client, inbox: Inbox) -> None:
@@ -245,7 +310,7 @@ def test_a_pinned_model_is_used_even_with_another_one_loaded(make_client, inbox:
     requests: list[httpx.Request] = []
     handler = fake_model_server(
         lm_studio=[lm_studio_model("carregado", "loaded")],
-        chat=lambda request: reply([NATAL]),
+        chat=lambda request: reply(NATAL),
         requests=requests,
     )
     client = make_client(handler)
@@ -255,7 +320,7 @@ def test_a_pinned_model_is_used_even_with_another_one_loaded(make_client, inbox:
     wait_for_job(client)
 
     assert not any(request.url.path == "/api/v0/models" for request in requests)
-    assert {stored.model for stored in results(client).values()} == {"fixado"}
+    assert {stored.group.model for stored in results(client).values()} == {"fixado"}
 
 
 # --- gravar cada resposta -------------------------------------------------------------------
@@ -274,12 +339,7 @@ def test_each_answer_is_stored_before_the_next_call_and_the_session_is_free_duri
         with database_of(client).session() as session:
             session.execute(update(InventoryItem).values(size=2))
             session.commit()
-        return reply(
-            [
-                NATAL,
-            ],
-            "Uma árvore.",
-        )
+        return reply(NATAL, "Uma árvore.")
 
     client = make_client(handler)
     holder["client"] = client
@@ -292,12 +352,14 @@ def test_each_answer_is_stored_before_the_next_call_and_the_session_is_free_duri
     assert response.status_code == 200
     assert stored_at_each_call == [0, 1, 2]
     stored = results(client)["a.jpg"]
-    assert (stored.status, stored.suggested_tags, stored.description) == (
-        "suggestion",
-        [NATAL],
+    assert (stored.group.outcome, stored.group.tag, stored.group.description) == (
+        "tag",
+        NATAL,
         "Uma árvore.",
     )
-    assert stored.model == "um-modelo"
+    assert stored.member.suggested_tags == [NATAL]
+    assert stored.group.model == "um-modelo"
+    assert stored.group.calls == 1
     assert last_job(client).status == "done"
 
 
@@ -311,7 +373,7 @@ def test_stopping_keeps_what_was_answered_and_running_again_continues_from_there
         calls.append("call")
         if len(calls) == 1:
             holder["client"].post("/api/jobs/stop", headers=ORIGIN)
-        return reply([NATAL])
+        return reply(NATAL)
 
     client = make_client(handler)
     holder["client"] = client
@@ -330,7 +392,7 @@ def test_stopping_keeps_what_was_answered_and_running_again_continues_from_there
 
     job = last_job(client)
     assert (job.status, job.done, job.total) == ("done", 4, 4)
-    # A primeira foto não volta ao modelo: 1 da primeira passada e 3 da segunda.
+    # O primeiro grupo não volta ao modelo: 1 da primeira passada e 3 da segunda.
     assert len(calls) == 4
 
 
@@ -340,7 +402,7 @@ def test_stopping_keeps_what_was_answered_and_running_again_continues_from_there
 def test_an_invalid_answer_is_recorded_as_a_failure_with_the_reason_and_the_raw_text(
     make_client, inbox: Inbox
 ) -> None:
-    answers = iter([reply(["Tag/Que/Não/Existe"]), reply([NATAL])])
+    answers = iter([reply("Tag/Que/Não/Existe"), reply(NATAL)])
     client = make_client(lambda request: next(answers))
     inbox.add(database_of(client), "a.jpg")
     inbox.add(database_of(client), "b.jpg")
@@ -349,22 +411,22 @@ def test_an_invalid_answer_is_recorded_as_a_failure_with_the_reason_and_the_raw_
     wait_for_job(client)
 
     stored = results(client)
-    assert stored["a.jpg"].status == "failure"
-    assert stored["a.jpg"].failure_reason
-    assert "Tag/Que/Não/Existe" in (stored["a.jpg"].raw_text or "")
-    assert stored["a.jpg"].suggested_tags == []
-    assert stored["b.jpg"].status == "suggestion"
+    assert stored["a.jpg"].group.outcome == "failure"
+    assert stored["a.jpg"].group.failure_reason
+    assert "Tag/Que/Não/Existe" in (stored["a.jpg"].group.raw_text or "")
+    assert stored["a.jpg"].member.suggested_tags == []
+    assert stored["b.jpg"].group.outcome == "tag"
     summary = client.get(SUMMARY).json()
     assert (summary["failed"], summary["suggestion"], summary["waiting"]) == (1, 1, 0)
     failures = client.get(FAILURES).json()
     assert [f["relative_path"] for f in failures] == ["a.jpg"]
-    assert failures[0]["reason"] == stored["a.jpg"].failure_reason
+    assert failures[0]["reason"] == stored["a.jpg"].group.failure_reason
 
 
 def test_a_failure_counts_as_answered_and_only_retrying_failures_sends_it_back(
     make_client, inbox: Inbox
 ) -> None:
-    answers = iter([reply(["Tag/Que/Não/Existe"]), reply([NATAL])])
+    answers = iter([reply("Tag/Que/Não/Existe"), reply(NATAL)])
     client = make_client(lambda request: next(answers))
     inbox.add(database_of(client), "a.jpg")
 
@@ -372,13 +434,13 @@ def test_a_failure_counts_as_answered_and_only_retrying_failures_sends_it_back(
     wait_for_job(client)
     assert client.get(SUMMARY).json()["waiting"] == 0
     assert start(client).json()["status"] == "done"
-    assert results(client)["a.jpg"].status == "failure"
+    assert results(client)["a.jpg"].group.outcome == "failure"
 
     response = start(client, retry_failures=True)
     wait_for_job(client)
 
     assert response.status_code == 200
-    assert results(client)["a.jpg"].status == "suggestion"
+    assert results(client)["a.jpg"].group.outcome == "tag"
     assert client.get(FAILURES).json() == []
 
 
@@ -395,7 +457,7 @@ def test_a_connection_error_stops_the_job_without_storing_anything_and_resuming_
         calls.append("call")
         if not server_up["value"]:
             raise httpx.ConnectError("recusada", request=request)
-        return reply([NATAL])
+        return reply(NATAL)
 
     client = make_client(handler)
     for number in range(3):
@@ -408,7 +470,7 @@ def test_a_connection_error_stops_the_job_without_storing_anything_and_resuming_
     assert (job.status, job.done, job.total) == ("stopped", 0, 3)
     assert job.stop_reason == (
         "O servidor do modelo não respondeu: Não foi possível conectar ao servidor do modelo. "
-        "A foto em curso continua na fila."
+        "O grupo em curso continua na fila."
     )
     assert len(calls) == 1
     assert results(client) == {}
@@ -438,8 +500,8 @@ def test_three_http_errors_in_a_row_are_stored_and_stop_the_job(make_client, inb
     assert "erro HTTP 500" in job.stop_reason
     stored = results(client)
     assert len(stored) == 3
-    assert {row.status for row in stored.values()} == {"failure"}
-    assert {row.failure_reason for row in stored.values()} == {"erro HTTP 500"}
+    assert {row.group.outcome for row in stored.values()} == {"failure"}
+    assert {row.group.failure_reason for row in stored.values()} == {"erro HTTP 500"}
 
 
 def test_timeouts_count_with_http_errors_toward_the_server_trouble_stop(
@@ -471,10 +533,10 @@ def test_http_errors_between_successes_do_not_stop_the_job(make_client, inbox: I
         [
             httpx.Response(500, text="x"),
             httpx.Response(500, text="x"),
-            reply([NATAL]),
+            reply(NATAL),
             httpx.Response(500, text="x"),
             httpx.Response(500, text="x"),
-            reply([NATAL]),
+            reply(NATAL),
         ]
     )
     client = make_client(lambda request: next(answers))
@@ -490,7 +552,7 @@ def test_http_errors_between_successes_do_not_stop_the_job(make_client, inbox: I
 
 
 def test_a_photo_that_does_not_open_is_recorded_as_a_failure(make_client, inbox: Inbox) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     item_id = inbox.add(database_of(client), "a.jpg")
     with database_of(client).session() as session:
         item = session.get(InventoryItem, item_id)
@@ -501,19 +563,19 @@ def test_a_photo_that_does_not_open_is_recorded_as_a_failure(make_client, inbox:
     wait_for_job(client)
 
     stored = results(client)["a.jpg"]
-    assert stored.status == "failure"
-    assert stored.failure_reason == "Não foi possível abrir o arquivo como imagem."
+    assert stored.group.outcome == "failure"
+    assert stored.group.failure_reason == NO_THUMBNAIL_REASON
 
 
 def test_none_of_these_is_its_own_status_with_no_tags(make_client, inbox: Inbox) -> None:
-    client = make_client(lambda request: reply([NONE_OF_THESE], "Uma parede."))
+    client = make_client(lambda request: reply(NONE_OF_THESE, "Uma parede."))
     inbox.add(database_of(client), "a.jpg")
 
     start(client)
     wait_for_job(client)
 
     stored = results(client)["a.jpg"]
-    assert (stored.status, stored.suggested_tags, stored.description) == (
+    assert (stored.group.outcome, stored.member.suggested_tags, stored.group.description) == (
         "none_of_these",
         [],
         "Uma parede.",
@@ -527,7 +589,7 @@ def test_none_of_these_is_its_own_status_with_no_tags(make_client, inbox: Inbox)
 def test_the_media_limit_stops_the_job_as_stopped_with_the_reason(
     make_client, inbox: Inbox
 ) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     for number in range(4):
         inbox.add(database_of(client), f"foto{number}.jpg")
 
@@ -545,7 +607,7 @@ def test_the_media_limit_stops_the_job_as_stopped_with_the_reason(
 def test_a_media_limit_equal_to_what_is_left_ends_the_job_as_done(
     make_client, inbox: Inbox
 ) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     for number in range(2):
         inbox.add(database_of(client), f"foto{number}.jpg")
 
@@ -562,7 +624,7 @@ def test_the_time_limit_stops_the_job_when_the_clock_reaches_it(make_client, inb
     def handler(request: httpx.Request) -> httpx.Response:
         # Depois da primeira foto o relógio passa das 06:00 do dia seguinte.
         now["value"] = datetime(2026, 12, 11, 6, 0)
-        return reply([NATAL])
+        return reply(NATAL)
 
     client = make_client(handler, clock=lambda: now["value"])
     for number in range(3):
@@ -582,7 +644,7 @@ def test_a_stop_time_already_past_today_means_tomorrow(make_client, inbox: Inbox
     def handler(request: httpx.Request) -> httpx.Response:
         # Às 23:30 de hoje o 22:00 de amanhã ainda não chegou.
         now["value"] = datetime(2026, 12, 10, 23, 30)
-        return reply([NATAL])
+        return reply(NATAL)
 
     client = make_client(handler, clock=lambda: now["value"])
     for number in range(3):
@@ -610,7 +672,7 @@ def test_the_next_stop_time_is_the_next_time_the_clock_shows_it(
 
 
 def test_the_last_limits_used_are_saved_in_the_config(make_client, inbox: Inbox) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     inbox.add(database_of(client), "a.jpg")
 
     start(client, max_items=5, stop_at="06:30")
@@ -625,7 +687,7 @@ def test_the_last_limits_used_are_saved_in_the_config(make_client, inbox: Inbox)
 
 @pytest.mark.parametrize("body", [{"max_items": 0}, {"stop_at": "25:00"}, {"stop_at": "6h"}])
 def test_invalid_limits_are_refused(make_client, inbox: Inbox, body: dict[str, object]) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     inbox.add(database_of(client), "a.jpg")
 
     assert start(client, **body).status_code == 422
@@ -638,7 +700,7 @@ def test_without_the_digikam_database_the_run_is_refused_with_the_reason(
     make_client, inbox: Inbox
 ) -> None:
     inbox.save_config(digikam=False)
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     inbox.add(database_of(client), "a.jpg")
 
     response = start(client)
@@ -649,7 +711,7 @@ def test_without_the_digikam_database_the_run_is_refused_with_the_reason(
 
 
 def test_a_run_with_nothing_waiting_ends_done_with_the_reason(make_client, inbox: Inbox) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
 
     response = start(client)
 
@@ -657,7 +719,7 @@ def test_a_run_with_nothing_waiting_ends_done_with_the_reason(make_client, inbox
     assert response.status_code == 200
     assert (job["status"], job["stop_reason"]) == (
         "done",
-        "Nenhuma foto nem evento espera resposta.",
+        "Nenhum grupo espera resposta.",
     )
     assert client.get("/api/jobs").json()["recent"][0]["stop_reason"] == job["stop_reason"]
 
@@ -665,7 +727,7 @@ def test_a_run_with_nothing_waiting_ends_done_with_the_reason(make_client, inbox
 def test_a_run_while_another_job_runs_waits_in_the_queue_and_starts_by_itself(
     make_client, inbox: Inbox
 ) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     inbox.add(database_of(client), "a.jpg")
     release = threading.Event()
     jobs: JobRunner = client.app.state.jobs  # type: ignore[attr-defined]
@@ -675,7 +737,7 @@ def test_a_run_while_another_job_runs_waits_in_the_queue_and_starts_by_itself(
 
     assert (queued["status"], queued["id"], queued["total"]) == ("queued", None, None)
     assert results(client) == {}
-    # O que o trabalho da frente registrou depois do pedido entra na fila de fotos do lote.
+    # O que o trabalho da frente registrou depois do pedido entra na fila de grupos do lote.
     inbox.add(database_of(client), "b.jpg")
     release.set()
     wait_for_job(client)
@@ -689,7 +751,7 @@ def test_a_run_while_another_job_runs_waits_in_the_queue_and_starts_by_itself(
 def test_the_summary_counts_each_answer_and_warns_about_marked_duplicates(
     make_client, inbox: Inbox
 ) -> None:
-    client = make_client(lambda request: reply([NATAL]))
+    client = make_client(lambda request: reply(NATAL))
     database = database_of(client)
     for name in ("a.jpg", "b.jpg"):
         inbox.add(database, name)
@@ -715,3 +777,263 @@ def test_the_summary_counts_each_answer_and_warns_about_marked_duplicates(
     after = client.get(SUMMARY).json()
     assert (after["waiting"], after["suggestion"], after["failed"]) == (0, 2, 0)
     assert after["last_job"]["status"] == "done"
+
+
+# --- o grupo pelo tempo ---------------------------------------------------------------------
+
+PRAIA = "Lugar/Praia"
+DAY = datetime(2024, 6, 1, 10, 0)
+
+
+def sent_text(request: httpx.Request) -> str:
+    return json.loads(request.content)["messages"][0]["content"][0]["text"]
+
+
+def test_a_group_is_one_call_and_each_member_gets_the_group_tag_and_its_content_tag(
+    make_client, inbox: Inbox
+) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return reply(NATAL, "Uma ceia.", outliers=[(2, PRAIA)])
+
+    client = make_client(handler)
+    database = database_of(client)
+    for number in range(3):
+        inbox.add(database, f"foto{number}.jpg", taken_at=DAY + timedelta(minutes=10 * number))
+
+    start(client)
+    wait_for_job(client)
+
+    assert len(requests) == 1
+    assert "mosaico de 3 mídias" in sent_text(requests[0])
+    stored = results(client)
+    assert {s.group.id for s in stored.values()} == {stored["foto0.jpg"].group.id}
+    assert stored["foto0.jpg"].group.calls == 1
+    assert stored["foto0.jpg"].member.suggested_tags == [NATAL]
+    assert stored["foto1.jpg"].member.content_tag == PRAIA
+    assert stored["foto1.jpg"].member.suggested_tags == [NATAL, PRAIA]
+    assert stored["foto2.jpg"].member.content_tag is None
+    summary = client.get(SUMMARY).json()
+    assert (summary["eligible"], summary["suggestion"], summary["waiting"]) == (3, 3, 0)
+    assert (summary["groups"], summary["groups_waiting"]) == (1, 0)
+
+
+def test_a_group_with_a_new_tag_stores_the_branch_and_the_name(make_client, inbox: Inbox) -> None:
+    client = make_client(lambda request: reply("novo", new_tag=("Evento", "Aniversário")))
+    inbox.add(database_of(client), "a.jpg")
+
+    start(client)
+    wait_for_job(client)
+
+    group = results(client)["a.jpg"].group
+    assert (group.outcome, group.new_branch, group.new_name, group.tag) == (
+        "new",
+        "Evento",
+        "Aniversário",
+        None,
+    )
+    assert client.get(SUMMARY).json()["new_tag"] == 1
+
+
+def test_a_group_with_more_media_than_the_mosaic_holds_splits_it_evenly_and_the_tag_is_voted(
+    make_client, inbox: Inbox
+) -> None:
+    requests: list[httpx.Request] = []
+    answers = iter([reply(NATAL), reply(PRAIA), reply(NATAL)])
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return next(answers)
+
+    client = make_client(handler)
+    for number in range(10):
+        inbox.add(
+            database_of(client), f"foto{number}.jpg", taken_at=DAY + timedelta(minutes=number)
+        )
+
+    start(client)
+    wait_for_job(client)
+
+    # Dez mídias com mosaico de nove: duas chamadas de cinco, sem sobra de uma.
+    assert len(requests) == 2
+    assert all("mosaico de 5 mídias" in sent_text(request) for request in requests)
+    stored = results(client)
+    assert len(stored) == 10
+    # Empate de um voto cada: vale a primeira chamada.
+    assert {s.group.tag for s in stored.values()} == {NATAL}
+    assert stored["foto0.jpg"].group.calls == 2
+
+
+def test_groups_are_formed_by_the_gap_and_the_undated_media_stays_alone(
+    make_client, inbox: Inbox
+) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return reply(NATAL)
+
+    client = make_client(handler)
+    database = database_of(client)
+    inbox.add(database, "a.jpg", taken_at=DAY)
+    inbox.add(database, "b.jpg", taken_at=DAY + timedelta(hours=3))
+    inbox.add(database, "c.jpg", taken_at=DAY + timedelta(hours=6, minutes=1))
+    inbox.add(database, "d.jpg", undated=True)
+    inbox.add(database, "e.jpg", undated=True)
+
+    start(client)
+    wait_for_job(client)
+
+    stored = results(client)
+    assert stored["a.jpg"].group.id == stored["b.jpg"].group.id
+    assert len({stored[name].group.id for name in stored}) == 4
+    assert len(requests) == 4
+
+
+def test_an_answered_group_is_not_redone_when_another_one_changes(
+    make_client, inbox: Inbox
+) -> None:
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(sent_text(request))
+        return reply(NATAL)
+
+    client = make_client(handler)
+    database = database_of(client)
+    inbox.add(database, "a.jpg", taken_at=DAY)
+    inbox.add(database, "b.jpg", taken_at=DAY + timedelta(days=1))
+    start(client)
+    wait_for_job(client)
+    first_group = results(client)["a.jpg"].group.id
+
+    inbox.add(database, "c.jpg", taken_at=DAY + timedelta(days=1, minutes=30))
+    start(client)
+    wait_for_job(client)
+
+    # O grupo de a.jpg ficou como estava; o de b.jpg ganhou um membro e foi perguntado de novo.
+    assert len(calls) == 3
+    stored = results(client)
+    assert stored["a.jpg"].group.id == first_group
+    assert stored["b.jpg"].group.id == stored["c.jpg"].group.id
+
+
+def test_the_job_counts_media_and_stops_between_groups_then_resumes_from_there(
+    make_client, inbox: Inbox
+) -> None:
+    holder: dict[str, TestClient] = {}
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append("call")
+        if len(calls) == 1:
+            holder["client"].post("/api/jobs/stop", headers=ORIGIN)
+        return reply(NATAL)
+
+    client = make_client(handler)
+    holder["client"] = client
+    database = database_of(client)
+    for number in range(2):
+        inbox.add(database, f"a{number}.jpg", taken_at=DAY + timedelta(minutes=number))
+    for number in range(3):
+        inbox.add(database, f"b{number}.jpg", taken_at=DAY + timedelta(days=1, minutes=number))
+
+    start(client)
+    wait_for_job(client)
+
+    job = last_job(client)
+    assert (job.status, job.done, job.total) == ("stopped", 2, 5)
+    assert set(results(client)) == {"a0.jpg", "a1.jpg"}
+
+    start(client)
+    wait_for_job(client)
+
+    job = last_job(client)
+    assert (job.status, job.done, job.total) == ("done", 5, 5)
+    assert len(calls) == 2
+
+
+def test_the_media_limit_counts_media_and_ends_after_the_group_that_reaches_it(
+    make_client, inbox: Inbox
+) -> None:
+    client = make_client(lambda request: reply(NATAL))
+    database = database_of(client)
+    for number in range(3):
+        inbox.add(database, f"a{number}.jpg", taken_at=DAY + timedelta(minutes=number))
+    inbox.add(database, "b.jpg", taken_at=DAY + timedelta(days=1))
+
+    start(client, max_items=2)
+    wait_for_job(client)
+
+    job = last_job(client)
+    assert (job.status, job.done, job.total) == ("stopped", 3, 4)
+    assert job.stop_reason == "Chegou no limite de 2 mídias."
+
+
+def test_the_request_carries_the_calendar_of_the_other_years_near_the_group_day(
+    make_client, inbox: Inbox
+) -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return reply(NATAL)
+
+    client = make_client(handler)
+    config = load_config()
+    config.classification = ClassificationConfig(events_branch="Evento")
+    save_config(config)
+    # Evento/Natal na Biblioteca em 2022 e 2023, perto de 1 de junho; Lugar/Praia fora da janela.
+    inbox.add_to_library(2, "2022-05-30T10:00:00.000")
+    inbox.add_to_library(2, "2023-06-05T10:00:00.000")
+    inbox.add_to_library(4, "2023-09-05T10:00:00.000")
+    inbox.add(database_of(client), "a.jpg", taken_at=DAY)
+
+    start(client)
+    wait_for_job(client)
+
+    text = sent_text(requests[0])
+    assert "Evento/Natal: 2 mídias, em 2022, 2023" in text
+    group = results(client)["a.jpg"].group
+    assert group.calendar == [{"tag": NATAL, "media": 2, "years": [2022, 2023]}]
+
+
+def test_the_events_branch_in_the_config_survives_a_run(make_client, inbox: Inbox) -> None:
+    config = load_config()
+    config.classification = ClassificationConfig(events_branch="Evento")
+    save_config(config)
+    client = make_client(lambda request: reply(NATAL))
+    inbox.add(database_of(client), "a.jpg")
+
+    start(client, max_items=5)
+    wait_for_job(client)
+
+    assert load_config().classification == ClassificationConfig(max_items=5, events_branch="Evento")
+
+
+def test_the_events_branch_route_deduces_the_branch_with_the_most_media_per_day(
+    make_client, inbox: Inbox
+) -> None:
+    client = make_client(lambda request: reply(NATAL))
+    # Evento: duas tags em uso, concentradas em um dia cada (3 e 2 mídias por dia, média 2,5).
+    # Lugar tem uma tag em uso só, espalhada em dias diferentes: não é candidato.
+    for _ in range(3):
+        inbox.add_to_library(2, "2022-12-24T10:00:00.000")
+    for _ in range(2):
+        inbox.add_to_library(5, "2023-03-10T10:00:00.000")
+    inbox.add_to_library(4, "2022-05-30T10:00:00.000")
+    inbox.add_to_library(4, "2022-06-30T10:00:00.000")
+
+    body = client.get("/api/classification/events-branch").json()
+
+    assert (body["confirmed"], body["deduced"], body["effective"]) == (None, "Evento", "Evento")
+    assert body["candidates"] == [{"branch": "Evento", "tags": 2, "media": 5, "media_per_day": 2.5}]
+
+    config = load_config()
+    config.classification = ClassificationConfig(events_branch="Lugar")
+    save_config(config)
+
+    body = client.get("/api/classification/events-branch").json()
+    assert (body["confirmed"], body["deduced"], body["effective"]) == ("Lugar", "Evento", "Lugar")

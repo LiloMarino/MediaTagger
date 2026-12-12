@@ -20,7 +20,7 @@ type PhotoGridProps = {
 }
 
 // As fotos carregadas de um grupo, cada uma com o estado, as tags de agora e a escolha para a
-// ação em lote.
+// ação em lote; a mídia que o modelo apontou como diferente do grupo traz a tag dela no selo.
 export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridProps) {
   return (
     <ul className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
@@ -41,6 +41,17 @@ export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridPro
               video={false}
               caption={photo.relative_path}
               selected={isSelected(photo.item_id)}
+              badge={
+                photo.content_tag ? (
+                  <Badge
+                    variant="secondary"
+                    className="max-w-24"
+                    title={`Fora do grupo: ${photo.content_tag}`}
+                  >
+                    <span className="truncate">{photo.content_tag}</span>
+                  </Badge>
+                ) : undefined
+              }
             />
             {photo.tags.length === 0 ? (
               <p className="text-xs text-muted-foreground">Sem tags</p>

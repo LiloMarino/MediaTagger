@@ -11,7 +11,7 @@ type FoldersStepProps = {
   steps: SetupStatus['steps']
 }
 
-// Passo 3: a pasta de entrada e a Biblioteca. A Biblioteca já vem preenchida quando o banco tem
+// Passo 4: a pasta de entrada e a Biblioteca. A Biblioteca já vem preenchida quando o banco tem
 // uma raiz só.
 export function FoldersStep({ paths, libraryOptions, steps }: FoldersStepProps) {
   const inbox = useConfigField('paths.inbox', paths.inbox)

@@ -1,41 +1,31 @@
-"""A revisão: quem entra, os grupos da tela, as ações sobre fotos e eventos e as tags finais que a
+"""A revisão: quem entra, os grupos da tela, as ações sobre as fotos e as tags finais que a
 gravação dos sidecars lê."""
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Literal, Self, cast
+from typing import Literal, Self, cast
 
 from pydantic import BaseModel, computed_field, model_validator
 from sqlalchemy import ColumnElement, Label, Select, and_, case, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..classification.batch import eligible_photos
-from ..classification.models import (
-    ClassificationResult,
-    Event,
-    EventMember,
-    EventStatus,
-    ResultStatus,
-)
+from ..classification.calendar import CalendarEntry
+from ..classification.group_call import MAX_NEW_TAG_NAME_LENGTH
+from ..classification.models import ClassificationGroup, GroupMember, GroupOutcome
 from ..inventory.models import InventoryItem
-from ..llm import MAX_EVENT_NAME_LENGTH
 from ..mediafiles import relative_to_inbox
 from ..state import StateDatabase
-from .models import EventReview, EventReviewState, PhotoReview
+from .models import PhotoReview
 
 # O estado de uma foto na tela: o gravado (`edited`, `approved`, `rejected`) ou `to_review`, sem
 # decisão ou com a decisão vencida.
 PhotoState = Literal["to_review", "edited", "approved", "rejected"]
 # O recorte da tela: "A revisar" junta `to_review` e `edited`.
 ReviewFilter = Literal["pending", "approved", "rejected"]
-GroupKind = Literal["event", "tag", "none_of_these", "failure"]
-EventAction = Literal["approve_suggestion", "set_type", "no_event", "revert"]
 TagMode = Literal["replace", "add", "remove"]
 
-EVENT_KEY_PREFIX = "event:"
-TAG_KEY_PREFIX = "tag:"
-NONE_OF_THESE_KEY = "none_of_these"
-FAILURE_KEY = "failure"
+GROUP_KEY_PREFIX = "group:"
 PHOTOS_PAGE_SIZE = 60
 
 
@@ -47,13 +37,13 @@ class ReviewError(Exception):
 
 
 def _review_is_valid() -> ColumnElement[bool]:
-    """A decisão existe e foi tomada sobre a resposta de agora: mesmo conteúdo, mesmo status e
-    mesmas tags sugeridas."""
+    """A decisão existe e foi tomada sobre a resposta de agora: mesmo conteúdo, mesmo desfecho do
+    grupo e mesmas tags sugeridas."""
     return and_(
         PhotoReview.id.is_not(None),
-        PhotoReview.content_hash == ClassificationResult.content_hash,
-        PhotoReview.answer_status == ClassificationResult.status,
-        PhotoReview.answer_tags == ClassificationResult.suggested_tags,
+        PhotoReview.content_hash == GroupMember.content_hash,
+        PhotoReview.answer_status == ClassificationGroup.outcome,
+        PhotoReview.answer_tags == GroupMember.suggested_tags,
     )
 
 
@@ -62,73 +52,37 @@ def _photo_state() -> ColumnElement[str]:
 
 
 def _reviewable[*Columns](statement: Select[*Columns]) -> Select[*Columns]:
-    """As fotos da revisão: as elegíveis da classificação com resposta do conteúdo de agora."""
+    """As fotos da revisão: as elegíveis da classificação, em grupo respondido sobre o conteúdo de
+    agora."""
     return (
         statement.select_from(InventoryItem)
         .join(
-            ClassificationResult,
+            GroupMember,
             and_(
-                ClassificationResult.item_id == InventoryItem.id,
-                ClassificationResult.content_hash == InventoryItem.content_hash,
+                GroupMember.item_id == InventoryItem.id,
+                GroupMember.content_hash == InventoryItem.content_hash,
             ),
         )
-        .outerjoin(EventMember, EventMember.item_id == InventoryItem.id)
+        .join(
+            ClassificationGroup,
+            and_(
+                ClassificationGroup.id == GroupMember.group_id,
+                ClassificationGroup.answered_at.is_not(None),
+            ),
+        )
         .outerjoin(PhotoReview, PhotoReview.item_id == InventoryItem.id)
         .where(*eligible_photos())
     )
 
 
-def _first_tag() -> ColumnElement[str]:
-    return func.json_extract(ClassificationResult.suggested_tags, "$[0]")
+def group_key(group_id: int) -> str:
+    return f"{GROUP_KEY_PREFIX}{group_id}"
 
 
-@dataclass(frozen=True)
-class GroupRef:
-    kind: GroupKind
-    # O id do evento ou o caminho da tag; nulo nos outros grupos.
-    ref: str | None = None
-
-    @property
-    def key(self) -> str:
-        match self.kind:
-            case "event":
-                return f"{EVENT_KEY_PREFIX}{self.ref}"
-            case "tag":
-                return f"{TAG_KEY_PREFIX}{self.ref}"
-            case "none_of_these":
-                return NONE_OF_THESE_KEY
-            case "failure":
-                return FAILURE_KEY
-
-
-def parse_group_key(key: str) -> GroupRef:
-    if key == NONE_OF_THESE_KEY:
-        return GroupRef("none_of_these")
-    if key == FAILURE_KEY:
-        return GroupRef("failure")
-    if key.startswith(EVENT_KEY_PREFIX) and key[len(EVENT_KEY_PREFIX) :].isdecimal():
-        return GroupRef("event", key[len(EVENT_KEY_PREFIX) :])
-    if key.startswith(TAG_KEY_PREFIX) and len(key) > len(TAG_KEY_PREFIX):
-        return GroupRef("tag", key[len(TAG_KEY_PREFIX) :])
+def parse_group_key(key: str) -> int:
+    if key.startswith(GROUP_KEY_PREFIX) and key[len(GROUP_KEY_PREFIX) :].isdecimal():
+        return int(key[len(GROUP_KEY_PREFIX) :])
     raise ReviewError("Grupo desconhecido.")
-
-
-def _group_conditions(group: GroupRef) -> list[ColumnElement[bool]]:
-    """Quem pertence ao grupo: a foto de evento vai para o evento, as demais pela resposta."""
-    if group.kind == "event":
-        return [EventMember.event_id == int(cast(str, group.ref))]
-    outside_events = EventMember.event_id.is_(None)
-    match group.kind:
-        case "tag":
-            return [
-                outside_events,
-                ClassificationResult.status == "suggestion",
-                _first_tag() == group.ref,
-            ]
-        case "none_of_these":
-            return [outside_events, ClassificationResult.status == "none_of_these"]
-        case _:
-            return [outside_events, ClassificationResult.status == "failure"]
 
 
 def _filter_condition(review_filter: ReviewFilter) -> ColumnElement[bool]:
@@ -176,43 +130,37 @@ def summarize(session: Session) -> ReviewSummary:
     )
 
 
-class ReviewEventDecision(BaseModel):
-    state: EventReviewState
-    # O caminho completo da tag do evento; nulo em "sem evento".
-    tag_path: str | None
-    # A tag ainda não existe na árvore do digiKam.
-    is_new: bool
+class ReviewNewTag(BaseModel):
+    """A tag nova que o modelo propõe: o ramo e o nome sugerido."""
 
-
-class ReviewEvent(BaseModel):
-    """O cabeçalho do grupo de um evento: o período, o que o modelo respondeu e a decisão."""
-
-    id: int
-    starts_at: datetime
-    ends_at: datetime
-    photo_count: int
-    # Nulo enquanto o modelo não respondeu.
-    status: EventStatus | None
-    event_type: str | None
-    is_new: bool
-    suggested_name: str | None
-    failure_reason: str | None
-    # Nulo com o evento a revisar.
-    decision: ReviewEventDecision | None
+    branch: str
+    name: str
 
 
 class ReviewGroup(BaseModel):
+    """Um grupo pelo tempo: o que o modelo respondeu sobre ele e quantas fotos estão em cada
+    estado."""
+
     # A chave que as rotas de fotos e de ações recebem.
     key: str
-    kind: GroupKind
-    # O caminho da primeira tag sugerida, nos grupos de tag.
+    id: int
+    # A hora da câmera da primeira e da última mídia; nulas na mídia sem data.
+    starts_at: datetime | None
+    ends_at: datetime | None
+    outcome: GroupOutcome
+    # A tag da lista que o modelo deu ao grupo, em `tag`.
     tag: str | None
+    # A tag nova que o modelo propõe, em `new`.
+    new_tag: ReviewNewTag | None
+    description: str | None
+    failure_reason: str | None
+    # O calendário que foi no pedido ao modelo.
+    calendar: list[CalendarEntry]
     # As fotos do grupo em cada estado.
     to_review: int
     edited: int
     approved: int
     rejected: int
-    event: ReviewEvent | None
 
     @computed_field
     @property
@@ -224,130 +172,61 @@ class ReviewGroups(BaseModel):
     groups: list[ReviewGroup]
 
 
-def _valid_event_decision(event: Event, review: EventReview | None) -> EventReview | None:
-    """A decisão do evento vale com a assinatura e a resposta do modelo de agora."""
-    if review is None or review.signature != event.signature:
-        return None
-    same_answer = (
-        review.answer_status == event.status
-        and review.answer_event_type == event.event_type
-        and review.answer_suggested_name == event.suggested_name
-    )
-    return review if same_answer else None
-
-
-def _review_event(event: Event, review: EventReview | None) -> ReviewEvent:
-    decision = _valid_event_decision(event, review)
-    return ReviewEvent(
-        id=event.id,
-        starts_at=event.starts_at,
-        ends_at=event.ends_at,
-        photo_count=event.photo_count,
-        status=cast(EventStatus | None, event.status),
-        event_type=event.event_type,
-        is_new=event.is_new,
-        suggested_name=event.suggested_name,
-        failure_reason=event.failure_reason,
-        decision=None
-        if decision is None
-        else ReviewEventDecision(
-            state=cast(EventReviewState, decision.state),
-            tag_path=decision.tag_path,
-            is_new=decision.is_new,
-        ),
-    )
-
-
-def event_header(session: Session, event: Event) -> ReviewEvent:
-    review = session.scalar(select(EventReview).where(EventReview.signature == event.signature))
-    return _review_event(event, review)
-
-
 def _state_count(name: str) -> Label[int]:
     return func.coalesce(func.sum(case((_photo_state() == name, 1), else_=0)), 0).label(name)
 
 
 def _group_matches(group: ReviewGroup, review_filter: ReviewFilter) -> bool:
-    """O grupo aparece no recorte quando tem foto nele ou, num evento, a decisão do evento cabe
-    nele."""
-    decision = None if group.event is None else group.event.decision
     match review_filter:
         case "pending":
-            event_pending = group.event is not None and decision is None
-            return group.to_review + group.edited > 0 or event_pending
+            return group.to_review + group.edited > 0
         case "approved":
-            return group.approved > 0 or decision is not None
+            return group.approved > 0
         case "rejected":
             return group.rejected > 0
 
 
 def list_groups(session: Session, review_filter: ReviewFilter) -> ReviewGroups:
-    """Os grupos na ordem da tela: eventos pelo tempo, a primeira tag sugerida pelo caminho,
-    "nenhuma destas" e as falhas."""
-    outside_events = EventMember.event_id.is_(None)
-    group_status = case((outside_events, ClassificationResult.status)).label("group_status")
-    group_tag = case(
-        (and_(outside_events, ClassificationResult.status == "suggestion"), _first_tag())
-    ).label("group_tag")
+    """Os grupos na ordem do tempo, o sem data por último."""
     rows = session.execute(
         _reviewable(
             select(
-                EventMember.event_id,
-                group_status,
-                group_tag,
+                ClassificationGroup,
                 _state_count("to_review"),
                 _state_count("edited"),
                 _state_count("approved"),
                 _state_count("rejected"),
             )
-        ).group_by(EventMember.event_id, "group_status", "group_tag")
+        ).group_by(ClassificationGroup.id)
     ).all()
-
-    event_ids = [row.event_id for row in rows if row.event_id is not None]
-    events = {
-        event.id: event for event in session.scalars(select(Event).where(Event.id.in_(event_ids)))
-    }
-    reviews = {
-        review.signature: review
-        for review in session.scalars(
-            select(EventReview).where(
-                EventReview.signature.in_([e.signature for e in events.values()])
-            )
+    found: list[ReviewGroup] = []
+    for group, to_review, edited, approved, rejected in rows:
+        review_group = ReviewGroup(
+            key=group_key(group.id),
+            id=group.id,
+            starts_at=group.starts_at,
+            ends_at=group.ends_at,
+            outcome=cast(GroupOutcome, group.outcome),
+            tag=group.tag,
+            new_tag=(
+                None
+                if group.outcome != "new"
+                else ReviewNewTag(
+                    branch=cast(str, group.new_branch), name=cast(str, group.new_name)
+                )
+            ),
+            description=group.description,
+            failure_reason=group.failure_reason,
+            calendar=[CalendarEntry.model_validate(entry) for entry in group.calendar or []],
+            to_review=to_review,
+            edited=edited,
+            approved=approved,
+            rejected=rejected,
         )
-    }
-
-    groups: list[tuple[tuple[int, Any, str], ReviewGroup]] = []
-    for row in rows:
-        counts = {
-            "to_review": row.to_review,
-            "edited": row.edited,
-            "approved": row.approved,
-            "rejected": row.rejected,
-        }
-        if row.event_id is not None:
-            event = events[row.event_id]
-            ref = GroupRef("event", str(event.id))
-            order = (0, event.starts_at, f"{event.id:012d}")
-            group = ReviewGroup(
-                key=ref.key,
-                kind="event",
-                tag=None,
-                event=_review_event(event, reviews.get(event.signature)),
-                **counts,
-            )
-        elif row.group_status == "suggestion":
-            ref = GroupRef("tag", row.group_tag)
-            order = (1, "", row.group_tag)
-            group = ReviewGroup(key=ref.key, kind="tag", tag=row.group_tag, event=None, **counts)
-        else:
-            kind = cast(GroupKind, row.group_status)
-            ref = GroupRef(kind)
-            order = (2 if kind == "none_of_these" else 3, "", "")
-            group = ReviewGroup(key=ref.key, kind=kind, tag=None, event=None, **counts)
-        if _group_matches(group, review_filter):
-            groups.append((order, group))
-    groups.sort(key=lambda entry: entry[0])
-    return ReviewGroups(groups=[group for _, group in groups])
+        if _group_matches(review_group, review_filter):
+            found.append(review_group)
+    found.sort(key=lambda g: (g.starts_at is None, g.starts_at or datetime.min, g.id))
+    return ReviewGroups(groups=found)
 
 
 # --- as fotos de um grupo ----------------------------------------------------------------------
@@ -358,9 +237,12 @@ class ReviewPhoto(BaseModel):
     # O caminho a partir da pasta de entrada; fora dela, o caminho inteiro.
     relative_path: str
     state: PhotoState
-    # O que o modelo respondeu para a foto.
-    status: ResultStatus
+    # O desfecho do grupo da foto.
+    status: GroupOutcome
     failure_reason: str | None
+    # A tag do que a foto mostra, quando ela destoa do grupo.
+    content_tag: str | None
+    # As tags que o modelo dá à foto: a do grupo e a de conteúdo.
     suggested_tags: list[str]
     # As tags que a foto leva agora: a sugestão, ou as da decisão.
     tags: list[str]
@@ -374,23 +256,27 @@ class ReviewPhotoPage(BaseModel):
 
 def list_photos(
     session: Session,
-    group_key: str,
+    group_key_value: str,
     review_filter: ReviewFilter,
     inbox: str,
     *,
     offset: int,
     limit: int,
 ) -> ReviewPhotoPage:
-    conditions = [*_group_conditions(parse_group_key(group_key)), _filter_condition(review_filter)]
+    conditions = [
+        ClassificationGroup.id == parse_group_key(group_key_value),
+        _filter_condition(review_filter),
+    ]
     total = session.scalar(_reviewable(select(func.count())).where(*conditions)) or 0
     rows = session.execute(
         _reviewable(
             select(
                 InventoryItem.id,
                 InventoryItem.path,
-                ClassificationResult.status,
-                ClassificationResult.failure_reason,
-                ClassificationResult.suggested_tags,
+                ClassificationGroup.outcome,
+                ClassificationGroup.failure_reason,
+                GroupMember.content_tag,
+                GroupMember.suggested_tags,
                 _photo_state().label("state"),
                 PhotoReview.tags,
             )
@@ -405,12 +291,22 @@ def list_photos(
             item_id=item_id,
             relative_path=relative_to_inbox(path, inbox),
             state=cast(PhotoState, state),
-            status=cast(ResultStatus, status),
+            status=cast(GroupOutcome, outcome),
             failure_reason=failure_reason,
+            content_tag=content_tag,
             suggested_tags=suggested,
             tags=suggested if state == "to_review" else review_tags,
         )
-        for item_id, path, status, failure_reason, suggested, state, review_tags in rows
+        for (
+            item_id,
+            path,
+            outcome,
+            failure_reason,
+            content_tag,
+            suggested,
+            state,
+            review_tags,
+        ) in rows
     ]
     return ReviewPhotoPage(items=items, total=total)
 
@@ -437,8 +333,6 @@ class ReviewActionResult(BaseModel):
     changed: int
     # As fotos rejeitadas que a ação deixou como estavam: ela só vale depois de voltarem a revisar.
     skipped: int
-    # O evento do grupo foi aprovado junto.
-    event_approved: bool = False
 
 
 @dataclass
@@ -447,6 +341,8 @@ class _Photo:
     content_hash: str
     status: str
     suggested_tags: list[str]
+    # O ramo da tag nova do grupo, quando o desfecho dele é `new`.
+    new_branch: str | None
     review: PhotoReview | None
     state: PhotoState
 
@@ -462,16 +358,17 @@ def _load_photos(session: Session, target: ReviewTarget) -> list[_Photo]:
         conditions = [InventoryItem.id.in_(target.item_ids)]
     else:
         conditions = [
-            *_group_conditions(parse_group_key(cast(str, target.group))),
+            ClassificationGroup.id == parse_group_key(cast(str, target.group)),
             _filter_condition(target.filter),
         ]
     rows = session.execute(
         _reviewable(
             select(
                 InventoryItem.id,
-                ClassificationResult.content_hash,
-                ClassificationResult.status,
-                ClassificationResult.suggested_tags,
+                GroupMember.content_hash,
+                ClassificationGroup.outcome,
+                GroupMember.suggested_tags,
+                ClassificationGroup.new_branch,
                 PhotoReview,
                 _photo_state().label("state"),
             )
@@ -560,117 +457,43 @@ def change_tags(
     return ReviewActionResult(changed=changed, skipped=skipped)
 
 
-# --- a revisão do evento -----------------------------------------------------------------------
+# --- a aprovação -------------------------------------------------------------------------------
 
 
-class EventReviewRequest(BaseModel):
-    action: EventAction
-    # O tipo em `set_type`: um filho existente do ramo ou um nome novo.
-    name: str | None = None
-
-
-def suggested_type_name(event: Event) -> str | None:
-    """O nome do tipo que o modelo sugeriu para o evento; nulo sem sugestão."""
-    if event.status != "suggestion":
-        return None
-    return event.suggested_name if event.is_new else event.event_type
-
-
-def _event_tag(branch: str, children: list[str], name: str) -> tuple[str, bool]:
-    """O caminho da tag do evento e se ela é nova: o nome de um filho existente vira esse
-    filho; o resto precisa ter de 1 a 60 caracteres e nenhuma barra."""
-    name = name.strip()
-    if name in children:
-        return f"{branch}/{name}", False
-    if not name or "/" in name or len(name) > MAX_EVENT_NAME_LENGTH:
+def _new_tag_name(name: str | None) -> str:
+    """O nome do filho novo: de 1 a 60 caracteres e nenhuma barra."""
+    name = (name or "").strip()
+    if not name or "/" in name or len(name) > MAX_NEW_TAG_NAME_LENGTH:
         raise ReviewError(
-            f'O nome do tipo precisa ter de 1 a {MAX_EVENT_NAME_LENGTH} caracteres, sem "/".'
+            f'O nome da tag nova precisa ter de 1 a {MAX_NEW_TAG_NAME_LENGTH} caracteres, sem "/".'
         )
-    return f"{branch}/{name}", True
-
-
-def _save_event_review(
-    session: Session,
-    event: Event,
-    state: EventReviewState,
-    tag_path: str | None,
-    is_new: bool,
-) -> None:
-    review = session.scalar(select(EventReview).where(EventReview.signature == event.signature))
-    if review is None:
-        review = EventReview(signature=event.signature)
-        session.add(review)
-    review.state = state
-    review.tag_path = tag_path
-    review.is_new = is_new
-    review.answer_status = event.status
-    review.answer_event_type = event.event_type
-    review.answer_suggested_name = event.suggested_name
-
-
-def review_event(
-    session: Session,
-    event: Event,
-    request: EventReviewRequest,
-    *,
-    branch: str,
-    children: list[str],
-) -> None:
-    """Grava a decisão sobre o evento: a sugestão do modelo, um tipo escolhido ou digitado, "sem
-    evento", ou a volta para "a revisar"."""
-    match request.action:
-        case "revert":
-            session.execute(delete(EventReview).where(EventReview.signature == event.signature))
-        case "no_event":
-            _save_event_review(session, event, "no_event", None, False)
-        case "approve_suggestion":
-            name = suggested_type_name(event)
-            if name is None:
-                raise ReviewError("O evento não tem sugestão do modelo.")
-            tag_path, is_new = _event_tag(branch, children, name)
-            _save_event_review(session, event, "approved", tag_path, is_new)
-        case "set_type":
-            tag_path, is_new = _event_tag(branch, children, request.name or "")
-            _save_event_review(session, event, "approved", tag_path, is_new)
-    session.commit()
+    return name
 
 
 def approve(
-    session: Session,
-    target: ReviewTarget,
-    *,
-    branch: str | None,
-    children: list[str] | None,
+    session: Session, target: ReviewTarget, *, new_tag_name: str | None = None
 ) -> ReviewActionResult:
     """Aprova as fotos a revisar e as editadas, cada uma com as tags que tem agora; a rejeitada
-    segue rejeitada. No grupo de um evento visto em "A revisar", o evento também é aprovado, se
-    tem sugestão válida e ainda está a revisar. Sem ramo de eventos na árvore (`children` nulo)
-    só as fotos são aprovadas."""
+    segue rejeitada. A foto a revisar de um grupo com tag nova recebe também essa tag, com o ramo
+    do modelo e o nome `new_tag_name`, que a ação então exige; a editada leva as tags que tem."""
+    photos = _load_photos(session, target)
+
+    def takes_new_tag(photo: _Photo) -> bool:
+        return photo.state == "to_review" and photo.status == "new"
+
+    name = _new_tag_name(new_tag_name) if any(takes_new_tag(photo) for photo in photos) else None
     changed = skipped = 0
-    for photo in _load_photos(session, target):
+    for photo in photos:
         if photo.state == "rejected":
             skipped += 1
         elif photo.state != "approved":
-            _write(session, photo, "approved", photo.tags)
+            tags = photo.tags
+            if takes_new_tag(photo):
+                tags = list(dict.fromkeys([*tags, f"{photo.new_branch}/{name}"]))
+            _write(session, photo, "approved", tags)
             changed += 1
-
-    event_approved = False
-    group = None if target.group is None else parse_group_key(target.group)
-    if group is not None and group.kind == "event" and target.filter == "pending":
-        event = session.get(Event, int(cast(str, group.ref)))
-        if event is not None and branch is not None and children is not None:
-            review = session.scalar(
-                select(EventReview).where(EventReview.signature == event.signature)
-            )
-            if (
-                suggested_type_name(event) is not None
-                and _valid_event_decision(event, review) is None
-            ):
-                request = EventReviewRequest(action="approve_suggestion")
-                review_event(session, event, request, branch=branch, children=children)
-                event_approved = True
     session.commit()
-    return ReviewActionResult(changed=changed, skipped=skipped, event_approved=event_approved)
+    return ReviewActionResult(changed=changed, skipped=skipped)
 
 
 # --- as tags finais, para a gravação dos sidecars ----------------------------------------------
@@ -680,8 +503,7 @@ def approve(
 class ApprovedPhoto:
     item_id: int
     path: str
-    # As tags da foto e, depois delas, a do evento aprovado; vazia quando a foto foi aprovada sem
-    # tag.
+    # As tags da foto; vazia quando a foto foi aprovada sem tag.
     tags: tuple[str, ...]
 
 
@@ -692,39 +514,21 @@ class ReviewOutcome:
     approved: list[ApprovedPhoto]
     # As fotos rejeitadas, em ordem de caminho.
     rejected: list[int]
-    # As tags de evento aprovadas que ainda não existem na árvore do digiKam, em uso por alguma
-    # foto aprovada.
-    new_event_tags: list[str]
 
 
 def review_outcome(session: Session) -> ReviewOutcome:
-    """Para cada foto aprovada, a lista final de caminhos de tag (as tags dela mais a tag do
-    evento aprovado, se houver), e a lista das rejeitadas."""
+    """Para cada foto aprovada, a lista final de caminhos de tag, e a lista das rejeitadas."""
     state = _photo_state()
     rows = session.execute(
-        _reviewable(
-            select(
-                InventoryItem.id, InventoryItem.path, state, PhotoReview.tags, Event, EventReview
-            )
-        )
-        .outerjoin(Event, Event.id == EventMember.event_id)
-        .outerjoin(EventReview, EventReview.signature == Event.signature)
+        _reviewable(select(InventoryItem.id, InventoryItem.path, state, PhotoReview.tags))
         .where(state.in_(("approved", "rejected")))
         .order_by(InventoryItem.path, InventoryItem.id)
     )
     approved: list[ApprovedPhoto] = []
     rejected: list[int] = []
-    new_event_tags: dict[str, None] = {}
-    for item_id, path, photo_state, tags, event, event_review in rows:
+    for item_id, path, photo_state, tags in rows:
         if photo_state == "rejected":
             rejected.append(item_id)
-            continue
-        final = list(tags)
-        decision = None if event is None else _valid_event_decision(event, event_review)
-        if decision is not None and decision.tag_path is not None:
-            if decision.tag_path not in final:
-                final.append(decision.tag_path)
-            if decision.is_new:
-                new_event_tags[decision.tag_path] = None
-        approved.append(ApprovedPhoto(item_id=item_id, path=path, tags=tuple(final)))
-    return ReviewOutcome(approved, rejected, list(new_event_tags))
+        else:
+            approved.append(ApprovedPhoto(item_id=item_id, path=path, tags=tuple(tags)))
+    return ReviewOutcome(approved, rejected)

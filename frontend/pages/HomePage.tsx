@@ -51,7 +51,7 @@ export function HomePage() {
         <StageCard
           title="Classificadas"
           count={flow.answered}
-          description={`${formatNumber(flow.suggestion)} com sugestão e ${formatNumber(flow.none_of_these)} "nenhuma destas"`}
+          description={`${formatNumber(flow.suggestion)} com sugestão, ${formatNumber(flow.new_tag)} com tag nova e ${formatNumber(flow.none_of_these)} "nenhuma destas"`}
           note={`${formatProportion(flow.answered, flow.eligible)} das fotos para classificar; ${formatCount(flow.waiting, 'espera', 'esperam')} resposta e ${formatCount(flow.failed, 'falhou', 'falharam')}.`}
           to="/classification"
         />

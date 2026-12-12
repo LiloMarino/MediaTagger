@@ -4,6 +4,7 @@ import io
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import BinaryIO
 
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
@@ -39,6 +40,16 @@ def read_camera_data(path: Path) -> bool | None:
     try:
         with Image.open(path) as image:
             return exif_has_camera_data(image)
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return None
+
+
+def read_exif_date(source: Path | BinaryIO) -> datetime | None:
+    """Só o `DateTimeOriginal` do arquivo; vazio quando ele não tem a data ou não abre."""
+    try:
+        with Image.open(source) as image:
+            exif = image.getexif().get_ifd(ExifTags.IFD.Exif)
+            return date_from_exif(exif.get(ExifTags.Base.DateTimeOriginal))
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         return None
 

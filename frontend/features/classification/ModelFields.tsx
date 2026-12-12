@@ -27,22 +27,15 @@ const addressCodec: ConfigCodec<string, string> = {
       : 'Informe um endereço que comece com http:// ou https://',
 }
 
-const promptCodec: ConfigCodec<string, string> = {
-  ...textCodec,
-  validate: (draft) => (draft.trim() === '' ? 'O prompt não pode ficar vazio.' : null),
-}
-
 type ModelFieldsProps = {
   model: ConfigResponse['config']['model']
-  defaultPrompt: ConfigResponse['default_prompt']
 }
 
-// O servidor do modelo de visão e o que se manda a ele; vale para o lote, a foto avulsa e a medição.
-export function ModelFields({ model, defaultPrompt }: ModelFieldsProps) {
+// O servidor do modelo de visão; vale para o lote, a foto avulsa e a medição.
+export function ModelFields({ model }: ModelFieldsProps) {
   const baseUrl = useConfigField('model.base_url', model.base_url, addressCodec)
   const name = useConfigField('model.name', model.name)
   const maxSide = useConfigField('model.max_side', model.max_side, numberCodec)
-  const prompt = useConfigField('model.prompt', model.prompt, promptCodec)
   const timeout = useConfigField('model.timeout_seconds', model.timeout_seconds, numberCodec)
 
   // A lista vem do endereço já salvo: é o que o backend consulta.
@@ -109,25 +102,10 @@ export function ModelFields({ model, defaultPrompt }: ModelFieldsProps) {
         field={maxSide}
       />
 
-      <div className="flex flex-col gap-2">
-        <ConfigTextField
-          id="model-prompt"
-          label="Prompt"
-          description="A instrução que acompanha a foto. A lista de tags da árvore do digiKam segue na mesma mensagem, montada pelo app."
-          field={prompt}
-          rows={6}
-        />
-        <div>
-          <Button type="button" variant="outline" onClick={() => prompt.change(defaultPrompt)}>
-            Voltar ao prompt padrão
-          </Button>
-        </div>
-      </div>
-
       <ConfigNumberField
         id="model-timeout"
         label="Tempo limite de cada resposta (segundos)"
-        description="Passado esse tempo sem resposta do servidor, a foto conta como falha."
+        description="Passado esse tempo sem resposta do servidor, o grupo (ou a foto avulsa) conta como falha."
         field={timeout}
       />
     </FieldGroup>

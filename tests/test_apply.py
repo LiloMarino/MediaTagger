@@ -28,7 +28,7 @@ LIST_FIELDS = (
     "XMP-microsoft:LastKeywordXMP",
     "XMP-dc:Subject",
 )
-ANIVERSARIO = "Evento/Aniversário"
+PASCOA = "Evento/Páscoa"
 
 
 class SpyTool:
@@ -181,7 +181,7 @@ def test_the_preview_counts_each_kind_of_media_and_marks_new_tags(
     gains = approved(review, "ganha.jpg", [PRAIA, SERRA])
     complete = approved(review, "completa.jpg", [PRAIA])
     approved(review, "sem-tag.jpg", [])
-    approved(review, "nova.jpg", [ANIVERSARIO])
+    approved(review, "nova.jpg", [PASCOA])
     seed(
         client,
         media_of(review, "ganha.jpg"),
@@ -205,7 +205,7 @@ def test_the_preview_counts_each_kind_of_media_and_marks_new_tags(
         "already_complete": 1,
         "without_tags": 1,
         "tags": [
-            {"tag": ANIVERSARIO, "media_count": 1, "is_new": True},
+            {"tag": PASCOA, "media_count": 1, "is_new": True},
             {"tag": PRAIA, "media_count": 1, "is_new": False},
             {"tag": SERRA, "media_count": 1, "is_new": False},
         ],
@@ -265,14 +265,14 @@ def test_accents_in_the_folder_and_in_the_tag_reach_the_sidecar(
     client: TestClient, review: Review
 ) -> None:
     (review.inbox.folder / "Fotos ç").mkdir()
-    approved(review, "Fotos ç/festa.jpg", [ANIVERSARIO])
+    approved(review, "Fotos ç/festa.jpg", [PASCOA])
 
     write(client)
 
     result = fields(client, library_sidecar_of(review, "Fotos ç/festa.jpg"))
-    assert result["TagsList"] == [ANIVERSARIO]
-    assert result["Subject"] == ["Aniversário"]
-    assert result["HierarchicalSubject"] == ["Evento|Aniversário"]
+    assert result["TagsList"] == [PASCOA]
+    assert result["Subject"] == ["Páscoa"]
+    assert result["HierarchicalSubject"] == ["Evento|Páscoa"]
 
 
 def test_a_new_sidecar_inherits_the_xmp_embedded_in_the_media(

@@ -46,6 +46,7 @@ class FlowCounts(BaseModel):
     eligible: int
     answered: int
     suggestion: int
+    new_tag: int
     none_of_these: int
     failed: int
     # Revisão: as fotos a revisar, com ou sem edição, e as fotos com resposta do modelo.
@@ -90,8 +91,9 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
         waiting=classified.waiting,
         classifying=batch,
         eligible=classified.eligible,
-        answered=classified.suggestion + classified.none_of_these,
+        answered=classified.suggestion + classified.new_tag + classified.none_of_these,
         suggestion=classified.suggestion,
+        new_tag=classified.new_tag,
         none_of_these=classified.none_of_these,
         failed=classified.failed,
         to_review=reviewed.to_review + reviewed.edited,

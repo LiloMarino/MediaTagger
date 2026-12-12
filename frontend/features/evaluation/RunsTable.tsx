@@ -22,7 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table'
-import { formatNumber, formatProportion } from '@/shared/lib/format'
+import { formatCount, formatNumber, formatProportion } from '@/shared/lib/format'
 
 import type { RunInfo } from './api'
 import { formatDate } from './format'
@@ -52,7 +52,8 @@ export function RunsTable({ runs }: RunsTableProps) {
       <CardHeader>
         <CardTitle>Rodadas</CardTitle>
         <CardDescription>
-          Cada rodada guarda o modelo e o prompt que usou. Marque duas para vê-las lado a lado.
+          Cada rodada guarda o modelo, o tamanho do mosaico e se usou o calendário. Marque duas para
+          vê-las lado a lado: é assim que se vê o que cada ajuste muda no acerto.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -69,15 +70,18 @@ export function RunsTable({ runs }: RunsTableProps) {
               <TableHead>Data</TableHead>
               <TableHead>Modelo</TableHead>
               <TableHead>Amostra</TableHead>
+              <TableHead>Mosaico</TableHead>
+              <TableHead>Calendário</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>
                 <span className="flex items-center gap-1.5">
                   Resultado
                   <InfoHint>
                     <p>
-                      Das fotos que já têm tag e tiveram resposta válida do modelo, em quantas ele
-                      disse exatamente as tags da foto. Exemplo: "120 de 160 (75%)". Quanto maior,
-                      melhor; o relatório da rodada abre o resto.
+                      Das mídias que já têm tag e estão em grupos com resposta válida, em quantas a
+                      tag dada pelo app está entre as que o acervo tem. Exemplo: "120 de 160 (75%)".
+                      Quanto maior, melhor; o teto é o máximo possível com uma tag por grupo, e o
+                      relatório da rodada mostra os dois.
                     </p>
                   </InfoHint>
                 </span>
@@ -98,7 +102,9 @@ export function RunsTable({ runs }: RunsTableProps) {
                 </TableCell>
                 <TableCell>{formatDate(run.created_at)}</TableCell>
                 <TableCell>{run.model}</TableCell>
-                <TableCell>{formatNumber(run.total)} fotos</TableCell>
+                <TableCell>{formatCount(run.total, 'grupo', 'grupos')}</TableCell>
+                <TableCell>{run.mosaic_size} mídias</TableCell>
+                <TableCell>{run.use_calendar ? 'Sim' : 'Não'}</TableCell>
                 <TableCell>
                   <div className="flex flex-col items-start gap-1">
                     <RunStatusBadge status={run.status} />
@@ -110,9 +116,16 @@ export function RunsTable({ runs }: RunsTableProps) {
                   </div>
                 </TableCell>
                 <TableCell>
-                  {run.counted === 0
-                    ? 'sem resposta contada'
-                    : `${formatProportion(run.correct, run.counted)} certas`}
+                  {run.counted === 0 ? (
+                    'sem resposta contada'
+                  ) : (
+                    <div className="flex flex-col">
+                      <span>{formatProportion(run.hits, run.counted)} mídias certas</span>
+                      <span className="text-xs text-muted-foreground">
+                        teto {formatProportion(run.ceiling_hits, run.counted)}
+                      </span>
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell>
                   <div className="flex justify-end gap-1">

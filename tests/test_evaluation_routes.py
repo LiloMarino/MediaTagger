@@ -1,16 +1,27 @@
 import json
 import threading
+from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.config import AppConfig, DigikamConfig, ModelConfig, PathsConfig, save_config
+from backend.classification.group_call import NO_THUMBNAIL_REASON
+from backend.config import (
+    AppConfig,
+    ClassificationConfig,
+    DigikamConfig,
+    ModelConfig,
+    PathsConfig,
+    save_config,
+)
 from backend.digikam.db import read_library
-from backend.evaluation.models import EvalItem, EvalRun
-from backend.evaluation.service import candidates_from_library, create_run, make_work
+from backend.evaluation.models import EvalGroup, EvalItem, EvalRun
+from backend.evaluation.sampling import draw_groups, library_groups
+from backend.evaluation.service import create_run, make_work
 from backend.jobs import Job
 from backend.llm import NONE_OF_THESE
 from backend.state import StateDatabase, utc_now
@@ -27,9 +38,12 @@ from helpers import (
     lm_studio_model,
     start_job,
 )
+from test_classification_batch import reply
 
 RUNS = "/api/evaluation/runs"
-NATAL, COMIDA, ANA, INTERNAL = 2, 4, 6, 8
+NATAL_PATH, COMIDA_PATH = "Evento/Natal", "Conteúdo/Comida"
+NATAL, COMIDA, ANA, INTERNAL, ANIVERSARIO = 2, 4, 6, 8, 9
+FIRST_DAY = datetime(2020, 1, 1, 10, 0)
 
 
 class Collection:
@@ -52,21 +66,39 @@ class Collection:
             add_tag(connection, ANA, 5, "Ana", "person")
             add_tag(connection, 7, 0, "_Interno_", "internalTag")
             add_tag(connection, INTERNAL, 7, "Cor")
+            add_tag(connection, ANIVERSARIO, 1, "Aniversário")
             add_root(
                 connection, 1, f"volumeid:?path={quote(self.library.as_posix(), safe='/:')}", ""
             )
             add_album(connection, 1, 1, "/")
 
-    def add(self, name: str, *tag_ids: int, file: bool = True, category: int = 1) -> int:
+    def add(
+        self,
+        name: str,
+        *tag_ids: int,
+        at: datetime | None = None,
+        file: bool = True,
+        category: int = 1,
+    ) -> int:
+        """Sem `at`, cada mídia fica um dia depois da anterior e forma um grupo sozinha."""
         image_id = self._next_id
         self._next_id += 1
+        moment = at or FIRST_DAY + timedelta(days=image_id)
         with digikam_connection(self.database) as connection:
-            add_image(connection, image_id, 1, name, *tag_ids, category=category)
+            add_image(
+                connection,
+                image_id,
+                1,
+                name,
+                *tag_ids,
+                category=category,
+                taken=moment.strftime("%Y-%m-%dT%H:%M:%S.000"),
+            )
         if file:
             (self.library / name).write_bytes(image_bytes((80, 60)))
         return image_id
 
-    def save_config(self, *, model: str = "um-modelo") -> None:
+    def save_config(self, *, model: str = "um-modelo", events_branch: str | None = None) -> None:
         save_config(
             AppConfig(
                 digikam=DigikamConfig(database=str(self.database)),
@@ -75,9 +107,9 @@ class Collection:
                     base_url="http://modelo.test/v1",
                     name=model,
                     max_side=64,
-                    prompt="Escolha as tags.",
                     timeout_seconds=7,
                 ),
+                classification=ClassificationConfig(events_branch=events_branch),
             )
         )
 
@@ -89,53 +121,153 @@ def collection(app_dirs: Path) -> Collection:
     return collection
 
 
-def reply(tags: list[str], description: str = "Uma foto.") -> httpx.Response:
-    content = json.dumps({"tags": tags, "descricao": description}, ensure_ascii=False)
-    return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
-
-
-def start(client: TestClient, size: int = 200) -> httpx.Response:
-    return client.post(RUNS, json={"sample_size": size}, headers=ORIGIN)
+def start(client: TestClient, size: int = 200, **options: object) -> httpx.Response:
+    return client.post(RUNS, json={"sample_size": size, **options}, headers=ORIGIN)
 
 
 def wait_for_job(client: TestClient) -> None:
     client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
 
 
+def database_of(client: TestClient) -> StateDatabase:
+    return client.app.state.database  # type: ignore[attr-defined]
+
+
+def groups_of(client: TestClient, run_id: int) -> list[EvalGroup]:
+    with database_of(client).session() as session:
+        return list(
+            session.query(EvalGroup).where(EvalGroup.run_id == run_id).order_by(EvalGroup.id)
+        )
+
+
 def items_of(client: TestClient, run_id: int) -> list[EvalItem]:
-    database: StateDatabase = client.app.state.database  # type: ignore[attr-defined]
-    with database.session() as session:
-        return list(session.query(EvalItem).where(EvalItem.run_id == run_id).order_by(EvalItem.id))
+    with database_of(client).session() as session:
+        return list(
+            session.query(EvalItem)
+            .join(EvalGroup, EvalGroup.id == EvalItem.group_id)
+            .where(EvalGroup.run_id == run_id)
+            .order_by(EvalItem.id)
+        )
 
 
-# --- o acervo vira dois grupos --------------------------------------------------------------
+def schema_of(request: httpx.Request) -> dict[str, Any]:
+    return json.loads(request.content)["response_format"]["json_schema"]["schema"]
 
 
-def test_the_candidates_are_the_visible_photos_on_disk_in_the_main_or_people_only_group(
+def text_of(request: httpx.Request) -> str:
+    return json.loads(request.content)["messages"][0]["content"][0]["text"]
+
+
+# --- o acervo vira grupos pelo tempo --------------------------------------------------------
+
+
+def test_the_library_groups_are_the_visible_photos_on_disk_with_a_suggestible_tag_cut_by_the_gap(
     collection: Collection,
 ) -> None:
-    natal = collection.add("natal.jpg", NATAL)
-    misto = collection.add("misto.jpg", NATAL, ANA, COMIDA)
-    ana = collection.add("ana.jpg", ANA)
-    collection.add("sem_tag.jpg")
-    collection.add("interna.jpg", INTERNAL)
-    collection.add("sumiu.jpg", NATAL, file=False)
-    collection.add("video.mp4", NATAL, category=2)
+    day = datetime(2024, 3, 1, 10, 0)
+    first = collection.add("a1.jpg", NATAL, at=day)
+    second = collection.add("a2.jpg", NATAL, COMIDA, at=day + timedelta(hours=3))
+    third = collection.add("a3.jpg", COMIDA, at=day + timedelta(hours=6, minutes=1))
+    far = collection.add("b1.jpg", COMIDA, at=day + timedelta(days=2))
+    # Fora: só tag de pessoa, só tag interna, sem tag, sem arquivo e vídeo.
+    collection.add("ana.jpg", ANA, at=day)
+    collection.add("interna.jpg", INTERNAL, at=day)
+    collection.add("sem_tag.jpg", at=day)
+    collection.add("sumiu.jpg", NATAL, at=day, file=False)
+    collection.add("video.mp4", NATAL, at=day, category=2)
+    library = read_library(collection.database, drives=dict)
 
-    candidates, paths = candidates_from_library(read_library(collection.database, drives=dict))
+    groups = library_groups(library, [tag.path for tag in library.suggestible_tags])
 
-    groups = {candidate.image_id: candidate.group for candidate in candidates}
-    assert groups == {natal: "main", misto: "main", ana: "people_only"}
-    assert {c.image_id: c.tags for c in candidates}[misto] == ("Conteúdo/Comida", "Evento/Natal")
-    assert paths[natal] == collection.library / "natal.jpg"
+    # 3 horas exatas seguem no grupo; 3 horas e 1 minuto abrem outro.
+    assert [[item.id for item in group] for group in groups] == [[first, second], [third], [far]]
+
+
+def test_the_same_seed_over_the_same_groups_draws_the_same_sample(collection: Collection) -> None:
+    for number in range(10):
+        collection.add(f"foto{number}.jpg", NATAL)
+    library = read_library(collection.database, drives=dict)
+    groups = library_groups(library, [NATAL_PATH])
+
+    sample = draw_groups(groups, 4, seed=11)
+
+    assert len(sample) == 4
+    assert draw_groups(groups, 4, seed=11) == sample
+    assert draw_groups(list(reversed(groups)), 4, seed=11) == sample
+    assert len(draw_groups(groups, 99, seed=11)) == 10
+
+
+# --- o calendário de cada grupo -------------------------------------------------------------
+
+
+def test_the_calendar_of_a_group_leaves_out_its_own_year(collection: Collection) -> None:
+    collection.add("aniv.jpg", ANIVERSARIO, at=datetime(2021, 12, 20, 10, 0))
+    collection.add("natal22.jpg", NATAL, at=datetime(2022, 12, 24, 10, 0))
+    collection.add("natal23.jpg", NATAL, at=datetime(2023, 12, 25, 10, 0))
+    collection.add("natal24.jpg", NATAL, at=datetime(2024, 12, 24, 10, 0))
+    # Janeiro fica a mais de 7 dias de 24 de dezembro.
+    collection.add("janeiro.jpg", NATAL, at=datetime(2023, 1, 5, 10, 0))
+    config = AppConfig(classification=ClassificationConfig(events_branch="Evento"))
+    library = read_library(collection.database, drives=dict)
+    database = StateDatabase()
+    database.open()
+    with database.session() as session:
+        run = create_run(session, config, library, 10, model="m", seed=1)
+        run_id = run.id
+        starts = {
+            group.starts_at.year: group.calendar
+            for group in session.query(EvalGroup).where(EvalGroup.run_id == run_id)
+            if group.starts_at is not None and group.starts_at.month == 12
+        }
+    database.close()
+
+    assert starts[2024] == [
+        {"tag": NATAL_PATH, "media": 2, "years": [2022, 2023]},
+        {"tag": "Evento/Aniversário", "media": 1, "years": [2021]},
+    ]
+    assert starts[2022] == [
+        {"tag": NATAL_PATH, "media": 2, "years": [2023, 2024]},
+        {"tag": "Evento/Aniversário", "media": 1, "years": [2021]},
+    ]
+
+
+def test_the_request_carries_the_calendar_only_when_the_run_uses_it(
+    make_client, collection: Collection
+) -> None:
+    collection.save_config(events_branch="Evento")
+    collection.add("antiga.jpg", NATAL, at=datetime(2023, 12, 25, 10, 0))
+    collection.add("atual.jpg", NATAL, at=datetime(2024, 12, 24, 10, 0))
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return reply(NATAL_PATH)
+
+    client = make_client(handler)
+
+    start(client, use_calendar=True)
+    wait_for_job(client)
+    with_calendar = [text_of(request) for request in seen]
+    seen.clear()
+    start(client, use_calendar=False)
+    wait_for_job(client)
+    without_calendar = [text_of(request) for request in seen]
+
+    assert len(with_calendar) == len(without_calendar) == 2
+    assert all("Perto deste dia do ano" in text for text in with_calendar)
+    assert any("Evento/Natal: 1 mídia, em 2023" in text for text in with_calendar)
+    assert not any("Perto deste dia do ano" in text for text in without_calendar)
+    runs = {run["use_calendar"] for run in client.get(RUNS).json()}
+    assert runs == {True, False}
 
 
 # --- criar e rodar a rodada -----------------------------------------------------------------
 
 
-def test_the_run_stores_what_explains_it_and_each_item_gets_the_result(
+def test_the_run_stores_what_explains_it_and_each_group_gets_the_result(
     make_client, collection: Collection
 ) -> None:
+    collection.save_config(events_branch="Evento")
     for number in range(3):
         collection.add(f"natal{number}.jpg", NATAL)
     collection.add("ana.jpg", ANA)
@@ -143,26 +275,70 @@ def test_the_run_stores_what_explains_it_and_each_item_gets_the_result(
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH, "Uma ceia.")
 
     client = make_client(handler)
-    response = start(client, size=50)
+    response = start(client, size=50, mosaic_size=4, use_calendar=False)
     wait_for_job(client)
 
     assert response.status_code == 200
     info = client.get(RUNS).json()[0]
-    assert (info["status"], info["processed"], info["total"]) == ("done", 4, 4)
+    assert (info["status"], info["processed"], info["total"]) == ("done", 3, 3)
     assert (info["model"], info["max_side"], info["requested_size"]) == ("um-modelo", 64, 50)
-    assert info["prompt"] == "Escolha as tags."
-    assert len(seen) == 4
+    assert (info["mosaic_size"], info["use_calendar"], info["events_branch"]) == (
+        4,
+        False,
+        "Evento",
+    )
+    assert len(seen) == 3
+    groups = groups_of(client, info["id"])
+    assert all(group.status == "done" and group.group_tag == NATAL_PATH for group in groups)
+    assert all(group.seconds is not None and group.calls == 1 for group in groups)
+    assert {group.description for group in groups} == {"Uma ceia."}
+    # As tags verdadeiras ficam no banco e não vão ao modelo.
+    assert "Ana" not in text_of(seen[0])
+    assert {tuple(item.true_tags) for item in items_of(client, info["id"])} == {(NATAL_PATH,)}
 
-    items = items_of(client, info["id"])
-    assert {item.item_group for item in items} == {"main", "people_only"}
-    assert all(item.status == "done" and item.suggested_tags == ["Evento/Natal"] for item in items)
-    assert all(item.seconds is not None for item in items)
-    # A resposta certa fica no banco e não vai ao modelo.
-    sent = json.loads(seen[0].content)["messages"][0]["content"][0]["text"]
-    assert sent.startswith("Escolha as tags.\n\nTags:\n")
+
+def test_the_job_counts_media_and_each_mosaic_holds_at_most_the_chosen_size(
+    make_client, collection: Collection
+) -> None:
+    day = datetime(2024, 3, 1, 10, 0)
+    for number in range(10):
+        collection.add(f"f{number}.jpg", NATAL, at=day + timedelta(minutes=10 * number))
+    seen: list[httpx.Request] = []
+    totals: list[int] = []
+    holder: dict[str, TestClient] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        current = holder["client"].get("/api/jobs/current").json()
+        if current is not None:
+            totals.append(current["total"])
+        return reply(NATAL_PATH)
+
+    client = make_client(handler)
+    holder["client"] = client
+
+    start(client, mosaic_size=9)
+    wait_for_job(client)
+    nine = len(seen)
+    seen.clear()
+    start(client, mosaic_size=4)
+    wait_for_job(client)
+
+    # 10 mídias: 5 + 5 num mosaico de até 9, 4 + 3 + 3 num de até 4.
+    assert nine == 2
+    assert len(seen) == 3
+    assert set(totals) == {10}
+    cells = [
+        len(schema_of(request)["properties"]["outliers"]["items"]["properties"]["number"]["enum"])
+        for request in seen
+    ]
+    assert cells == [4, 3, 3]
+    nine_run, four_run = sorted(client.get(RUNS).json(), key=lambda run: run["id"])
+    assert (nine_run["mosaic_size"], four_run["mosaic_size"]) == (9, 4)
+    assert [group.calls for group in groups_of(client, four_run["id"])] == [3]
 
 
 def test_the_run_stores_the_resolved_model_name_not_the_empty_string(
@@ -173,7 +349,7 @@ def test_the_run_stores_the_resolved_model_name_not_the_empty_string(
     requests: list[httpx.Request] = []
     handler = fake_model_server(
         lm_studio=[lm_studio_model("carregado", "loaded")],
-        chat=lambda request: reply(["Evento/Natal"]),
+        chat=lambda request: reply(NATAL_PATH),
         requests=requests,
     )
     client = make_client(handler)
@@ -212,7 +388,7 @@ def test_the_run_freezes_the_tag_list_and_resume_uses_the_stored_model_and_list(
         seen.append(request)
         if len(seen) == 1:
             holder["client"].app.state.jobs.request_stop()  # type: ignore[attr-defined]
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     holder["client"] = client
@@ -222,20 +398,22 @@ def test_the_run_freezes_the_tag_list_and_resume_uses_the_stored_model_and_list(
 
     # A árvore e a configuração mudam depois da parada.
     with digikam_connection(collection.database) as connection:
-        add_tag(connection, 9, 1, "Aniversário")
+        add_tag(connection, 10, 1, "Páscoa")
     collection.save_config(model="outro-modelo")
     response = client.post(f"{RUNS}/{run_id}/resume", headers=ORIGIN)
     wait_for_job(client)
 
     assert response.status_code == 200
+    assert len(seen) == 3
     bodies = [json.loads(request.content) for request in seen]
     assert {body["model"] for body in bodies} == {"um-modelo"}
-    for body in bodies:
-        schema = body["response_format"]["json_schema"]["schema"]
-        assert "Evento/Aniversário" not in schema["properties"]["tags"]["items"]["enum"]
+    for request in seen:
+        properties = schema_of(request)["properties"]
+        assert "Evento/Páscoa" not in properties["group_tag"]["enum"]
+        assert "Evento/Páscoa" not in properties["new_tag"]["properties"]["branch"]["enum"]
 
 
-def test_stopping_ends_after_the_photo_in_progress_and_resuming_does_only_what_is_missing(
+def test_stopping_ends_after_the_group_in_progress_and_resuming_does_only_what_is_missing(
     make_client, collection: Collection
 ) -> None:
     for number in range(4):
@@ -247,7 +425,7 @@ def test_stopping_ends_after_the_photo_in_progress_and_resuming_does_only_what_i
         calls.append("call")
         if len(calls) == 1:
             holder["client"].post("/api/jobs/stop", headers=ORIGIN)
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     holder["client"] = client
@@ -263,11 +441,11 @@ def test_stopping_ends_after_the_photo_in_progress_and_resuming_does_only_what_i
 
     finished = client.get(RUNS).json()[0]
     assert (finished["status"], finished["processed"]) == ("done", 4)
-    # A primeira foto não volta ao modelo: 1 da primeira passada e 3 da retomada.
+    # O primeiro grupo não volta ao modelo: 1 da primeira passada e 3 da retomada.
     assert len(calls) == 4
 
 
-def test_each_result_is_in_the_database_before_the_next_photo_starts(
+def test_each_result_is_in_the_database_before_the_next_group_starts(
     make_client, collection: Collection
 ) -> None:
     for number in range(3):
@@ -279,9 +457,9 @@ def test_each_result_is_in_the_database_before_the_next_photo_starts(
         client = holder["client"]
         runs = client.get(RUNS).json()
         if runs:
-            done = sum(item.status == "done" for item in items_of(client, runs[0]["id"]))
+            done = sum(group.status == "done" for group in groups_of(client, runs[0]["id"]))
             done_when_each_call_started.append(done)
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     holder["client"] = client
@@ -300,7 +478,7 @@ def test_a_second_run_and_a_resume_wait_in_the_queue_while_one_runs(
     def handler(request: httpx.Request) -> httpx.Response:
         entered.set()
         release.wait(10)
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     first = start(client)
@@ -326,25 +504,27 @@ def test_a_second_run_and_a_resume_wait_in_the_queue_while_one_runs(
     assert len(client.get(RUNS).json()) == 2
     # Retomar uma rodada que o trabalho em curso já terminou não tem o que fazer.
     finished = client.get("/api/jobs").json()["recent"]
-    assert finished[0]["stop_reason"] == "A rodada já processou todas as fotos."
+    assert finished[0]["stop_reason"] == "A rodada já processou todos os grupos."
 
 
-def test_a_missing_file_is_marked_and_stays_out_of_the_counts(
+def test_a_file_that_vanishes_after_the_draw_becomes_a_gray_cell_and_the_group_is_answered(
     make_client, collection: Collection
 ) -> None:
-    collection.add("natal.jpg", NATAL)
-    collection.add("vai_sumir.jpg", NATAL)
+    day = datetime(2024, 3, 1, 10, 0)
+    collection.add("fica.jpg", NATAL, at=day)
+    collection.add("vai_sumir.jpg", NATAL, at=day + timedelta(minutes=5))
+    calls: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return reply(["Evento/Natal"])
+        calls.append(request)
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
-    # A rodada nasce sem iniciar o trabalho: o arquivo some entre o sorteio e a classificação.
+    database = database_of(client)
     library = read_library(collection.database, drives=dict)
-    database: StateDatabase = client.app.state.database  # type: ignore[attr-defined]
+    # A rodada nasce sem iniciar o trabalho: o arquivo some entre o sorteio e a chamada.
     with database.session() as session:
-        run = create_run(session, AppConfig(), library, 10, model="m")
-        run_id = run.id
+        run_id = create_run(session, AppConfig(), library, 10, model="m").id
     (collection.library / "vai_sumir.jpg").unlink()
     start_job(
         client.app.state.jobs,  # type: ignore[attr-defined]
@@ -356,13 +536,12 @@ def test_a_missing_file_is_marked_and_stays_out_of_the_counts(
     )
     wait_for_job(client)
 
-    report = client.get(f"{RUNS}/{run_id}").json()["report"]
-    assert report["missing"] == 1
-    assert report["groups"]["total"] == 1
-    assert report["failures"]["failed"] == 0
+    (group,) = groups_of(client, run_id)
+    assert (group.status, group.calls) == ("done", 1)
+    assert len(calls) == 1
 
 
-def test_a_file_that_is_not_an_image_fails_without_calling_the_model(
+def test_a_group_with_no_image_that_opens_fails_without_calling_the_model(
     make_client, collection: Collection
 ) -> None:
     collection.add("quebrada.jpg", NATAL)
@@ -371,16 +550,16 @@ def test_a_file_that_is_not_an_image_fails_without_calling_the_model(
 
     def handler(request: httpx.Request) -> httpx.Response:
         calls.append(request)
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     start(client)
     wait_for_job(client)
 
-    (item,) = items_of(client, client.get(RUNS).json()[0]["id"])
-    assert item.status == "failed"
-    assert item.failure_reason == "Não foi possível abrir o arquivo como imagem."
-    assert item.raw_text is None
+    (group,) = groups_of(client, client.get(RUNS).json()[0]["id"])
+    assert group.status == "failed"
+    assert group.failure_reason == NO_THUMBNAIL_REASON
+    assert (group.raw_text, group.calls) == (None, 0)
     assert calls == []
 
 
@@ -393,18 +572,114 @@ def test_a_model_failure_is_recorded_with_the_reason_and_the_raw_text(
     start(client)
     wait_for_job(client)
 
-    (item,) = items_of(client, client.get(RUNS).json()[0]["id"])
-    assert (item.status, item.failure_reason, item.raw_text) == (
+    (group,) = groups_of(client, client.get(RUNS).json()[0]["id"])
+    assert (group.status, group.failure_reason, group.raw_text) == (
         "failed",
         "erro HTTP 500",
         "quebrou",
     )
 
 
+# --- o acerto e o teto, num caso feito à mão ------------------------------------------------
+
+
+def run_with_answers(
+    make_client, collection: Collection, answers: dict[str, httpx.Response]
+) -> tuple[TestClient, int]:
+    """Roda uma rodada que sorteia todos os grupos; `answers` diz a resposta de cada grupo pelo
+    nome da primeira mídia dele, porque a ordem do sorteio é só do sorteio."""
+    order: list[str] = []
+    calls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append("call")
+        return answers[order[len(calls) - 1]]
+
+    client = make_client(handler)
+    database = database_of(client)
+    library = read_library(collection.database, drives=dict)
+    with database.session() as session:
+        run_id = create_run(session, AppConfig(), library, 100, model="m", seed=3).id
+    for group in groups_of(client, run_id):
+        first = min(
+            (item for item in items_of(client, run_id) if item.group_id == group.id),
+            key=lambda item: item.id,
+        )
+        order.append(Path(first.path).name)
+    start_job(
+        client.app.state.jobs,  # type: ignore[attr-defined]
+        "evaluation",
+        run_id,
+        done=0,
+        total=len(items_of(client, run_id)),
+        work=make_work(database, run_id, timeout=5, transport=httpx.MockTransport(handler)),
+    )
+    wait_for_job(client)
+    return client, run_id
+
+
+def test_accuracy_and_ceiling_come_out_right_in_a_case_worked_by_hand(
+    make_client, collection: Collection
+) -> None:
+    def at(day: int, hour: int = 10, minute: int = 0) -> datetime:
+        return datetime(2024, 3, day, hour, minute)
+
+    # G1: 3 mídias com Natal; o modelo dá Natal. 3 acertos, teto 3.
+    collection.add("a1.jpg", NATAL, at=at(1))
+    collection.add("a2.jpg", NATAL, at=at(1, 10, 30))
+    collection.add("a3.jpg", NATAL, COMIDA, at=at(1, 11))
+    # G2: 2 mídias com Comida e 1 com Natal; o modelo dá Comida. 2 acertos, teto 2.
+    collection.add("b1.jpg", COMIDA, at=at(2))
+    collection.add("b2.jpg", COMIDA, at=at(2, 10, 30))
+    collection.add("b3.jpg", NATAL, at=at(2, 11))
+    # G3: 2 mídias com Natal; o modelo dá Comida. 0 acertos, teto 2.
+    collection.add("c1.jpg", NATAL, at=at(3))
+    collection.add("c2.jpg", NATAL, at=at(3, 10, 30))
+    # G4: nenhuma destas. 0 acertos, teto 1.
+    collection.add("d1.jpg", NATAL, at=at(4))
+    # G5: o modelo dá Natal e marca a segunda mídia como Comida. 2 acertos, teto 1.
+    collection.add("e1.jpg", NATAL, at=at(5))
+    collection.add("e2.jpg", COMIDA, at=at(5, 10, 30))
+    # G6: o servidor quebra; fica fora do acerto e do teto.
+    collection.add("f1.jpg", NATAL, at=at(6))
+    # Fora da amostra: só tag de pessoa.
+    collection.add("ana.jpg", ANA, at=at(7))
+    client, run_id = run_with_answers(
+        make_client,
+        collection,
+        {
+            "a1.jpg": reply(NATAL_PATH),
+            "b1.jpg": reply(COMIDA_PATH),
+            "c1.jpg": reply(COMIDA_PATH),
+            "d1.jpg": reply(NONE_OF_THESE),
+            "e1.jpg": reply(NATAL_PATH, outliers=[(2, COMIDA_PATH)]),
+            "f1.jpg": httpx.Response(500, text="quebrou"),
+        },
+    )
+
+    body = client.get(f"{RUNS}/{run_id}").json()
+
+    report = body["report"]
+    assert report["accuracy"] == {"hits": 7, "total": 11}
+    assert report["ceiling"] == {"hits": 9, "total": 11}
+    assert report["groups"] == {"total": 5, "tag": 4, "new_tag": 0, "none_of_these": 1}
+    assert report["calls"] == 6
+    assert report["failures"]["processed"] == 6
+    assert report["failures"]["failed"] == 1
+    assert report["failures"]["reasons"] == [{"reason": "erro HTTP 500", "count": 1}]
+    assert report["pending"] == 0
+    by_tag = {stat["tag"]: stat for stat in report["tags"]}
+    assert by_tag[NATAL_PATH] == {"tag": NATAL_PATH, "with_tag": 8, "given": 4, "hits": 4}
+    assert by_tag[COMIDA_PATH] == {"tag": COMIDA_PATH, "with_tag": 4, "given": 6, "hits": 3}
+    run = body["run"]
+    assert (run["processed"], run["total"]) == (6, 6)
+    assert (run["hits"], run["counted"], run["ceiling_hits"]) == (7, 11, 9)
+
+
 # --- relatório e rotas ----------------------------------------------------------------------
 
 
-def test_the_report_route_has_the_groups_and_the_projection_from_the_inbox_now(
+def test_the_report_route_has_the_projection_from_the_inbox_now(
     make_client, collection: Collection
 ) -> None:
     collection.add("natal.jpg", NATAL)
@@ -413,11 +688,7 @@ def test_the_report_route_has_the_groups_and_the_projection_from_the_inbox_now(
     for name in ("a.jpg", "viagem/b.HEIC", "viagem/c.png"):
         (collection.inbox / name).write_bytes(b"x")
     (collection.inbox / "video.mp4").write_bytes(b"x")
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return reply(["Evento/Natal"])
-
-    client = make_client(handler)
+    client = make_client(lambda request: reply(NATAL_PATH))
     start(client)
     wait_for_job(client)
     run_id = client.get(RUNS).json()[0]["id"]
@@ -425,11 +696,11 @@ def test_the_report_route_has_the_groups_and_the_projection_from_the_inbox_now(
     body = client.get(f"{RUNS}/{run_id}").json()
 
     assert body["run"]["id"] == run_id
-    groups = body["report"]["groups"]
-    assert (groups["total"], groups["correct"], groups["wrong_tag"]) == (2, 1, 1)
+    assert body["report"]["groups"]["total"] == 2
+    assert body["report"]["accuracy"] == {"hits": 1, "total": 2}
     assert body["report"]["timing"]["inbox_photos"] == 3
     assert body["report"]["timing"]["projected_hours"] > 0
-    assert body["run"]["correct"] == 1
+    assert (body["run"]["hits"], body["run"]["counted"]) == (1, 2)
 
 
 def test_a_stopped_run_has_the_partial_report(make_client, collection: Collection) -> None:
@@ -439,7 +710,7 @@ def test_a_stopped_run_has_the_partial_report(make_client, collection: Collectio
 
     def handler(request: httpx.Request) -> httpx.Response:
         holder["client"].app.state.jobs.request_stop()  # type: ignore[attr-defined]
-        return reply(["Evento/Natal"])
+        return reply(NATAL_PATH)
 
     client = make_client(handler)
     holder["client"] = client
@@ -448,13 +719,14 @@ def test_a_stopped_run_has_the_partial_report(make_client, collection: Collectio
 
     report = client.get(f"{RUNS}/{client.get(RUNS).json()[0]['id']}").json()["report"]
     assert (report["groups"]["total"], report["pending"]) == (1, 2)
+    assert report["accuracy"] == {"hits": 1, "total": 1}
 
 
 def test_unknown_run_is_404_and_resuming_a_finished_run_has_nothing_to_do(
     make_client, collection: Collection
 ) -> None:
     collection.add("natal.jpg", NATAL)
-    client = make_client(lambda request: reply([NONE_OF_THESE]))
+    client = make_client(lambda request: reply(NONE_OF_THESE))
 
     assert client.get(f"{RUNS}/99").status_code == 404
     assert client.post(f"{RUNS}/99/resume", headers=ORIGIN).status_code == 404
@@ -467,13 +739,13 @@ def test_unknown_run_is_404_and_resuming_a_finished_run_has_nothing_to_do(
     last = client.get("/api/jobs").json()["recent"][0]
     assert (last["status"], last["stop_reason"]) == (
         "done",
-        "A rodada já processou todas as fotos.",
+        "A rodada já processou todos os grupos.",
     )
 
 
 def test_without_photos_with_tags_the_run_is_refused(make_client, collection: Collection) -> None:
     collection.add("sem_tag.jpg")
-    client = make_client(lambda request: reply([NONE_OF_THESE]))
+    client = make_client(lambda request: reply(NONE_OF_THESE))
 
     response = start(client)
 
@@ -503,6 +775,14 @@ def test_the_sample_size_must_be_positive(make_client, collection: Collection) -
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("size", [0, 5, 16])
+def test_the_mosaic_holds_4_or_9_media(make_client, collection: Collection, size: int) -> None:
+    response = make_client().post(
+        RUNS, json={"sample_size": 5, "mosaic_size": size}, headers=ORIGIN
+    )
+    assert response.status_code == 422
+
+
 # --- ao abrir o app -------------------------------------------------------------------------
 
 
@@ -518,22 +798,26 @@ def test_the_running_job_becomes_interrupted_when_the_app_opens_and_can_be_resum
             created_at=utc_now(),
             base_url="http://modelo.test/v1",
             model="um-modelo",
-            prompt="Escolha as tags.",
             max_side=64,
-            tag_paths=["Evento", "Evento/Natal"],
+            tag_paths=[NATAL_PATH],
+            branches=["Evento"],
             requested_size=5,
             seed=1,
+            mosaic_size=9,
+            use_calendar=True,
+            events_branch=None,
         )
         session.add(run)
         session.flush()
+        group = EvalGroup(run_id=run.id, calendar=[], status="pending")
+        session.add(group)
+        session.flush()
         session.add(
             EvalItem(
-                run_id=run.id,
+                group_id=group.id,
                 digikam_image_id=1,
                 path=str(collection.library / "natal.jpg"),
-                item_group="main",
-                true_tags=["Evento/Natal"],
-                status="pending",
+                true_tags=[NATAL_PATH],
             )
         )
         session.add(
@@ -549,7 +833,7 @@ def test_the_running_job_becomes_interrupted_when_the_app_opens_and_can_be_resum
         session.commit()
     database.close()
 
-    client = make_client(lambda request: reply(["Evento/Natal"]))
+    client = make_client(lambda request: reply(NATAL_PATH))
 
     assert client.get("/api/jobs/current").json() is None
     (info,) = client.get(RUNS).json()

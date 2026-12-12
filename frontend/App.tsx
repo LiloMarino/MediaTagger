@@ -17,6 +17,7 @@ import { InventoryPage } from '@/pages/InventoryPage'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { RunReportPage } from '@/pages/RunReportPage'
 import { SetupDigikamPage } from '@/pages/SetupDigikamPage'
+import { SetupEventsPage } from '@/pages/SetupEventsPage'
 import { SetupFirstMediaPage } from '@/pages/SetupFirstMediaPage'
 import { SetupFoldersPage } from '@/pages/SetupFoldersPage'
 import { SetupModelPage } from '@/pages/SetupModelPage'
@@ -70,6 +71,7 @@ export default function App() {
         <Route index element={<Navigate to="model" replace />} />
         <Route path="model" element={<SetupModelPage />} />
         <Route path="digikam" element={<SetupDigikamPage />} />
+        <Route path="events" element={<SetupEventsPage />} />
         <Route path="folders" element={<SetupFoldersPage />} />
         <Route path="first-media" element={<SetupFirstMediaPage />} />
       </Route>

@@ -2,15 +2,26 @@ import base64
 import io
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 from PIL import Image
 
 from backend import llm
-from backend.config import AppConfig, DigikamConfig, ModelConfig, save_config
+from backend.classification.group_call import NEW_TAG
+from backend.config import (
+    AppConfig,
+    ClassificationConfig,
+    DigikamConfig,
+    ModelConfig,
+    save_config,
+)
 from backend.llm import NONE_OF_THESE
 from helpers import (
     ORIGIN,
+    add_album,
+    add_image,
+    add_root,
     add_tag,
     create_digikam_db,
     digikam_connection,
@@ -33,6 +44,11 @@ def setup_config(root: Path, *, database: bool = True, model: str = "um-modelo")
             add_tag(connection, 2, 1, "Natal")
             add_tag(connection, 3, 0, "Conteúdo")
             add_tag(connection, 4, 3, "Comida")
+            add_tag(connection, 5, 1, "Aniversário")
+            add_root(connection, 1, f"volumeid:?path={quote(root.as_posix(), safe='/:')}", "")
+            add_album(connection, 1, 1, "/")
+            # Uma mídia da Biblioteca com o Natal perto de 24/12, em 2023.
+            add_image(connection, 1, 1, "natal.jpg", 2, taken="2023-12-24T19:00:00.000")
         path = str(db)
     save_config(
         AppConfig(
@@ -41,9 +57,9 @@ def setup_config(root: Path, *, database: bool = True, model: str = "um-modelo")
                 base_url="http://modelo.test/v1",
                 name=model,
                 max_side=64,
-                prompt="Escolha as tags.",
                 timeout_seconds=7,
             ),
+            classification=ClassificationConfig(events_branch="Evento"),
         )
     )
 
@@ -61,11 +77,26 @@ def model_replying(content: str, seen: list[httpx.Request] | None = None):
     return handler
 
 
-def test_classifies_the_uploaded_photo(make_client, app_dirs: Path) -> None:
+def group_reply(group_tag: str, description: str = "Uma ceia.", new_tag=("", "")) -> str:
+    return json.dumps(
+        {
+            "group_tag": group_tag,
+            "new_tag": {"branch": new_tag[0], "name": new_tag[1]},
+            "outliers": [],
+            "description": description,
+        },
+        ensure_ascii=False,
+    )
+
+
+def schema_of(request: httpx.Request) -> dict:
+    return json.loads(request.content)["response_format"]["json_schema"]["schema"]
+
+
+def test_the_photo_is_asked_as_a_group_of_one(make_client, app_dirs: Path) -> None:
     setup_config(app_dirs)
     seen: list[httpx.Request] = []
-    reply = json.dumps({"tags": ["Evento/Natal"], "descricao": "Uma ceia."})
-    client = make_client(model_replying(reply, seen))
+    client = make_client(model_replying(group_reply("Evento/Natal"), seen))
 
     response = upload(client, image_bytes((200, 100), orientation=6))
 
@@ -73,23 +104,63 @@ def test_classifies_the_uploaded_photo(make_client, app_dirs: Path) -> None:
     body = response.json()
     assert body["model"] == "um-modelo"
     assert body["preview"].startswith("data:image/jpeg;base64,")
-    assert body["classification"]["seconds"] >= 0
-    assert body["classification"]["outcome"] == {
+    assert body["seconds"] >= 0
+    assert body["outcome"] == {
         "kind": "suggestion",
-        "tags": ["Evento/Natal"],
+        "tag": "Evento/Natal",
+        "new_tag": None,
         "description": "Uma ceia.",
+        "calendar": [],
     }
 
-    sent = json.loads(seen[0].content)
-    enum = sent["response_format"]["json_schema"]["schema"]["properties"]["tags"]["items"]["enum"]
-    assert enum == ["Evento", "Evento/Natal", "Conteúdo", "Conteúdo/Comida", NONE_OF_THESE]
-    sent_text = sent["messages"][0]["content"][0]["text"]
-    assert sent_text.startswith("Escolha as tags.\n\nTags:\n")
+    (request,) = seen
+    properties = schema_of(request)["properties"]
+    assert sorted(properties["group_tag"]["enum"]) == sorted(
+        ["Evento/Natal", "Evento/Aniversário", "Conteúdo/Comida", NONE_OF_THESE, NEW_TAG]
+    )
+    assert properties["new_tag"]["properties"]["branch"]["enum"] == ["Evento", "Conteúdo", ""]
+    sent_text = json.loads(request.content)["messages"][0]["content"][0]["text"]
+    assert "mosaico de 1 mídia" in sent_text
+
+
+def test_the_exif_date_brings_the_calendar_of_the_library(make_client, app_dirs: Path) -> None:
+    setup_config(app_dirs)
+    seen: list[httpx.Request] = []
+    client = make_client(model_replying(group_reply("Evento/Natal"), seen))
+
+    body = upload(client, image_bytes((200, 100), taken="2024:12:25 10:00:00")).json()
+
+    assert body["outcome"]["calendar"] == [{"tag": "Evento/Natal", "media": 1, "years": [2023]}]
+    sent_text = json.loads(seen[0].content)["messages"][0]["content"][0]["text"]
+    assert "Foram tiradas em 25/12/2024 às 10:00" in sent_text
+    assert "Evento/Natal: 1 mídia, em 2023" in sent_text
+
+
+def test_a_new_tag_answer_carries_the_branch_and_the_name(make_client, app_dirs: Path) -> None:
+    setup_config(app_dirs)
+    reply = group_reply(NEW_TAG, new_tag=("Evento", "Formatura"))
+    client = make_client(model_replying(reply))
+
+    outcome = upload(client, image_bytes()).json()["outcome"]
+
+    assert outcome["tag"] is None
+    assert outcome["new_tag"] == {"branch": "Evento", "name": "Formatura"}
+
+
+def test_none_of_these_is_an_answer_without_a_tag(make_client, app_dirs: Path) -> None:
+    setup_config(app_dirs)
+    client = make_client(model_replying(group_reply(NONE_OF_THESE, "Uma parede.")))
+
+    outcome = upload(client, image_bytes()).json()["outcome"]
+
+    assert outcome["kind"] == "suggestion"
+    assert outcome["tag"] is None
+    assert outcome["new_tag"] is None
 
 
 def test_the_preview_is_the_reduced_and_oriented_image(make_client, app_dirs: Path) -> None:
     setup_config(app_dirs)
-    client = make_client(model_replying(json.dumps({"tags": [NONE_OF_THESE], "descricao": ""})))
+    client = make_client(model_replying(group_reply(NONE_OF_THESE)))
 
     body = upload(client, image_bytes((400, 200), orientation=6)).json()
 
@@ -104,7 +175,7 @@ def test_a_model_failure_is_a_result_not_an_error(make_client, app_dirs: Path) -
     response = upload(client, image_bytes())
 
     assert response.status_code == 200
-    assert response.json()["classification"]["outcome"] == {
+    assert response.json()["outcome"] == {
         "kind": "failure",
         "reason": "erro HTTP 500",
         "raw_text": "quebrou",
@@ -115,22 +186,19 @@ def test_a_model_failure_is_a_result_not_an_error(make_client, app_dirs: Path) -
 def test_the_tag_list_is_read_again_on_every_call(make_client, app_dirs: Path) -> None:
     setup_config(app_dirs)
     seen: list[httpx.Request] = []
-    client = make_client(
-        model_replying(json.dumps({"tags": [NONE_OF_THESE], "descricao": ""}), seen)
-    )
+    client = make_client(model_replying(group_reply(NONE_OF_THESE), seen))
     upload(client, image_bytes())
 
     database = app_dirs / "banco" / "digikam4.db"
     with digikam_connection(database) as connection:
-        add_tag(connection, 5, 1, "Aniversário")
+        add_tag(connection, 6, 1, "Formatura")
     upload(client, image_bytes())
 
-    def enum_of(request: httpx.Request) -> list[str]:
-        schema = json.loads(request.content)["response_format"]["json_schema"]["schema"]
-        return schema["properties"]["tags"]["items"]["enum"]
+    def tags_of(request: httpx.Request) -> list[str]:
+        return schema_of(request)["properties"]["group_tag"]["enum"]
 
-    assert "Evento/Aniversário" not in enum_of(seen[0])
-    assert "Evento/Aniversário" in enum_of(seen[1])
+    assert "Evento/Formatura" not in tags_of(seen[0])
+    assert "Evento/Formatura" in tags_of(seen[1])
 
 
 def test_without_a_model_the_route_answers_400(make_client, app_dirs: Path) -> None:
@@ -181,7 +249,7 @@ def test_the_configured_timeout_reaches_the_model_call(
 
     monkeypatch.setattr(llm, "complete_text", spy)
     upload(
-        make_client(model_replying(json.dumps({"tags": [NONE_OF_THESE], "descricao": ""}))),
+        make_client(model_replying(group_reply(NONE_OF_THESE))),
         image_bytes(),
     )
 
@@ -191,7 +259,7 @@ def test_the_configured_timeout_reaches_the_model_call(
 def test_the_test_photo_resolves_the_loaded_model_on_the_spot(make_client, app_dirs: Path) -> None:
     setup_config(app_dirs, model="")
     seen: list[httpx.Request] = []
-    reply = json.dumps({"tags": ["Evento/Natal"], "descricao": "Uma ceia."})
+    reply = group_reply("Evento/Natal")
     handler = fake_model_server(
         lm_studio=[lm_studio_model("carregado", "loaded")],
         chat=model_replying(reply, seen),

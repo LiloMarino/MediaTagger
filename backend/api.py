@@ -1,23 +1,36 @@
 """Rotas da API, todas sob `/api`."""
 
+import io
 import sqlite3
+import tempfile
 import threading
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal, cast
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from pydantic_core import ErrorDetails
 
 from . import config as config_store
 from . import llm
 from .browse import BrowseError, BrowseKind, BrowseListing, list_directory
-from .config import DEFAULT_PROMPT, AppConfig, ConfigError
+from .classification.calendar import CalendarEntry, CalendarIndex
+from .classification.events_branch import deduce_events_branch
+from .classification.group_call import (
+    DEFAULT_OPTIONS,
+    GroupRequest,
+    ModelSettings,
+    NewTag,
+    TagChoices,
+    ask_group,
+)
+from .config import AppConfig, ConfigError
 from .diagnostics import DiagnosticsReport, run_diagnostics
 from .digikam.db import DigikamLibrary, collection_roots, read_library
 from .digikamrc import read_database_file
+from .inventory.photo import read_exif_date
 from .jobs import JobInfo, JobRunner, JobsOverview, PreviewChanged
 from .media import MediaError, jpeg_data_url, prepare_image
 from .state import StateDatabase
@@ -32,8 +45,6 @@ class ConfigResponse(BaseModel):
     saved: bool
     # As raízes da coleção do digiKam que se resolvem em pasta, quando a Biblioteca está vazia.
     library_options: list[str]
-    # O prompt de fábrica, para o botão que volta ao padrão.
-    default_prompt: str
 
 
 class ConfigPatch(BaseModel):
@@ -59,11 +70,25 @@ class HealthResponse(BaseModel):
     status: str
 
 
+class ClassifyTestAnswer(BaseModel):
+    """A resposta do modelo sobre a foto, como a de um grupo de uma mídia."""
+
+    kind: Literal["suggestion"]
+    # A tag da lista; nula em "nova" e em "nenhuma destas".
+    tag: str | None
+    new_tag: NewTag | None
+    description: str
+    # O calendário que o pedido levou: vazio sem data no EXIF da foto.
+    calendar: list[CalendarEntry]
+
+
 class ClassifyTestResponse(BaseModel):
     model: str
     # A imagem reduzida que o modelo viu, em data URL: o WebView2 não mostra HEIC.
     preview: str
-    classification: llm.Classification
+    # Duração da chamada ao modelo, incluindo a espera por ele.
+    seconds: float
+    outcome: Annotated[ClassifyTestAnswer | llm.Failure, Field(discriminator="kind")]
 
 
 def get_transport(request: Request) -> httpx.BaseTransport | None:
@@ -135,9 +160,7 @@ def with_library_suggestion(config: AppConfig, saved: bool) -> ConfigResponse:
     )
     if len(options) == 1:
         config.paths.library = options[0]
-    return ConfigResponse(
-        config=config, saved=saved, library_options=options, default_prompt=DEFAULT_PROMPT
-    )
+    return ConfigResponse(config=config, saved=saved, library_options=options)
 
 
 def effective_config() -> tuple[AppConfig, bool]:
@@ -293,24 +316,54 @@ def browse_path(
 def classify_test_photo(
     file: UploadFile, transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)]
 ) -> ClassifyTestResponse:
-    """Classifica a foto enviada com a configuração atual e a árvore de tags de agora."""
+    """Faz a pergunta do lote com a foto enviada como um grupo de uma mídia, com a configuração
+    atual, a árvore de tags de agora e o calendário da data do EXIF."""
     config = load_runnable_config()
-    library = read_library_or_400(config, with_items=False)
+    library = read_library_or_400(config, with_items=True)
+    data = file.file.read()
     try:
-        image_jpeg = prepare_image(file.file, config.model.max_side)
+        image_jpeg = prepare_image(io.BytesIO(data), config.model.max_side)
     except MediaError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+    taken_at = read_exif_date(io.BytesIO(data))
     model = resolve_model_or_400(config, transport)
 
-    classification = llm.classify_image(
-        config.model.base_url,
-        model=model.name,
-        prompt=config.model.prompt,
-        tag_paths=[tag.path for tag in library.suggestible_tags],
-        image_jpeg=image_jpeg,
-        timeout=config.model.timeout_seconds,
-        transport=transport,
-    )
+    branch = deduce_events_branch(config.classification.events_branch, library).effective
+    calendar = CalendarIndex.build(library.items, branch).for_span(taken_at, taken_at)
+    # A imagem já reduzida e na orientação certa vai para uma pasta temporária, de onde o mosaico
+    # a lê.
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "photo.jpg"
+        source.write_bytes(image_jpeg)
+        result = ask_group(
+            GroupRequest(sources=[source], starts_at=taken_at, ends_at=taken_at, calendar=calendar),
+            TagChoices(
+                [tag.path for tag in library.suggestible_tags],
+                [tag.path for tag in library.branch_tags],
+            ),
+            ModelSettings(
+                config.model.base_url,
+                model.name,
+                config.model.max_side,
+                config.model.timeout_seconds,
+            ),
+            DEFAULT_OPTIONS,
+            transport,
+        )
+    outcome: ClassifyTestAnswer | llm.Failure
+    if result.answer is None:
+        outcome = cast(llm.Failure, result.failure)
+    else:
+        outcome = ClassifyTestAnswer(
+            kind="suggestion",
+            tag=result.answer.tag,
+            new_tag=result.answer.new_tag,
+            description=result.answer.description,
+            calendar=calendar if DEFAULT_OPTIONS.use_calendar else [],
+        )
     return ClassifyTestResponse(
-        model=model.name, preview=jpeg_data_url(image_jpeg), classification=classification
+        model=model.name,
+        preview=jpeg_data_url(image_jpeg),
+        seconds=result.seconds,
+        outcome=outcome,
     )

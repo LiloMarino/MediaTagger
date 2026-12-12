@@ -226,7 +226,8 @@ export interface paths {
         put?: never;
         /**
          * Classify Test Photo
-         * @description Classifica a foto enviada com a configuração atual e a árvore de tags de agora.
+         * @description Faz a pergunta do lote com a foto enviada como um grupo de uma mídia, com a configuração
+         *     atual, a árvore de tags de agora e o calendário da data do EXIF.
          */
         post: operations["classify_test_photo"];
         delete?: never;
@@ -287,7 +288,7 @@ export interface paths {
         put?: never;
         /**
          * Resume Evaluation Run
-         * @description Continua a rodada só com o que falta, com o modelo e o prompt que ela guardou.
+         * @description Continua a rodada só com o que falta, com o modelo e os parâmetros que ela guardou.
          */
         post: operations["resume_evaluation_run"];
         delete?: never;
@@ -428,7 +429,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/classification/events": {
+    "/api/classification/events-branch": {
         parameters: {
             query?: never;
             header?: never;
@@ -436,30 +437,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Classification Events
-         * @description Os eventos achados pelo tempo e o tipo que o modelo sugeriu para cada um.
+         * Get Events Branch
+         * @description O ramo da árvore do digiKam que organiza os eventos, deduzido das mídias da Biblioteca.
          */
-        get: operations["get_classification_events"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/events/{event_id}/mosaic": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Event Mosaic
-         * @description O mosaico de miniaturas que o modelo vê do evento, montado na hora.
-         */
-        get: operations["get_event_mosaic"];
+        get: operations["get_events_branch"];
         put?: never;
         post?: never;
         delete?: never;
@@ -514,7 +495,7 @@ export interface paths {
         };
         /**
          * List Review Groups
-         * @description Os grupos da revisão com as contagens e o cabeçalho do evento; as fotos vêm por página.
+         * @description Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página.
          */
         get: operations["list_review_groups"];
         put?: never;
@@ -620,27 +601,6 @@ export interface paths {
          * @description Troca, acrescenta ou tira tags das fotos; cada tag precisa existir na árvore do digiKam.
          */
         post: operations["change_photo_tags"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/review/events/{event_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Review Event
-         * @description A decisão sobre o evento: aprovar a sugestão, escolher ou digitar o tipo, "sem evento" ou
-         *     voltar para "a revisar".
-         */
-        post: operations["review_event"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1261,7 +1221,6 @@ export interface components {
             duplicates: components["schemas"]["DuplicatesConfig"];
             cleanup: components["schemas"]["CleanupConfig"];
             classification: components["schemas"]["ClassificationConfig"];
-            events: components["schemas"]["EventsConfig"];
         };
         /** ApplyCheck */
         ApplyCheck: {
@@ -1299,6 +1258,12 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
+        /** ApproveRequest */
+        ApproveRequest: {
+            target: components["schemas"]["ReviewTarget"];
+            /** New Tag Name */
+            new_tag_name?: string | null;
+        };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
             /**
@@ -1306,6 +1271,20 @@ export interface components {
              * Format: binary
              */
             file: string;
+        };
+        /**
+         * BranchScore
+         * @description Um ramo de primeiro nível e quão concentradas estão as mídias das tags dele.
+         */
+        BranchScore: {
+            /** Branch */
+            branch: string;
+            /** Tags */
+            tags: number;
+            /** Media */
+            media: number;
+            /** Media Per Day */
+            media_per_day: number;
         };
         /** BrowseEntry */
         BrowseEntry: {
@@ -1325,6 +1304,18 @@ export interface components {
             /** Entries */
             entries: components["schemas"]["BrowseEntry"][];
         };
+        /**
+         * CalendarEntry
+         * @description Uma tag de evento que a Biblioteca deu a mídias perto deste dia, em outros anos.
+         */
+        CalendarEntry: {
+            /** Tag */
+            tag: string;
+            /** Media */
+            media: number;
+            /** Years */
+            years: number[];
+        };
         /** ChangeReferenceRequest */
         ChangeReferenceRequest: {
             /** Item Id */
@@ -1341,26 +1332,23 @@ export interface components {
             /** Tags */
             tags: string[];
         };
-        /** Classification */
-        Classification: {
-            /** Seconds */
-            seconds: number;
-            /** Outcome */
-            outcome: components["schemas"]["Suggestion"] | components["schemas"]["Failure"];
-        };
         /**
          * ClassificationConfig
-         * @description Os dois limites opcionais do lote; o último valor usado fica salvo.
+         * @description Os dois limites opcionais do lote, que ficam salvos com o último valor usado, e o ramo de
+         *     eventos que quem usa confirmou no primeiro uso.
          */
         ClassificationConfig: {
             /** Max Items */
             max_items: number | null;
             /** Stop At */
             stop_at: string | null;
+            /** Events Branch */
+            events_branch: string | null;
         };
         /**
          * ClassificationSummary
-         * @description As fotos que o lote considera, e o que cada uma tem agora.
+         * @description As fotos que o lote considera e o que cada uma tem agora; as contagens são de mídias, e os
+         *     grupos têm as próprias.
          */
         ClassificationSummary: {
             /** Eligible */
@@ -1369,15 +1357,39 @@ export interface components {
             waiting: number;
             /** Suggestion */
             suggestion: number;
+            /** New Tag */
+            new_tag: number;
             /** None Of These */
             none_of_these: number;
             /** Failed */
             failed: number;
+            /** Groups */
+            groups: number;
+            /** Groups Waiting */
+            groups_waiting: number;
             /** Pending Duplicates */
             pending_duplicates: number;
             /** Pending Cleanup */
             pending_cleanup: number;
             last_job: components["schemas"]["JobInfo"] | null;
+        };
+        /**
+         * ClassifyTestAnswer
+         * @description A resposta do modelo sobre a foto, como a de um grupo de uma mídia.
+         */
+        ClassifyTestAnswer: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "suggestion";
+            /** Tag */
+            tag: string | null;
+            new_tag: components["schemas"]["NewTag"] | null;
+            /** Description */
+            description: string;
+            /** Calendar */
+            calendar: components["schemas"]["CalendarEntry"][];
         };
         /** ClassifyTestResponse */
         ClassifyTestResponse: {
@@ -1385,7 +1397,10 @@ export interface components {
             model: string;
             /** Preview */
             preview: string;
-            classification: components["schemas"]["Classification"];
+            /** Seconds */
+            seconds: number;
+            /** Outcome */
+            outcome: components["schemas"]["ClassifyTestAnswer"] | components["schemas"]["Failure"];
         };
         /** CleanupConfig */
         CleanupConfig: {
@@ -1510,8 +1525,6 @@ export interface components {
             saved: boolean;
             /** Library Options */
             library_options: string[];
-            /** Default Prompt */
-            default_prompt: string;
         };
         /** DiagnosticCheck */
         DiagnosticCheck: {
@@ -1665,84 +1678,21 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
-        /** EventInfo */
-        EventInfo: {
-            /** Id */
-            id: number;
-            /**
-             * Starts At
-             * Format: date-time
-             */
-            starts_at: string;
-            /**
-             * Ends At
-             * Format: date-time
-             */
-            ends_at: string;
-            /** Photo Count */
-            photo_count: number;
-            /** Status */
-            status: ("suggestion" | "failure") | null;
-            /** Event Type */
-            event_type: string | null;
-            /** Is New */
-            is_new: boolean;
-            /** Suggested Name */
-            suggested_name: string | null;
-            /** Failure Reason */
-            failure_reason: string | null;
-        };
-        /** EventReviewRequest */
-        EventReviewRequest: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "approve_suggestion" | "set_type" | "no_event" | "revert";
-            /** Name */
-            name?: string | null;
-        };
         /**
-         * EventsConfig
-         * @description Como as fotos viram eventos e de onde vêm os tipos de evento que o modelo sugere.
+         * EventsBranchInfo
+         * @description O ramo de eventos: o confirmado por quem usa, o deduzido da Biblioteca e o que vale.
          */
-        EventsConfig: {
-            /** Branch */
-            branch: string | null;
-            /**
-             * Gap Hours
-             * @default 3
-             */
-            gap_hours: number;
-            /**
-             * Min Photos
-             * @default 5
-             */
-            min_photos: number;
-        };
-        /**
-         * EventsOverview
-         * @description Os eventos da última rodada de agrupamento e o que o modelo respondeu para cada um.
-         */
-        EventsOverview: {
-            /** Events */
-            events: number;
-            /** Waiting */
-            waiting: number;
-            /** Listed Type */
-            listed_type: number;
-            /** New Type */
-            new_type: number;
-            /** Failed */
-            failed: number;
-            /** Eligible Photos */
-            eligible_photos: number;
-            /** Photos In Events */
-            photos_in_events: number;
-            /** Standalone Photos */
-            standalone_photos: number;
-            /** Items */
-            items: components["schemas"]["EventInfo"][];
+        EventsBranchInfo: {
+            /** Confirmed */
+            confirmed: string | null;
+            /** Deduced */
+            deduced: string | null;
+            /** Effective */
+            effective: string | null;
+            /** Candidates */
+            candidates: components["schemas"]["BranchScore"][];
+            /** Branches */
+            branches: string[];
         };
         /** Failure */
         Failure: {
@@ -1817,6 +1767,8 @@ export interface components {
             answered: number;
             /** Suggestion */
             suggestion: number;
+            /** New Tag */
+            new_tag: number;
             /** None Of These */
             none_of_these: number;
             /** Failed */
@@ -1885,20 +1837,18 @@ export interface components {
             match: ("identical" | "similar") | null;
         };
         /**
-         * Groups
-         * @description Os quatro grupos do grupo principal: cada foto com resposta válida cai em exatamente um.
+         * GroupOutcomes
+         * @description Como o modelo respondeu os grupos que ele respondeu.
          */
-        Groups: {
+        GroupOutcomes: {
             /** Total */
             total: number;
-            /** Wrong Tag */
-            wrong_tag: number;
+            /** Tag */
+            tag: number;
+            /** New Tag */
+            new_tag: number;
             /** None Of These */
             none_of_these: number;
-            /** Incomplete */
-            incomplete: number;
-            /** Correct */
-            correct: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1918,13 +1868,6 @@ export interface components {
             videos: number;
             /** Others */
             others: number;
-        };
-        /** InventedTag */
-        InventedTag: {
-            /** Tag */
-            tag: string;
-            /** Count */
-            count: number;
         };
         /** InventoryItemInfo */
         InventoryItemInfo: {
@@ -2119,11 +2062,6 @@ export interface components {
              */
             max_side: number;
             /**
-             * Prompt
-             * @default Você rotula as fotos de um acervo pessoal. Escolha de 1 a 3 tags da lista abaixo que descrevem o que a foto mostra. Se nenhuma tag da lista serve, responda só "nenhuma destas". No campo "descricao", escreva uma frase curta, em português, que descreve a foto.
-             */
-            prompt: string;
-            /**
              * Timeout Seconds
              * @default 300
              */
@@ -2156,6 +2094,13 @@ export interface components {
             destination: string;
             /** Same Content */
             same_content: boolean;
+        };
+        /** NewTag */
+        NewTag: {
+            /** Branch */
+            branch: string;
+            /** Name */
+            name: string;
         };
         /** OperationInfo */
         OperationInfo: {
@@ -2192,27 +2137,26 @@ export interface components {
             library: string;
         };
         /**
-         * PeopleOnly
-         * @description Fotos sem tag fora de pessoa: o certo é o modelo dizer "nenhuma destas".
+         * Rate
+         * @description Acertos de um total de mídias: o percentual só se lê junto com o tamanho da amostra.
          */
-        PeopleOnly: {
+        Rate: {
+            /** Hits */
+            hits: number;
             /** Total */
             total: number;
-            /** None Of These */
-            none_of_these: number;
-            /** Invented */
-            invented: components["schemas"]["InventedTag"][];
         };
         /** Report */
         Report: {
-            groups: components["schemas"]["Groups"];
+            accuracy: components["schemas"]["Rate"];
+            ceiling: components["schemas"]["Rate"];
+            groups: components["schemas"]["GroupOutcomes"];
+            /** Calls */
+            calls: number;
             /** Tags */
             tags: components["schemas"]["TagStat"][];
-            people_only: components["schemas"]["PeopleOnly"];
             failures: components["schemas"]["Failures"];
             timing: components["schemas"]["Timing"];
-            /** Missing */
-            missing: number;
             /** Pending */
             pending: number;
         };
@@ -2257,66 +2201,35 @@ export interface components {
             changed: number;
             /** Skipped */
             skipped: number;
-            /**
-             * Event Approved
-             * @default false
-             */
-            event_approved: boolean;
         };
         /**
-         * ReviewEvent
-         * @description O cabeçalho do grupo de um evento: o período, o que o modelo respondeu e a decisão.
+         * ReviewGroup
+         * @description Um grupo pelo tempo: o que o modelo respondeu sobre ele e quantas fotos estão em cada
+         *     estado.
          */
-        ReviewEvent: {
-            /** Id */
-            id: number;
-            /**
-             * Starts At
-             * Format: date-time
-             */
-            starts_at: string;
-            /**
-             * Ends At
-             * Format: date-time
-             */
-            ends_at: string;
-            /** Photo Count */
-            photo_count: number;
-            /** Status */
-            status: ("suggestion" | "failure") | null;
-            /** Event Type */
-            event_type: string | null;
-            /** Is New */
-            is_new: boolean;
-            /** Suggested Name */
-            suggested_name: string | null;
-            /** Failure Reason */
-            failure_reason: string | null;
-            decision: components["schemas"]["ReviewEventDecision"] | null;
-        };
-        /** ReviewEventDecision */
-        ReviewEventDecision: {
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "approved" | "no_event";
-            /** Tag Path */
-            tag_path: string | null;
-            /** Is New */
-            is_new: boolean;
-        };
-        /** ReviewGroup */
         ReviewGroup: {
             /** Key */
             key: string;
+            /** Id */
+            id: number;
+            /** Starts At */
+            starts_at: string | null;
+            /** Ends At */
+            ends_at: string | null;
             /**
-             * Kind
+             * Outcome
              * @enum {string}
              */
-            kind: "event" | "tag" | "none_of_these" | "failure";
+            outcome: "tag" | "new" | "none_of_these" | "failure";
             /** Tag */
             tag: string | null;
+            new_tag: components["schemas"]["ReviewNewTag"] | null;
+            /** Description */
+            description: string | null;
+            /** Failure Reason */
+            failure_reason: string | null;
+            /** Calendar */
+            calendar: components["schemas"]["CalendarEntry"][];
             /** To Review */
             to_review: number;
             /** Edited */
@@ -2325,7 +2238,6 @@ export interface components {
             approved: number;
             /** Rejected */
             rejected: number;
-            event: components["schemas"]["ReviewEvent"] | null;
             /** Total */
             readonly total: number;
         };
@@ -2333,6 +2245,16 @@ export interface components {
         ReviewGroups: {
             /** Groups */
             groups: components["schemas"]["ReviewGroup"][];
+        };
+        /**
+         * ReviewNewTag
+         * @description A tag nova que o modelo propõe: o ramo e o nome sugerido.
+         */
+        ReviewNewTag: {
+            /** Branch */
+            branch: string;
+            /** Name */
+            name: string;
         };
         /** ReviewPhoto */
         ReviewPhoto: {
@@ -2349,9 +2271,11 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "suggestion" | "none_of_these" | "failure";
+            status: "tag" | "new" | "none_of_these" | "failure";
             /** Failure Reason */
             failure_reason: string | null;
+            /** Content Tag */
+            content_tag: string | null;
             /** Suggested Tags */
             suggested_tags: string[];
             /** Tags */
@@ -2416,14 +2340,18 @@ export interface components {
             base_url: string;
             /** Model */
             model: string;
-            /** Prompt */
-            prompt: string;
             /** Max Side */
             max_side: number;
             /** Requested Size */
             requested_size: number;
             /** Seed */
             seed: number;
+            /** Mosaic Size */
+            mosaic_size: number;
+            /** Use Calendar */
+            use_calendar: boolean;
+            /** Events Branch */
+            events_branch: string | null;
             /**
              * Status
              * @enum {string}
@@ -2433,10 +2361,12 @@ export interface components {
             processed: number;
             /** Total */
             total: number;
-            /** Correct */
-            correct: number;
+            /** Hits */
+            hits: number;
             /** Counted */
             counted: number;
+            /** Ceiling Hits */
+            ceiling_hits: number;
         };
         /** RunReport */
         RunReport: {
@@ -2520,18 +2450,17 @@ export interface components {
              * @default 200
              */
             sample_size: number;
-        };
-        /** Suggestion */
-        Suggestion: {
             /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
+             * Mosaic Size
+             * @default 9
+             * @enum {integer}
              */
-            kind: "suggestion";
-            /** Tags */
-            tags: string[];
-            /** Description */
-            description: string;
+            mosaic_size: 4 | 9;
+            /**
+             * Use Calendar
+             * @default true
+             */
+            use_calendar: boolean;
         };
         /** TagStat */
         TagStat: {
@@ -2539,17 +2468,19 @@ export interface components {
             tag: string;
             /** With Tag */
             with_tag: number;
-            /** Said */
-            said: number;
+            /** Given */
+            given: number;
             /** Hits */
             hits: number;
         };
         /** Timing */
         Timing: {
-            /** Answered */
-            answered: number;
-            /** Mean Seconds */
-            mean_seconds: number | null;
+            /** Answered Groups */
+            answered_groups: number;
+            /** Media */
+            media: number;
+            /** Seconds Per Media */
+            seconds_per_media: number | null;
             /** Inbox Photos */
             inbox_photos: number | null;
             /** Projected Hours */
@@ -3270,7 +3201,7 @@ export interface operations {
             };
         };
     };
-    get_classification_events: {
+    get_events_branch: {
         parameters: {
             query?: never;
             header?: never;
@@ -3285,36 +3216,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EventsOverview"];
-                };
-            };
-        };
-    };
-    get_event_mosaic: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                event_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["EventsBranchInfo"];
                 };
             };
         };
@@ -3433,7 +3335,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ActionRequest"];
+                "application/json": components["schemas"]["ApproveRequest"];
             };
         };
         responses: {
@@ -3543,41 +3445,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewActionResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    review_event: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                event_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EventReviewRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewEvent"];
                 };
             };
             /** @description Validation Error */

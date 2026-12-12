@@ -2,7 +2,6 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +10,7 @@ from backend.apply import service
 from backend.config import load_config, save_config
 from backend.inventory.models import InventoryItem
 from backend.trash.service import trash_dir
-from helpers import ORIGIN, add_album, add_image, add_root, digikam_connection, image_bytes
+from helpers import ORIGIN, add_album, add_image, digikam_connection, image_bytes
 from test_apply import (
     PREVIEW,
     RUNS,
@@ -71,11 +70,9 @@ def apply_now(client: TestClient) -> dict[str, Any]:
 
 
 def register_library(review: Review) -> None:
-    """A Biblioteca como raiz do digiKam, com a pasta de cada ano como álbum."""
-    base = Path(load_config().paths.library)
+    """A pasta de 2024 como álbum da Biblioteca, que já é a raiz do digiKam da entrada sintética."""
     with digikam_connection(review.inbox.digikam) as connection:
-        add_root(connection, 1, f"volumeid:?path={quote(base.as_posix(), safe='/:')}", "")
-        add_album(connection, 1, 1, "/2024")
+        add_album(connection, 2, 1, "/2024")
 
 
 def item_missing(review: Review, item: int) -> bool:
@@ -159,7 +156,7 @@ def test_the_same_content_collision_counts_because_the_copy_goes_to_the_trash(
 def test_an_approved_media_without_a_date_is_counted_and_stays(
     client: TestClient, review: Review
 ) -> None:
-    undated = review.photo("sem-data.jpg")
+    undated = review.photo("sem-data.jpg", undated=True)
     review.act("approve", review.ids(undated))
     approved(review, "a.jpg", [])
 
@@ -438,9 +435,9 @@ def test_the_check_tells_what_digikam_has_what_it_lacks_and_which_tags_are_missi
     rejected(review, "r.jpg")
     apply_now(client)
     with digikam_connection(review.inbox.digikam) as connection:
-        add_image(connection, 1, 1, "ok.jpg", 4)
-        add_image(connection, 2, 1, "sem-tag.jpg", 4)
-        add_image(connection, 3, 1, "CAIXA.JPG")
+        add_image(connection, 1, 2, "ok.jpg", 4)
+        add_image(connection, 2, 2, "sem-tag.jpg", 4)
+        add_image(connection, 3, 2, "CAIXA.JPG")
 
     response = client.get(CHECK)
 

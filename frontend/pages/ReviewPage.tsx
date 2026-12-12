@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { ReviewGroupCard } from '@/features/review/ReviewGroupCard'
-import { useConfig } from '@/shared/api/config'
 import { type ReviewFilter, useReviewGroups, useReviewSummary } from '@/shared/api/review'
 import { CountRow } from '@/shared/components/CountRow'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
@@ -15,7 +14,10 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { formatCount } from '@/shared/lib/format'
+import { formatCount, formatProportion } from '@/shared/lib/format'
+
+// Os grupos vêm todos de uma vez, sem as mídias; a tela mostra uma página deles e abre mais a pedido.
+const GROUPS_PER_PAGE = 25
 
 const FILTERS: { value: ReviewFilter; label: string; empty: string }[] = [
   { value: 'pending', label: 'A revisar', empty: 'Nada a revisar agora.' },
@@ -25,10 +27,9 @@ const FILTERS: { value: ReviewFilter; label: string; empty: string }[] = [
 
 export function ReviewPage() {
   const [filter, setFilter] = useState<ReviewFilter>('pending')
-  const { data: config } = useConfig()
+  const [visibleGroups, setVisibleGroups] = useState(GROUPS_PER_PAGE)
   const { data: summary, error: summaryError } = useReviewSummary()
   const { data: groups, error: groupsError } = useReviewGroups(filter)
-  const branch = config?.config.events.branch?.trim() || null
 
   return (
     <div className="flex flex-col gap-4">
@@ -36,8 +37,9 @@ export function ReviewPage() {
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-xl font-semibold">Revisão</h1>
         <p className="text-sm text-muted-foreground">
-          Confira o que o modelo sugeriu, grupo a grupo: aprove, troque as tags ou rejeite. A
-          decisão fica guardada como rascunho; nenhum arquivo é movido.
+          Confira o que o modelo respondeu, grupo a grupo (as mídias feitas perto uma da outra):
+          aprove o grupo, troque as tags ou rejeite. A decisão fica guardada como rascunho; nenhum
+          arquivo é movido.
         </p>
       </div>
 
@@ -122,7 +124,10 @@ export function ReviewPage() {
             key={option.value}
             variant={filter === option.value ? 'secondary' : 'ghost'}
             aria-pressed={filter === option.value}
-            onClick={() => setFilter(option.value)}
+            onClick={() => {
+              setFilter(option.value)
+              setVisibleGroups(GROUPS_PER_PAGE)
+            }}
           >
             {option.label}
           </Button>
@@ -142,15 +147,28 @@ export function ReviewPage() {
           {FILTERS.find((option) => option.value === filter)?.empty}
         </p>
       )}
-      {groups?.groups.map((group, index) => (
+      {groups?.groups.slice(0, visibleGroups).map((group, index) => (
         <ReviewGroupCard
           key={`${filter}:${group.key}`}
           group={group}
           filter={filter}
-          branch={branch}
           defaultOpen={index === 0}
         />
       ))}
+      {groups && groups.groups.length > visibleGroups && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span>
+            Mostrando {formatProportion(visibleGroups, groups.groups.length)} dos grupos deste
+            filtro.
+          </span>
+          <Button
+            variant="outline"
+            onClick={() => setVisibleGroups(visibleGroups + GROUPS_PER_PAGE)}
+          >
+            Mostrar mais grupos
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

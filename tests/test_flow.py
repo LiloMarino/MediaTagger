@@ -36,6 +36,7 @@ def test_the_flow_of_an_empty_app_is_all_zeros(client: TestClient) -> None:
         "eligible": 0,
         "answered": 0,
         "suggestion": 0,
+        "new_tag": 0,
         "none_of_these": 0,
         "failed": 0,
         "to_review": 0,
@@ -99,7 +100,9 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     assert flow["duplicates_exact"] == 1
     assert flow["duplicates_perceptual"] == 0
     assert flow["eligible"] == classification["eligible"]
-    assert flow["answered"] == classification["suggestion"] + classification["none_of_these"]
+    assert flow["answered"] == (
+        classification["suggestion"] + classification["new_tag"] + classification["none_of_these"]
+    )
     assert flow["failed"] == classification["failed"]
     assert flow["review_answered"] == reviewed["answered"]
     assert (flow["approved"], flow["rejected"]) == (reviewed["approved"], reviewed["rejected"])

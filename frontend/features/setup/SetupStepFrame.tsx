@@ -48,7 +48,7 @@ export function SetupStepFrame({
     <div className="flex flex-col gap-6">
       {/* Onde se está */}
       <nav aria-label="Passos do assistente">
-        <ol className="grid grid-cols-4 gap-2">
+        <ol className="grid grid-cols-5 gap-2">
           {SETUP_STEPS.map((item, position) => (
             <li
               key={item.path}

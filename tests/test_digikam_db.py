@@ -167,19 +167,41 @@ def tagged_database(tmp_path: Path) -> Path:
     return database
 
 
-def test_suggestible_tags_keep_the_middle_nodes_and_drop_internal_and_people(
+def test_suggestible_tags_are_the_leaves_and_drop_internal_and_people(
     tagged_database: Path,
 ) -> None:
     library = library_of(tagged_database)
 
     assert [tag.path for tag in library.suggestible_tags] == [
-        "Evento",
         "Evento/Natal",
-        "Misto",
         "Misto/Lugar",
         "Vazia",
     ]
     assert len(library.tags) == 16
+
+
+def test_a_parent_with_no_direct_use_leaves_the_list_and_one_with_direct_use_stays(
+    tmp_path: Path,
+) -> None:
+    database = create_digikam_db(tmp_path / "digikam4.db")
+    with digikam_connection(database) as connection:
+        add_tag(connection, 1, 0, "Evento")
+        add_tag(connection, 2, 1, "Natal")
+        add_tag(connection, 3, 0, "Lugar")
+        add_tag(connection, 4, 3, "Praia")
+        add_root(connection, 1, "volumeid:?uuid=1a2b3c4d", "/Fotos/Biblioteca")
+        add_album(connection, 1, 1, "/")
+        # Lugar recebe uma mídia direto; Evento só tem mídia nos filhos.
+        add_image(connection, 1, 1, "a.jpg", 3)
+        add_image(connection, 2, 1, "b.jpg", 2)
+        # A mídia fora da coleção (status diferente de 1) não conta como uso.
+        add_image(connection, 3, 1, "c.jpg", 1, status=4)
+
+    library = library_of(database)
+    suggestible = {tag.path: tag.usage for tag in library.suggestible_tags}
+
+    assert suggestible == {"Evento/Natal": 1, "Lugar": 1, "Lugar/Praia": 0}
+    assert {tag.path for tag in library.branch_tags} == {"Evento", "Lugar"}
 
 
 def test_internal_branch_is_dropped_with_its_descendants(tagged_database: Path) -> None:
@@ -202,7 +224,7 @@ def test_the_root_of_the_people_branch_has_no_property_and_leaves_by_its_descend
 
 def test_a_node_with_person_and_non_person_children_stays(tagged_database: Path) -> None:
     paths = {tag.path for tag in library_of(tagged_database).suggestible_tags}
-    assert {"Misto", "Misto/Lugar"} <= paths
+    assert "Misto/Lugar" in paths
     assert "Misto/Eva" not in paths
 
 

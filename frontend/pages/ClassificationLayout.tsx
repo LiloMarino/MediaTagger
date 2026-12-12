@@ -32,11 +32,12 @@ export function ClassificationLayout() {
       <div className="flex flex-col gap-1">
         <h1 className="font-heading text-xl font-semibold">Classificação</h1>
         <p className="text-sm text-muted-foreground">
-          O modelo de visão responde a cada foto do inventário que ainda não tem resposta.
+          O modelo de visão responde a cada grupo de mídias do inventário que ainda não tem
+          resposta.
         </p>
       </div>
 
-      {/* Configuração do modelo e dos eventos */}
+      {/* Configuração do modelo e do ramo dos eventos */}
       {error && (
         <Alert variant="destructive">
           <AlertTitle>Não foi possível ler a configuração</AlertTitle>

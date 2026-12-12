@@ -9,7 +9,6 @@ from backend.config import (
     ClassificationConfig,
     DigikamConfig,
     DuplicatesConfig,
-    EventsConfig,
     ModelConfig,
     PathsConfig,
 )
@@ -27,7 +26,6 @@ def test_get_config_first_time_prefills_the_database_from_digikamrc(client, app_
     assert body["config"]["model"]["base_url"] == "http://localhost:1234/v1"
     assert body["config"]["model"]["max_side"] == 1024
     assert body["config"]["model"]["timeout_seconds"] == 300
-    assert body["config"]["model"]["prompt"] == body["default_prompt"]
     assert body["config"]["duplicates"]["phash_limit"] == config.DEFAULT_PHASH_LIMIT
     assert not config.config_exists()
 
@@ -47,9 +45,10 @@ def test_patch_config_saves_only_the_changed_key_and_keeps_the_others(client) ->
         AppConfig(
             digikam=DigikamConfig(database="C:/Fotos/Banco/digikam4.db"),
             paths=PathsConfig(inbox="C:/Fotos/Entrada", library="C:/Fotos/Biblioteca"),
-            model=ModelConfig(name="um-modelo", prompt="Escolha as tags."),
-            classification=ClassificationConfig(max_items=50, stop_at="06:00"),
-            events=EventsConfig(branch="Evento", gap_hours=2.5, min_photos=8),
+            model=ModelConfig(name="um-modelo"),
+            classification=ClassificationConfig(
+                max_items=50, stop_at="06:00", events_branch="Evento"
+            ),
         )
     )
     before = config.load_config()
@@ -105,7 +104,6 @@ def test_patch_config_keeps_the_library_options_in_the_answer(client, app_dirs: 
         ("duplicates.phash_limit", None, "Informe um número."),
         ("duplicates.phash_limit", 1.5, "Informe um número inteiro."),
         ("model.max_side", 10, "O valor mínimo é 64."),
-        ("events.gap_hours", 0, "O valor precisa ser maior que 0."),
         ("classification.stop_at", "25:00", "Informe o horário no formato HH:MM."),
     ],
 )
@@ -323,8 +321,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "start_classification",
         "get_classification_summary",
         "list_classification_failures",
-        "get_classification_events",
-        "get_event_mosaic",
+        "get_events_branch",
         "list_library_tags",
         "preview_move_duplicates",
         "move_duplicates",
@@ -360,7 +357,6 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "reject_photos",
         "revert_photos",
         "change_photo_tags",
-        "review_event",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

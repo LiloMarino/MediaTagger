@@ -1,4 +1,4 @@
-"""Tabela da classificação em lote: a resposta do modelo para cada foto do inventário."""
+"""Tabelas da classificação em lote: os grupos pelo tempo e a resposta do modelo para cada um."""
 
 from datetime import datetime
 from typing import Literal
@@ -8,66 +8,56 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..state import Base, UtcDateTime
 
-# `suggestion`: o modelo escolheu tags; `none_of_these`: nenhuma da lista serve; `failure`: a
-# resposta não valeu ou a foto não abriu.
-ResultStatus = Literal["suggestion", "none_of_these", "failure"]
-
-# `suggestion`: o modelo escolheu um tipo da lista ou propôs um novo; `failure`: a resposta não
-# valeu ou o evento não tinha miniatura. Sem pergunta feita, o status é nulo.
-EventStatus = Literal["suggestion", "failure"]
+# O que o modelo respondeu para o grupo: `tag` (uma tag da lista), `new` (uma tag nova num ramo,
+# ainda sem nome definitivo), `none_of_these` (nenhuma serve) ou `failure` (a resposta não valeu ou
+# nenhuma imagem do grupo abriu). Sem pergunta feita, o desfecho é nulo.
+GroupOutcome = Literal["tag", "new", "none_of_these", "failure"]
 
 
-class ClassificationResult(Base):
-    """A resposta guardada de uma foto. Ela vale enquanto o hash de conteúdo do item for o de
-    quando foi classificada; se o conteúdo muda, a foto volta à fila e a linha é refeita."""
-
-    __tablename__ = "classification_result"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    item_id: Mapped[int] = mapped_column(ForeignKey("inventory_item.id"), unique=True)
-    content_hash: Mapped[str]
-    status: Mapped[str]
-    # Caminhos exatos da árvore do digiKam; vazio em `none_of_these` e em `failure`.
-    suggested_tags: Mapped[list[str]] = mapped_column(JSON)
-    description: Mapped[str | None]
-    failure_reason: Mapped[str | None]
-    # O que o servidor devolveu, quando houve resposta.
-    raw_text: Mapped[str | None]
-    model: Mapped[str]
-    classified_at: Mapped[datetime] = mapped_column(UtcDateTime)
-
-
-class Event(Base):
-    """Um grupo de fotos seguidas no tempo e a resposta do modelo sobre o tipo dele. A assinatura
+class ClassificationGroup(Base):
+    """Um grupo de mídias seguidas no tempo e a resposta do modelo sobre ele. A assinatura
     identifica os membros e o conteúdo de cada um: com a mesma assinatura, a resposta vale."""
 
-    __tablename__ = "event"
+    __tablename__ = "classification_group"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     signature: Mapped[str] = mapped_column(unique=True)
-    # A data da primeira e da última foto, como o `taken_at` dos itens: hora da câmera, sem fuso.
-    starts_at: Mapped[datetime] = mapped_column(DateTime)
-    ends_at: Mapped[datetime] = mapped_column(DateTime)
-    photo_count: Mapped[int]
-    status: Mapped[str | None]
-    # O nome de um filho do ramo de eventos; nulo no tipo novo e sem resposta.
-    event_type: Mapped[str | None]
-    is_new: Mapped[bool]
-    # O nome que o modelo sugere para o tipo novo.
-    suggested_name: Mapped[str | None]
+    # A data da primeira e da última mídia, como o `taken_at` dos itens: hora da câmera, sem fuso.
+    # Nulas na mídia sem data, que forma um grupo de uma.
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    media_count: Mapped[int]
+    outcome: Mapped[str | None]
+    # O caminho exato da tag, quando o desfecho é `tag`.
+    tag: Mapped[str | None]
+    # O ramo (caminho da tag) e o nome que o modelo propõe, quando o desfecho é `new`.
+    new_branch: Mapped[str | None]
+    new_name: Mapped[str | None]
+    description: Mapped[str | None]
     failure_reason: Mapped[str | None]
-    # O que o servidor devolveu, quando houve resposta.
+    # O que o servidor devolveu, quando houve resposta que não valeu.
     raw_text: Mapped[str | None]
     model: Mapped[str | None]
+    # Quantas chamadas o grupo custou.
+    calls: Mapped[int | None]
+    # O calendário que foi no pedido: uma lista de `{tag, media, years}`.
+    calendar: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
     # Nulo enquanto o modelo não foi perguntado.
     answered_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 
-class EventMember(Base):
-    """A foto de um evento; cada foto está em um evento só."""
+class GroupMember(Base):
+    """A mídia de um grupo; cada mídia está em um grupo só."""
 
-    __tablename__ = "event_member"
+    __tablename__ = "classification_group_member"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"))
+    group_id: Mapped[int] = mapped_column(ForeignKey("classification_group.id"), index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("inventory_item.id"), unique=True)
+    # O conteúdo da mídia quando o grupo foi montado: mudou, a linha deixa de valer.
+    content_hash: Mapped[str]
+    # A tag do que a mídia mostra, quando ela destoa do grupo.
+    content_tag: Mapped[str | None]
+    # As tags que a mídia recebe da resposta: a do grupo (quando é uma tag da lista) e a de
+    # conteúdo. Vazia sem resposta e nos desfechos sem tag.
+    suggested_tags: Mapped[list[str]] = mapped_column(JSON)

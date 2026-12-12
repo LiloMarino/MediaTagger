@@ -11,8 +11,10 @@ import {
   useReviewAction,
   useReviewPhotos,
 } from '@/shared/api/review'
+import { CalendarNote } from '@/shared/components/CalendarNote'
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
+import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import {
   Card,
@@ -27,14 +29,13 @@ import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { formatCount, formatDateTimeShort, formatProportion } from '@/shared/lib/format'
 
-import { EventHeader } from './EventHeader'
+import { NewTagNameDialog } from './NewTagNameDialog'
 import { PhotoGrid } from './PhotoGrid'
 import { TagsDialog } from './TagsDialog'
 
 type ReviewGroupCardProps = {
   group: ReviewGroup
   filter: ReviewFilter
-  branch: string | null
   defaultOpen: boolean
 }
 
@@ -49,25 +50,40 @@ const TAG_ACTIONS: { mode: TagMode; label: string }[] = [
   { mode: 'remove', label: 'Tirar tag' },
 ]
 
-function groupTitle(group: ReviewGroup) {
-  if (group.event) return `Evento de ${formatDateTimeShort(group.event.starts_at)}`
-  if (group.kind === 'none_of_these') return 'Nenhuma destas'
-  if (group.kind === 'failure') return 'Falhas'
-  return group.tag ?? ''
+const TIME = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
+
+// "10/12/2026 14:00 – 16:30": o fim sem a data quando é no mesmo dia.
+function formatSpan(group: ReviewGroup) {
+  if (!group.starts_at) return 'Sem data'
+  const start = new Date(group.starts_at)
+  if (!group.ends_at) return formatDateTimeShort(group.starts_at)
+  const end = new Date(group.ends_at)
+  return start.toDateString() === end.toDateString()
+    ? `${formatDateTimeShort(group.starts_at)} – ${TIME.format(end)}`
+    : `${formatDateTimeShort(group.starts_at)} – ${formatDateTimeShort(group.ends_at)}`
 }
 
-const GROUP_DESCRIPTION: Partial<Record<ReviewGroup['kind'], string>> = {
-  tag: 'Fotos fora de eventos que o modelo sugeriu com esta tag.',
-  none_of_these:
-    'O modelo respondeu que nenhuma tag da lista serve. Aprove sem tags ou escolha as tags.',
-  failure: 'A resposta do modelo falhou. Aprove sem tags ou escolha as tags.',
+// O que o modelo respondeu para o grupo inteiro.
+function OutcomeBadge({ group }: { group: ReviewGroup }) {
+  if (group.outcome === 'tag' && group.tag) return <Badge variant="secondary">{group.tag}</Badge>
+  if (group.outcome === 'new' && group.new_tag)
+    return (
+      <Badge variant="outline">
+        Tag nova: {group.new_tag.branch}/{group.new_tag.name}
+      </Badge>
+    )
+  if (group.outcome === 'failure') return <Badge variant="destructive">Falha do modelo</Badge>
+  return <Badge variant="outline">Nenhuma destas</Badge>
 }
 
-// Um grupo da revisão: as contagens, as ações sobre o grupo e, aberto, as fotos por página.
-export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGroupCardProps) {
+// Um grupo da revisão: o horário, a resposta do modelo, as contagens, as ações sobre o grupo e,
+// aberto, as fotos por página.
+export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardProps) {
   const [open, setOpen] = useState(defaultOpen)
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED)
   const [tagMode, setTagMode] = useState<TagMode | null>(null)
+  // A aprovação que espera o nome da tag nova.
+  const [namingTarget, setNamingTarget] = useState<ReviewTarget | null>(null)
   const photos = useReviewPhotos(group.key, filter, open)
   const action = useReviewAction()
   const changeTags = useChangeReviewTags()
@@ -82,8 +98,29 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
     : { item_ids: selection.ids, filter }
   const wholeTarget: ReviewTarget = { group: group.key, filter }
 
-  const run = (kind: ReviewAction, target: ReviewTarget) =>
-    action.mutate({ action: kind, target }, { onSuccess: () => setSelection(NOTHING_SELECTED) })
+  const run = (kind: ReviewAction, target: ReviewTarget, newTagName?: string) =>
+    action.mutate(
+      { action: kind, target, newTagName },
+      {
+        onSuccess: () => {
+          setSelection(NOTHING_SELECTED)
+          setNamingTarget(null)
+        },
+      },
+    )
+
+  // Num grupo de tag nova, aprovar mídia a revisar pede o nome da filha: o grupo inteiro pelo
+  // contador, uma escolha pelas mídias já carregadas.
+  const needsName = (target: ReviewTarget) =>
+    group.outcome === 'new' &&
+    (target.group
+      ? group.to_review > 0
+      : loaded.some(
+          (photo) => photo.state === 'to_review' && (target.item_ids ?? []).includes(photo.item_id),
+        ))
+
+  const approve = (target: ReviewTarget) =>
+    needsName(target) ? setNamingTarget(target) : run('approve', target)
 
   const toggle = (itemId: number, selected: boolean) => {
     const current = selection.whole ? loaded.map((photo) => photo.item_id) : selection.ids
@@ -110,7 +147,7 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
     <Card>
       {/* Cabeçalho do grupo */}
       <CardHeader>
-        <CardTitle>
+        <CardTitle className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             className="flex items-center gap-1.5 text-left"
@@ -122,19 +159,22 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
             ) : (
               <ChevronRightIcon className="size-4" />
             )}
-            {groupTitle(group)}
+            {formatSpan(group)}
           </button>
+          <OutcomeBadge group={group} />
         </CardTitle>
         <CardDescription className="flex flex-col gap-0.5">
-          {GROUP_DESCRIPTION[group.kind] && <span>{GROUP_DESCRIPTION[group.kind]}</span>}
+          {group.description && <span>{group.description}</span>}
+          {group.failure_reason && <span>{group.failure_reason}</span>}
+          <CalendarNote calendar={group.calendar} />
           <span className="flex items-center gap-1.5">
-            {formatCount(group.total, 'foto', 'fotos')}; {formatProportion(reviewed, group.total)}{' '}
+            {formatCount(group.total, 'mídia', 'mídias')}; {formatProportion(reviewed, group.total)}{' '}
             revisadas
             <InfoHint>
               <p>
-                Fotos aprovadas ou rejeitadas do grupo. Exemplo: 3 de 6 (50%) quer dizer que 3 das 6
-                fotos do grupo já têm decisão e 3 ainda esperam. Aberta, a lista mostra só as fotos
-                do filtro escolhido.
+                Mídias aprovadas ou rejeitadas do grupo. Exemplo: 3 de 6 (50%) quer dizer que 3 das
+                6 mídias do grupo já têm decisão e 3 ainda esperam. Aberto, o grupo mostra só as
+                mídias do filtro escolhido.
               </p>
             </InfoHint>
           </span>
@@ -145,27 +185,21 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
         </CardDescription>
         {filter === 'pending' && (
           <CardAction className="flex items-center gap-1.5">
-            <Button size="sm" disabled={busy} onClick={() => run('approve', wholeTarget)}>
-              Aprovar o grupo inteiro
+            <Button size="sm" disabled={busy} onClick={() => approve(wholeTarget)}>
+              Aprovar o grupo
             </Button>
-            {group.event && (
-              <InfoHint>
-                <p>
-                  Aprova as fotos a revisar e as editadas, cada uma com as tags de agora. Se o tipo
-                  sugerido do evento ainda não foi decidido, ele também é aprovado. Fotos rejeitadas
-                  continuam rejeitadas.
-                </p>
-              </InfoHint>
-            )}
+            <InfoHint>
+              <p>
+                Aprova as mídias a revisar e as editadas, cada uma com as tags de agora. Mídias
+                rejeitadas continuam rejeitadas.
+              </p>
+            </InfoHint>
           </CardAction>
         )}
       </CardHeader>
 
       {open && (
         <CardContent className="flex flex-col gap-4">
-          {/* Evento do grupo */}
-          {group.event && <EventHeader event={group.event} branch={branch} />}
-
           {action.error && (
             <Alert variant="destructive">
               <AlertDescription>{action.error.message}</AlertDescription>
@@ -176,8 +210,8 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
               <AlertDescription>
                 {formatCount(
                   action.data.skipped,
-                  'foto rejeitada ficou',
-                  'fotos rejeitadas ficaram',
+                  'mídia rejeitada ficou',
+                  'mídias rejeitadas ficaram',
                 )}{' '}
                 como estava: use "Voltar para a revisar" antes de aprovar ou mudar as tags.
               </AlertDescription>
@@ -193,18 +227,18 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
                   setSelection(checked ? { whole: true, ids: [] } : NOTHING_SELECTED)
                 }
               />
-              Escolher o grupo ({formatCount(total, 'foto', 'fotos')} neste filtro)
+              Escolher o grupo ({formatCount(total, 'mídia', 'mídias')} neste filtro)
             </label>
             <span className="text-muted-foreground">
               {selectedCount === 0
-                ? 'Nenhuma foto escolhida.'
+                ? 'Nenhuma mídia escolhida.'
                 : `${formatProportion(selectedCount, total)} escolhidas.`}
             </span>
             <div className="flex flex-wrap gap-1.5">
               <Button
                 size="sm"
                 disabled={selectedCount === 0 || busy}
-                onClick={() => run('approve', selectedTarget)}
+                onClick={() => approve(selectedTarget)}
               >
                 Aprovar
               </Button>
@@ -246,7 +280,7 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
           )}
           {photos.isPending && <Skeleton className="h-40 w-full" />}
           {photos.data && loaded.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nenhuma foto neste filtro.</p>
+            <p className="text-sm text-muted-foreground">Nenhuma mídia neste filtro.</p>
           )}
           {loaded.length > 0 && (
             <PhotoGrid
@@ -258,7 +292,7 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
           {photos.data && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               <span>
-                Mostrando {formatProportion(loaded.length, total)} das fotos deste filtro.
+                Mostrando {formatProportion(loaded.length, total)} das mídias deste filtro.
               </span>
               {photos.hasNextPage && (
                 <Button
@@ -273,6 +307,21 @@ export function ReviewGroupCard({ group, filter, branch, defaultOpen }: ReviewGr
             </div>
           )}
         </CardContent>
+      )}
+
+      {/* Nome da tag nova */}
+      {namingTarget !== null && group.new_tag && (
+        <NewTagNameDialog
+          branch={group.new_tag.branch}
+          suggestedName={group.new_tag.name}
+          pending={action.isPending}
+          error={action.error?.message ?? null}
+          onConfirm={(name) => run('approve', namingTarget, name)}
+          onClose={() => {
+            setNamingTarget(null)
+            action.reset()
+          }}
+        />
       )}
 
       {/* Escolha das tags da ação */}

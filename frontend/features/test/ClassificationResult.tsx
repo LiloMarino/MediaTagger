@@ -1,3 +1,4 @@
+import { CalendarNote } from '@/shared/components/CalendarNote'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -9,8 +10,7 @@ type ClassificationResultProps = {
 }
 
 export function ClassificationResult({ result }: ClassificationResultProps) {
-  const { classification } = result
-  const { outcome } = classification
+  const { outcome } = result
 
   return (
     <Card>
@@ -26,14 +26,19 @@ export function ClassificationResult({ result }: ClassificationResultProps) {
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {outcome.kind === 'suggestion' ? (
             <>
-              <ul className="flex flex-wrap gap-1.5">
-                {outcome.tags.map((tag) => (
-                  <li key={tag}>
-                    <Badge variant="secondary">{tag}</Badge>
-                  </li>
-                ))}
-              </ul>
+              <div className="flex flex-wrap gap-1.5">
+                {outcome.tag && <Badge variant="secondary">{outcome.tag}</Badge>}
+                {outcome.new_tag && (
+                  <Badge variant="outline">
+                    Tag nova: {outcome.new_tag.branch}/{outcome.new_tag.name}
+                  </Badge>
+                )}
+                {!outcome.tag && !outcome.new_tag && (
+                  <Badge variant="outline">Nenhuma destas</Badge>
+                )}
+              </div>
               {outcome.description && <p className="text-sm">{outcome.description}</p>}
+              <CalendarNote calendar={outcome.calendar} />
             </>
           ) : (
             <Alert variant="destructive">
@@ -50,7 +55,7 @@ export function ClassificationResult({ result }: ClassificationResultProps) {
             </Alert>
           )}
           <p className="text-sm text-muted-foreground">
-            {result.model} respondeu em {classification.seconds.toFixed(1)} s.
+            {result.model} respondeu em {result.seconds.toFixed(1)} s.
           </p>
         </div>
       </CardContent>

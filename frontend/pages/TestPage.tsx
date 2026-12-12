@@ -12,10 +12,11 @@ export function TestPage() {
     <div className="flex flex-col gap-4">
       {/* Apresentação */}
       <p className="text-sm text-muted-foreground">
-        Classifique uma foto para conferir o modelo e o prompt antes de um lote.
+        Classifique uma foto como um grupo de uma só para conferir o modelo antes de um lote. A data
+        da foto (EXIF) escolhe as tags de evento do calendário.
       </p>
 
-      {/* Modelo e prompt em uso */}
+      {/* Modelo em uso */}
       <ModelInUseCard />
 
       {/* Foto */}

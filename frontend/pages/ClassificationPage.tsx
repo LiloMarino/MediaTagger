@@ -1,5 +1,4 @@
 import { ClassificationSummaryCard } from '@/features/classification/ClassificationSummaryCard'
-import { EventsCard } from '@/features/classification/EventsCard'
 import { FailuresTable } from '@/features/classification/FailuresTable'
 import { PendingCleanupAlert } from '@/features/classification/PendingCleanupAlert'
 import { PendingDuplicatesAlert } from '@/features/classification/PendingDuplicatesAlert'
@@ -36,7 +35,7 @@ export function ClassificationPage() {
         <PendingCleanupAlert count={summary.pending_cleanup} />
       )}
 
-      {/* Modelo e prompt em uso */}
+      {/* Modelo em uso */}
       <ModelInUseCard />
 
       {/* Início do lote */}
@@ -44,7 +43,6 @@ export function ClassificationPage() {
         <StartClassificationCard
           limits={config.config.classification}
           digikamDatabase={config.config.digikam.database}
-          eventsBranch={config.config.events.branch}
           summary={summary}
           job={job}
         />
@@ -59,15 +57,6 @@ export function ClassificationPage() {
       )}
       {!summary && !error && <Skeleton className="h-40 w-full" />}
       {summary && <ClassificationSummaryCard summary={summary} />}
-
-      {/* Eventos */}
-      {config && summary && (
-        <EventsCard
-          branch={config.config.events.branch}
-          digikamDatabase={config.config.digikam.database}
-          running={summary.last_job?.status === 'running'}
-        />
-      )}
 
       {/* Listagem das falhas */}
       {summary && summary.failed > 0 && (

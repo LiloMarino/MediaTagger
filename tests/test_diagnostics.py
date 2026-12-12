@@ -265,7 +265,7 @@ def test_database_ok_reads_the_snapshot_and_counts_the_suggestible_tags(tmp_path
     check = check_database(database_config(database), lambda: {"1a2b3c4d": "C:"})
 
     assert check.status == "ok"
-    assert "2 tags que o modelo pode sugerir" in check.message
+    assert "1 tag que o modelo pode sugerir" in check.message
     assert "16" in check.message
 
 

@@ -1,5 +1,5 @@
-"""O que as duas fases do lote (fotos e eventos) compartilham: o universo elegível, os limites e a
-guarda contra o servidor do modelo com problema."""
+"""O que o lote compartilha: o universo elegível, os limites e a guarda contra o servidor do modelo
+com problema."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -43,14 +43,12 @@ class Unit:
     plural_in_a_row: str
 
 
-PHOTOS = Unit("A", "foto", "fotos seguidas")
-EVENTS = Unit("O", "evento", "eventos seguidos")
+GROUPS = Unit("O", "grupo", "grupos seguidos")
 
 
 class BatchGuard:
-    """Os limites e o servidor do modelo, vistos entre uma unidade e outra e ao longo das duas
-    fases: o máximo de mídias conta as fotos e os eventos perguntados na rodada, e a sequência de
-    falhas do servidor segue de uma fase à outra."""
+    """Os limites e o servidor do modelo, vistos entre um grupo e outro: o máximo de mídias conta
+    as mídias dos grupos perguntados na rodada, e o lote só para entre dois grupos."""
 
     def __init__(self, context: JobContext, limits: BatchLimits, clock: Clock) -> None:
         self._context = context
@@ -88,10 +86,11 @@ class BatchGuard:
         )
         return True
 
-    def server_in_trouble(self, failure: llm.Failure | None, unit: Unit) -> bool:
-        """Conta a unidade perguntada. Falhas seguidas do servidor (erro HTTP, tempo esgotado)
-        contam juntas; qualquer outro desfecho zera a contagem. Chegando ao limite o lote para."""
-        self._asked += 1
+    def server_in_trouble(self, failure: llm.Failure | None, unit: Unit, *, media: int = 1) -> bool:
+        """Conta as `media` mídias da unidade perguntada. Falhas seguidas do servidor (erro HTTP,
+        tempo esgotado) contam juntas; qualquer outro desfecho zera a contagem. Chegando ao limite
+        o lote para."""
+        self._asked += media
         if failure is None or failure.error_kind not in llm.SERVER_TROUBLE_KINDS:
             self._trouble_streak = 0
             return False

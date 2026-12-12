@@ -6,7 +6,6 @@ import type { components } from './schema'
 export type ReviewSummary = components['schemas']['ReviewSummary']
 export type ReviewGroups = components['schemas']['ReviewGroups']
 export type ReviewGroup = ReviewGroups['groups'][number]
-export type ReviewEvent = components['schemas']['ReviewEvent']
 export type ReviewPhotoPage = components['schemas']['ReviewPhotoPage']
 export type ReviewPhoto = ReviewPhotoPage['items'][number]
 export type ReviewTarget = components['schemas']['ReviewTarget']
@@ -14,7 +13,6 @@ export type ReviewFilter = ReviewTarget['filter']
 export type ReviewActionResult = components['schemas']['ReviewActionResult']
 export type ChangeTagsRequest = components['schemas']['ChangeTagsRequest']
 export type TagMode = ChangeTagsRequest['mode']
-export type EventReviewRequest = components['schemas']['EventReviewRequest']
 
 const PAGE_SIZE = 60
 
@@ -63,26 +61,26 @@ function useReviewMutation<Variables, Result>(
 export type ReviewAction = 'approve' | 'reject' | 'revert'
 
 export function useReviewAction() {
-  return useReviewMutation(({ action, target }: { action: ReviewAction; target: ReviewTarget }) =>
-    apiFetch<ReviewActionResult>(`/review/${action}`, {
-      method: 'POST',
-      body: JSON.stringify({ target }),
-    }),
+  return useReviewMutation(
+    ({
+      action,
+      target,
+      newTagName,
+    }: {
+      action: ReviewAction
+      target: ReviewTarget
+      // O nome da filha da tag nova: a aprovação o exige quando há mídia a revisar num grupo novo.
+      newTagName?: string
+    }) =>
+      apiFetch<ReviewActionResult>(`/review/${action}`, {
+        method: 'POST',
+        body: JSON.stringify({ target, new_tag_name: newTagName }),
+      }),
   )
 }
 
 export function useChangeReviewTags() {
   return useReviewMutation((request: ChangeTagsRequest) =>
     apiFetch<ReviewActionResult>('/review/tags', { method: 'POST', body: JSON.stringify(request) }),
-  )
-}
-
-export function useReviewEvent() {
-  return useReviewMutation(
-    ({ eventId, request }: { eventId: number; request: EventReviewRequest }) =>
-      apiFetch<ReviewEvent>(`/review/events/${eventId}`, {
-        method: 'POST',
-        body: JSON.stringify(request),
-      }),
   )
 }

@@ -1,51 +1,49 @@
-"""Relatório de uma rodada: sai das linhas dos itens, então uma rodada parada tem relatório."""
+"""Relatório de uma rodada: sai das linhas dos grupos e das mídias, então uma rodada parada tem
+relatório."""
 
 from collections import Counter
-from collections.abc import Collection, Sequence
-from typing import Literal
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 from pydantic import BaseModel
 
-from ..llm import NONE_OF_THESE
-from .models import EvalItem
+from .models import EvalGroup, EvalItem
 
 SECONDS_PER_HOUR = 3600
 
-PhotoOutcome = Literal["wrong_tag", "none_of_these", "incomplete", "correct"]
+
+@dataclass(frozen=True)
+class GroupRows:
+    """Um grupo da rodada e as mídias dele, na ordem do mosaico."""
+
+    group: EvalGroup
+    items: Sequence[EvalItem]
 
 
-class Groups(BaseModel):
-    """Os quatro grupos do grupo principal: cada foto com resposta válida cai em exatamente um."""
+class Rate(BaseModel):
+    """Acertos de um total de mídias: o percentual só se lê junto com o tamanho da amostra."""
 
+    hits: int
     total: int
-    wrong_tag: int
-    none_of_these: int
-    incomplete: int
-    correct: int
 
 
 class TagStat(BaseModel):
     tag: str
-    # Fotos do grupo principal que têm a tag.
+    # Mídias com resposta que têm a tag na Biblioteca.
     with_tag: int
-    # Vezes que o modelo disse a tag.
-    said: int
-    # Fotos que têm a tag e em que o modelo a disse: é o acerto das duas frases do relatório
-    # ("das fotos que têm X, o modelo disse X em tantas" e "das vezes que disse X, tantas certas").
+    # Mídias a que o app daria a tag.
+    given: int
+    # Mídias que têm a tag e a receberiam.
     hits: int
 
 
-class InventedTag(BaseModel):
-    tag: str
-    count: int
-
-
-class PeopleOnly(BaseModel):
-    """Fotos sem tag fora de pessoa: o certo é o modelo dizer "nenhuma destas"."""
+class GroupOutcomes(BaseModel):
+    """Como o modelo respondeu os grupos que ele respondeu."""
 
     total: int
+    tag: int
+    new_tag: int
     none_of_these: int
-    invented: list[InventedTag]
 
 
 class FailureReason(BaseModel):
@@ -54,103 +52,85 @@ class FailureReason(BaseModel):
 
 
 class Failures(BaseModel):
-    # Fotos processadas (com resposta válida ou falha) e quantas delas falharam.
+    # Grupos processados (com resposta válida ou falha) e quantos falharam.
     processed: int
     failed: int
     reasons: list[FailureReason]
 
 
 class Timing(BaseModel):
-    # Fotos em que o servidor respondeu, e o tempo médio delas.
-    answered: int
-    mean_seconds: float | None
+    # Grupos com resposta, as mídias deles e o tempo médio por mídia.
+    answered_groups: int
+    media: int
+    seconds_per_media: float | None
     # As fotos da pasta de entrada de agora e o tempo que levariam no ritmo médio.
     inbox_photos: int | None
     projected_hours: float | None
 
 
 class Report(BaseModel):
-    groups: Groups
+    # A tag que a mídia receberia (a de conteúdo, se destoa; senão a do grupo) está entre as tags
+    # dela na Biblioteca.
+    accuracy: Rate
+    # O teto sobre os mesmos grupos: o acerto se todo grupo recebesse a tag mais comum entre as
+    # mídias dele.
+    ceiling: Rate
+    groups: GroupOutcomes
+    # As chamadas ao modelo gastas nos grupos processados.
+    calls: int
     tags: list[TagStat]
-    people_only: PeopleOnly
     failures: Failures
     timing: Timing
-    # Fora de todas as contas: o arquivo sumiu do disco.
-    missing: int
+    # Grupos que ainda esperam resposta.
     pending: int
 
 
-def classify_photo(true_tags: Collection[str], said: Collection[str]) -> PhotoOutcome:
-    """O grupo da foto, conferido nesta ordem: a tag errada vale mais que o "nenhuma destas"
-    indevido, que vale mais que a resposta incompleta."""
-    real_said = {tag for tag in said if tag != NONE_OF_THESE}
-    true = set(true_tags)
-    if real_said - true:
-        return "wrong_tag"
-    if NONE_OF_THESE in said and true:
-        return "none_of_these"
-    if true - real_said:
-        return "incomplete"
-    return "correct"
+def received_tag(group: EvalGroup, item: EvalItem) -> str | None:
+    """A tag que a mídia receberia: a de conteúdo, se ela destoa do grupo; senão a do grupo."""
+    return item.content_tag or group.group_tag
 
 
-def _is_answered(item: EvalItem) -> bool:
-    """O servidor respondeu: uma resposta válida, ou uma resposta que não serviu."""
-    if item.seconds is None:
-        return False
-    return item.status == "done" or (item.status == "failed" and item.raw_text is not None)
+def _ceiling_hits(items: Sequence[EvalItem]) -> int:
+    """As mídias que acertam se o grupo recebesse a tag mais comum entre elas."""
+    counts = Counter(tag for item in items for tag in set(item.true_tags))
+    return max(counts.values(), default=0)
 
 
-def _tag_stats(answered: Sequence[EvalItem]) -> list[TagStat]:
-    true_by_item = [set(item.true_tags) for item in answered]
-    said_by_item = [set(item.suggested_tags or []) - {NONE_OF_THESE} for item in answered]
-    tags = sorted(set().union(*true_by_item, *said_by_item))
-    stats: list[TagStat] = []
-    for tag in tags:
-        has = [tag in true for true in true_by_item]
-        said = [tag in said_tags for said_tags in said_by_item]
-        stats.append(
-            TagStat(
-                tag=tag,
-                with_tag=sum(has),
-                said=sum(said),
-                hits=sum(h and s for h, s in zip(has, said, strict=True)),
-            )
-        )
-    return stats
+def compute_report(rows: Sequence[GroupRows], *, inbox_photos: int | None = None) -> Report:
+    """As falhas e os grupos pendentes ficam fora das contas de acerto e de teto."""
+    done = [row for row in rows if row.group.status == "done"]
+    failed = [row for row in rows if row.group.status == "failed"]
 
+    hits = 0
+    media = 0
+    ceiling = 0
+    with_tag: Counter[str] = Counter()
+    given: Counter[str] = Counter()
+    tag_hits: Counter[str] = Counter()
+    for row in done:
+        ceiling += _ceiling_hits(row.items)
+        for item in row.items:
+            media += 1
+            tag = received_tag(row.group, item)
+            true = set(item.true_tags)
+            with_tag.update(true)
+            if tag is not None:
+                given[tag] += 1
+                if tag in true:
+                    hits += 1
+                    tag_hits[tag] += 1
 
-def compute_report(items: Sequence[EvalItem], *, inbox_photos: int | None = None) -> Report:
-    """As falhas e os `missing` ficam fora dos grupos e das contas por tag; o grupo só pessoas
-    tem a própria linha e também fica fora delas."""
-    main = [i for i in items if i.item_group == "main" and i.status == "done"]
-    people = [i for i in items if i.item_group == "people_only" and i.status == "done"]
-
-    outcomes = Counter(classify_photo(i.true_tags, i.suggested_tags or []) for i in main)
-    groups = Groups(
-        total=len(main),
-        wrong_tag=outcomes["wrong_tag"],
-        none_of_these=outcomes["none_of_these"],
-        incomplete=outcomes["incomplete"],
-        correct=outcomes["correct"],
+    outcomes = GroupOutcomes(
+        total=len(done),
+        tag=sum(1 for row in done if row.group.group_tag is not None),
+        new_tag=sum(1 for row in done if row.group.new_tag is not None),
+        none_of_these=sum(
+            1 for row in done if row.group.group_tag is None and row.group.new_tag is None
+        ),
     )
-
-    invented: Counter[str] = Counter()
-    for item in people:
-        invented.update(set(item.suggested_tags or []) - {NONE_OF_THESE})
-    people_only = PeopleOnly(
-        total=len(people),
-        none_of_these=sum(NONE_OF_THESE in (i.suggested_tags or []) for i in people),
-        invented=[
-            InventedTag(tag=tag, count=count)
-            for tag, count in sorted(invented.items(), key=lambda pair: (-pair[1], pair[0]))
-        ],
-    )
-
-    failed = [i for i in items if i.status == "failed"]
-    reasons = Counter(i.failure_reason or "sem motivo" for i in failed)
+    reasons = Counter(row.group.failure_reason or "sem motivo" for row in failed)
     failures = Failures(
-        processed=len(failed) + sum(1 for i in items if i.status == "done"),
+        processed=len(done) + len(failed),
         failed=len(failed),
         reasons=[
             FailureReason(reason=reason, count=count)
@@ -158,23 +138,38 @@ def compute_report(items: Sequence[EvalItem], *, inbox_photos: int | None = None
         ],
     )
 
-    times = [i.seconds for i in items if i.seconds is not None and _is_answered(i)]
-    mean = sum(times) / len(times) if times else None
+    # Só o servidor que respondeu entra no tempo; a falha antes dele não conta.
+    timed = [
+        row
+        for row in rows
+        if row.group.seconds is not None
+        and (row.group.status == "done" or row.group.raw_text is not None)
+    ]
+    timed_media = sum(len(row.items) for row in timed)
+    total_seconds = sum(row.group.seconds or 0.0 for row in timed)
+    per_media = total_seconds / timed_media if timed_media else None
     timing = Timing(
-        answered=len(times),
-        mean_seconds=mean,
+        answered_groups=len(timed),
+        media=timed_media,
+        seconds_per_media=per_media,
         inbox_photos=inbox_photos,
         projected_hours=(
-            None if mean is None or inbox_photos is None else inbox_photos * mean / SECONDS_PER_HOUR
+            None
+            if per_media is None or inbox_photos is None
+            else inbox_photos * per_media / SECONDS_PER_HOUR
         ),
     )
 
     return Report(
-        groups=groups,
-        tags=_tag_stats(main),
-        people_only=people_only,
+        accuracy=Rate(hits=hits, total=media),
+        ceiling=Rate(hits=ceiling, total=media),
+        groups=outcomes,
+        calls=sum(row.group.calls or 0 for row in rows),
+        tags=[
+            TagStat(tag=tag, with_tag=with_tag[tag], given=given[tag], hits=tag_hits[tag])
+            for tag in sorted({*with_tag, *given})
+        ],
         failures=failures,
         timing=timing,
-        missing=sum(1 for i in items if i.status == "missing"),
-        pending=sum(1 for i in items if i.status == "pending"),
+        pending=sum(1 for row in rows if row.group.status == "pending"),
     )

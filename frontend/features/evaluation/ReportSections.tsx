@@ -15,7 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/shared/components/ui/table'
-import { formatNumber, formatPercent, formatProportion } from '@/shared/lib/format'
+import { formatCount, formatNumber, formatPercent, formatProportion } from '@/shared/lib/format'
 
 import type { RunReport } from './api'
 import { formatProjection, formatSeconds } from './format'
@@ -87,10 +87,67 @@ function MetricRow({ runs, label, description, hint, cell }: MetricRowProps) {
   )
 }
 
-// Os quatro grupos do grupo principal, na ordem em que cada foto é conferida.
+function AccuracySection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Acerto nas mídias que já têm tag"
+      description="Para cada mídia, a tag que o app daria (a do grupo, ou a própria da mídia quando ela destoa do grupo) é comparada com as tags que ela já tem no acervo. Contam só os grupos com resposta válida."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Acerto"
+        description="Das mídias, em quantas a tag dada está entre as que o acervo já tem."
+        hint={
+          <>
+            <p>
+              A cada 100 mídias, quantas receberiam a tag certa. Exemplo: "164 de 200 (82%)" quer
+              dizer que 164 das 200 mídias contadas ficariam com uma tag que o acervo confirma.
+            </p>
+            <p>
+              Quanto maior, melhor; o que importa é o quão perto ele chega do teto do agrupamento,
+              logo abaixo. "Tag nova" e "nenhuma destas" não dão tag, então contam como não
+              acertadas.
+            </p>
+          </>
+        }
+        cell={({ accuracy }) =>
+          accuracy.total === 0
+            ? 'sem resposta contada'
+            : `${formatPercent(accuracy.hits, accuracy.total)} (${formatNumber(accuracy.hits)} de ${formatNumber(accuracy.total)} mídias)`
+        }
+      />
+      <MetricRow
+        runs={runs}
+        label="Teto do agrupamento"
+        description="O melhor acerto possível dando uma só tag por grupo."
+        hint={
+          <>
+            <p>
+              O acerto que se teria se o modelo sempre escolhesse a tag mais comum entre as mídias
+              de cada grupo. Como o grupo inteiro recebe uma tag, mídias de assuntos diferentes no
+              mesmo grupo não podem ser todas certas, por melhor que o modelo seja.
+            </p>
+            <p>
+              Exemplo: "186 de 200 (93%)" quer dizer que, mesmo com um modelo perfeito, 14 mídias
+              ficariam sem a tag certa por terem caído num grupo de outro assunto. O teto mostra
+              quanto o agrupamento por horário limita o resultado; o acerto não passa dele.
+            </p>
+          </>
+        }
+        cell={({ ceiling }) =>
+          ceiling.total === 0
+            ? 'sem resposta contada'
+            : `${formatPercent(ceiling.hits, ceiling.total)} (${formatNumber(ceiling.hits)} de ${formatNumber(ceiling.total)} mídias)`
+        }
+      />
+    </SectionCard>
+  )
+}
+
 function GroupsSection({ runs }: ReportSectionsProps) {
-  const groupRow = (
-    key: 'wrong_tag' | 'none_of_these' | 'incomplete' | 'correct',
+  const outcomeRow = (
+    key: 'tag' | 'new_tag' | 'none_of_these',
     label: string,
     description: string,
     hint: ReactNode,
@@ -106,115 +163,50 @@ function GroupsSection({ runs }: ReportSectionsProps) {
 
   return (
     <SectionCard
-      title="Acerto nas fotos que já têm tag"
-      description="Cada foto com tag cai em exatamente um grupo. Contam só as fotos com resposta válida do modelo."
+      title="Como o modelo respondeu os grupos"
+      description="As mídias foram separadas em grupos pelo horário; cada grupo teve uma resposta. Contam só os grupos com resposta válida."
       runs={runs}
     >
-      {groupRow(
-        'wrong_tag',
-        'Com tag errada',
-        'O modelo disse pelo menos uma tag que a foto não tem.',
-        <>
-          <p>
-            É o erro mais perigoso: uma tag errada pode passar na revisão sem ninguém notar. A
-            comparação é pela tag exata: "Evento" numa foto que tem "Evento/Natal" conta como
-            errada.
-          </p>
-          <p>
-            Exemplo: "12 de 200 (6%)" quer dizer que em 12 das 200 fotos contadas o modelo disse
-            alguma tag que a foto não tem. Quanto menor, melhor.
-          </p>
-          <p>Este grupo é conferido primeiro: a foto com uma tag certa e uma errada cai aqui.</p>
-        </>,
+      {outcomeRow(
+        'tag',
+        'Com tag da lista',
+        'O modelo escolheu uma tag que já existe na árvore.',
+        <p>
+          Exemplo: "80 de 100 (80%)" quer dizer que em 80 dos 100 grupos o modelo deu uma tag da
+          árvore do digiKam.
+        </p>,
       )}
-      {groupRow(
+      {outcomeRow(
+        'new_tag',
+        'Com tag nova',
+        'O modelo propôs uma tag que a árvore não tem.',
+        <p>
+          Na medição não há como conferir uma tag que não existe, então esses grupos não contam como
+          acerto. Número alto pode indicar que a lista de tags não cobre o seu acervo, ou um modelo
+          que inventa tag demais.
+        </p>,
+      )}
+      {outcomeRow(
         'none_of_these',
-        '"Nenhuma destas" indevida',
-        'A foto tem tag e o modelo disse "nenhuma destas".',
-        <>
-          <p>
-            O modelo desistiu numa foto que o acervo já rotulou. Muitos casos indicam um modelo
-            cauteloso demais, ou uma lista de tags que o prompt não deixou clara.
-          </p>
-          <p>Exemplo: "9 de 200 (5%)". Quanto menor, melhor. Conferido depois de "tag errada".</p>
-        </>,
+        '"Nenhuma destas"',
+        'O modelo disse que nenhuma tag serve para o grupo.',
+        <p>
+          Também não conta como acerto. Muitos casos indicam um modelo cauteloso demais ou grupos de
+          assuntos que a árvore não cobre. Quanto menor, melhor.
+        </p>,
       )}
-      {groupRow(
-        'incomplete',
-        'Incompleta',
-        'Tudo o que o modelo disse está certo, mas faltou alguma tag.',
-        <>
-          <p>
-            O modelo não errou, só deixou tag de fora. Dá pouco trabalho na revisão: basta
-            acrescentar.
-          </p>
-          <p>Exemplo: a foto tem "Evento/Natal" e "Comida", e o modelo disse só "Evento/Natal".</p>
-        </>,
-      )}
-      {groupRow(
-        'correct',
-        'Certa',
-        'O modelo disse exatamente as tags da foto.',
-        <>
-          <p>
-            Das fotos que o acervo já rotulou, em quantas as tags do modelo bateram por inteiro com
-            as suas. Exemplo: "160 de 200 (80%)" quer dizer que em 160 das 200 fotos contadas não
-            sobra nada a corrigir.
-          </p>
-          <p>Quanto maior, melhor.</p>
-        </>,
-      )}
-    </SectionCard>
-  )
-}
-
-function PeopleOnlySection({ runs }: ReportSectionsProps) {
-  return (
-    <SectionCard
-      title="Fotos que só têm tag de pessoa"
-      description="Fotos sem tag fora de pessoa: o certo é o modelo não sugerir tag nenhuma."
-      runs={runs}
-    >
       <MetricRow
         runs={runs}
-        label={'Disse "nenhuma destas"'}
-        description={
-          'Das fotos sem tag fora de pessoa, em quantas o modelo disse "nenhuma destas".'
-        }
+        label="Chamadas ao modelo"
+        description="Quantas vezes o app falou com o modelo nos grupos processados."
         hint={
-          <>
-            <p>
-              O reconhecimento de pessoas é do digiKam, então estas fotos não têm tag para o modelo
-              acertar: o esperado é "nenhuma destas".
-            </p>
-            <p>
-              Exemplo: "7 de 10 (70%)" quer dizer que em 7 das 10 fotos o modelo se absteve. Quanto
-              maior, melhor; as outras 3 receberam tags que ninguém pediu.
-            </p>
-          </>
+          <p>
+            Cada chamada manda ao modelo um mosaico de mídias numeradas. Mosaico de 4 mídias dá mais
+            detalhe a cada mídia e gasta mais chamadas; o de 9 gasta menos. Quanto menos chamadas
+            para o mesmo acerto, mais rápido o lote.
+          </p>
         }
-        cell={({ people_only }) => formatProportion(people_only.none_of_these, people_only.total)}
-      />
-      <MetricRow
-        runs={runs}
-        label="Tags que ele inventou"
-        description="As tags que o modelo disse nessas fotos, e quantas vezes cada uma."
-        hint={
-          'Cada tag aqui apareceu numa foto que o acervo marcou só com pessoas. Ajuda a ver o que o modelo vê onde não devia, como "Festa" em toda foto com muita gente.'
-        }
-        cell={({ people_only }) =>
-          people_only.invented.length === 0 ? (
-            'nenhuma'
-          ) : (
-            <ul>
-              {people_only.invented.map((invented) => (
-                <li key={invented.tag}>
-                  {invented.tag} ({formatNumber(invented.count)})
-                </li>
-              ))}
-            </ul>
-          )
-        }
+        cell={({ calls }) => formatNumber(calls)}
       />
     </SectionCard>
   )
@@ -223,30 +215,30 @@ function PeopleOnlySection({ runs }: ReportSectionsProps) {
 function FailuresSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
-      title="Falhas e fotos fora das contas"
-      description="Fica fora dos grupos e das contas por tag; aparece só aqui."
+      title="Falhas e grupos fora das contas"
+      description="Ficam fora do acerto e das contas por tag; aparecem só aqui."
       runs={runs}
     >
       <MetricRow
         runs={runs}
         label="Falhas"
-        description="Fotos em que não saiu uma resposta que sirva."
+        description="Grupos em que não saiu uma resposta que sirva."
         hint={
           <>
             <p>
-              O servidor não respondeu a tempo, caiu, ou respondeu algo fora do formato pedido. A
-              foto fica sem resposta e vai para a revisão manual.
+              O servidor não respondeu a tempo, caiu, ou respondeu algo fora do formato pedido. O
+              grupo fica sem resposta e vai para a revisão manual.
             </p>
             <p>Exemplo: "3 de 200 (2%)". Quanto menor, melhor; muitas falhas pedem outro modelo.</p>
           </>
         }
-        cell={({ failures }) => formatProportion(failures.failed, failures.processed)}
+        cell={({ failures }) => `${formatProportion(failures.failed, failures.processed)} grupos`}
       />
       <MetricRow
         runs={runs}
         label="Motivos das falhas"
         description="As falhas agrupadas pelo motivo."
-        hint="O motivo que o servidor ou a leitura da resposta deu, com a contagem de fotos."
+        hint="O motivo que o servidor ou a leitura da resposta deu, com a contagem de grupos."
         cell={({ failures }) =>
           failures.reasons.length === 0 ? (
             'nenhuma'
@@ -263,17 +255,10 @@ function FailuresSection({ runs }: ReportSectionsProps) {
       />
       <MetricRow
         runs={runs}
-        label="Arquivos que sumiram"
-        description="Fotos sorteadas cujo arquivo não está mais no disco."
-        hint="Estas fotos nem foram enviadas ao modelo e não entram em conta nenhuma."
-        cell={({ missing }) => `${formatNumber(missing)} ${missing === 1 ? 'foto' : 'fotos'}`}
-      />
-      <MetricRow
-        runs={runs}
         label="Ainda por processar"
-        description="Fotos sorteadas que a rodada ainda não classificou."
+        description="Grupos sorteados que a rodada ainda não classificou."
         hint="Numa rodada parada ou em andamento, o relatório mostra só o que já foi processado. Retome a rodada para completar."
-        cell={({ pending }) => `${formatNumber(pending)} ${pending === 1 ? 'foto' : 'fotos'}`}
+        cell={({ pending }) => formatCount(pending, 'grupo', 'grupos')}
       />
     </SectionCard>
   )
@@ -283,51 +268,55 @@ function TimingSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
       title="Tempo"
-      description="Quanto o modelo leva por foto e quanto levaria na pasta de entrada de agora."
+      description="Quanto o modelo leva por mídia e quanto levaria na pasta de entrada de agora."
       runs={runs}
     >
       <MetricRow
         runs={runs}
-        label="Tempo médio por foto"
-        description="Média dos segundos de cada chamada em que o servidor respondeu."
+        label="Tempo médio por mídia"
+        description="Segundos de cada chamada em que o servidor respondeu, divididos pelas mídias dos grupos."
         hint={
           <>
             <p>
-              Soma dos segundos dividida pelo número de fotos em que o servidor respondeu; as
-              chamadas sem resposta ficam fora da média.
+              Soma dos segundos dos grupos em que o servidor respondeu dividida pelo número de
+              mídias deles; as chamadas sem resposta ficam fora da média.
             </p>
             <p>
-              Exemplo: "9,8 s" quer dizer que cada foto leva cerca de 10 segundos. Quanto menor,
-              mais rápido.
+              Exemplo: "2,4 s" quer dizer que cada mídia leva cerca de 2 segundos, já dividido o
+              tempo do grupo entre as mídias. Quanto menor, mais rápido.
             </p>
           </>
         }
         cell={({ timing }) =>
-          timing.mean_seconds === null
+          timing.seconds_per_media === null
             ? 'sem chamadas com resposta'
-            : `${formatSeconds(timing.mean_seconds)} (média de ${formatNumber(timing.answered)} ${timing.answered === 1 ? 'foto' : 'fotos'})`
+            : `${formatSeconds(timing.seconds_per_media)} (média de ${formatCount(timing.media, 'mídia', 'mídias')} em ${formatCount(timing.answered_groups, 'grupo', 'grupos')})`
         }
       />
       <MetricRow
         runs={runs}
         label="Projeção para a pasta de entrada"
-        description="As fotos da pasta de entrada de agora vezes o tempo médio."
+        description="As fotos da pasta de entrada de agora vezes o tempo médio por mídia."
         hint={
           <>
             <p>
               Conta as fotos da pasta de entrada (subpastas incluídas, sem os vídeos) e multiplica
-              pelo tempo médio por foto. É uma estimativa para decidir se o modelo cabe no seu
+              pelo tempo médio por mídia. É uma estimativa para decidir se o modelo cabe no seu
               tempo, por exemplo rodando de madrugada.
             </p>
-            <p>Exemplo: "4.350 fotos × 9,8 s ≈ 11,8 horas".</p>
+            <p>Exemplo: "4.350 fotos × 2,4 s ≈ 2,9 horas".</p>
           </>
         }
         cell={({ timing }) => {
           if (timing.inbox_photos === null) return 'Configure a pasta de entrada.'
-          if (timing.mean_seconds === null || timing.projected_hours === null) {
+          if (timing.seconds_per_media === null || timing.projected_hours === null) {
             return 'sem chamadas com resposta'
           }
-          return formatProjection(timing.inbox_photos, timing.mean_seconds, timing.projected_hours)
+          return formatProjection(
+            timing.inbox_photos,
+            timing.seconds_per_media,
+            timing.projected_hours,
+          )
         }}
       />
     </SectionCard>
@@ -340,13 +329,13 @@ function TagCell({ stat }: { stat: TagStat | undefined }) {
     <div className="flex flex-col gap-1">
       <p>
         {stat.with_tag === 0
-          ? 'Nenhuma foto da amostra tem a tag.'
-          : `Das ${formatNumber(stat.with_tag)} fotos que têm a tag, o modelo a disse em ${formatNumber(stat.hits)} (${formatPercent(stat.hits, stat.with_tag)}).`}
+          ? 'Nenhuma mídia da amostra tem a tag.'
+          : `Das ${formatNumber(stat.with_tag)} mídias que têm a tag, ${formatNumber(stat.hits)} a receberiam (${formatPercent(stat.hits, stat.with_tag)}).`}
       </p>
       <p>
-        {stat.said === 0
-          ? 'O modelo não disse a tag.'
-          : `Das ${formatNumber(stat.said)} vezes que o modelo a disse, ${formatNumber(stat.hits)} estavam certas (${formatPercent(stat.hits, stat.said)}).`}
+        {stat.given === 0
+          ? 'O app não deu a tag a nenhuma mídia.'
+          : `Das ${formatNumber(stat.given)} mídias a que o app deu a tag, ${formatNumber(stat.hits)} estavam certas (${formatPercent(stat.hits, stat.given)}).`}
       </p>
     </div>
   )
@@ -360,7 +349,7 @@ function TagsSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
       title="Por tag"
-      description="Como o modelo se sai em cada tag, nas fotos que já têm tag."
+      description="Como o app se sai em cada tag, nas mídias que já têm tag."
       runs={runs}
     >
       {tags.map((tag) => (
@@ -372,14 +361,14 @@ function TagsSection({ runs }: ReportSectionsProps) {
           hint={
             <>
               <p>
-                Duas perguntas por tag. A primeira: das fotos que têm a tag, em quantas o modelo a
-                disse (se ele deixa a tag passar). A segunda: das vezes que ele a disse, quantas
-                estavam certas (se ele a põe onde não devia).
+                Duas perguntas por tag. A primeira: das mídias que têm a tag, em quantas o app a
+                daria (se deixa a tag passar). A segunda: das vezes que o app deu a tag, quantas
+                estavam certas (se a põe onde não devia).
               </p>
               <p>
-                Exemplo: "das 10 fotos que têm X, o modelo disse X em 9" e "das 12 vezes que disse
+                Exemplo: "das 10 mídias que têm X, 9 a receberiam" e "das 12 mídias a que o app deu
                 X, 9 estavam certas". Quanto maiores as duas, melhor. Cuidado com tags de poucas
-                fotos: "2 de 2" é um número pequeno demais para confiar.
+                mídias: "2 de 2" é um número pequeno demais para confiar.
               </p>
             </>
           }
@@ -398,8 +387,8 @@ function TagsSection({ runs }: ReportSectionsProps) {
 export function ReportSections({ runs }: ReportSectionsProps) {
   return (
     <div className="flex flex-col gap-4">
+      <AccuracySection runs={runs} />
       <GroupsSection runs={runs} />
-      <PeopleOnlySection runs={runs} />
       <FailuresSection runs={runs} />
       <TimingSection runs={runs} />
       <TagsSection runs={runs} />

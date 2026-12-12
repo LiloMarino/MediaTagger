@@ -6,17 +6,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from ..api import get_database, load_config_or_400, read_library_or_400
-from ..classification.models import Event
 from ..config import AppConfig
-from ..digikam.db import Tag, branch_children
+from ..digikam.db import Tag
 from ..state import StateDatabase
 from . import service
 from .service import (
     PHOTOS_PAGE_SIZE,
-    EventReviewRequest,
     ReviewActionResult,
     ReviewError,
-    ReviewEvent,
     ReviewFilter,
     ReviewGroups,
     ReviewPhotoPage,
@@ -41,6 +38,12 @@ class ActionRequest(BaseModel):
     target: ReviewTarget
 
 
+class ApproveRequest(ActionRequest):
+    # O nome do filho novo, exigido ao aprovar fotos a revisar de um grupo com tag nova: o caminho
+    # da tag é o ramo que o modelo propôs mais este nome.
+    new_tag_name: str | None = None
+
+
 def _bad_request(error: ReviewError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(error))
 
@@ -51,15 +54,6 @@ def _suggestible_tags(config: AppConfig) -> tuple[Tag, ...]:
     return read_library_or_400(config, with_items=False).suggestible_tags
 
 
-def _event_branch(config: AppConfig) -> tuple[str | None, list[str] | None]:
-    """O ramo de eventos e os tipos que existem nele; nulos sem ramo configurado ou sem o ramo na
-    árvore."""
-    branch = (config.events.branch or "").strip()
-    if not branch or not config.digikam.database.strip():
-        return None, None
-    return branch, branch_children(_suggestible_tags(config), branch)
-
-
 @router.get("/summary")
 def get_review_summary(database: Database) -> ReviewSummary:
     with database.session() as session:
@@ -68,7 +62,7 @@ def get_review_summary(database: Database) -> ReviewSummary:
 
 @router.get("/groups")
 def list_review_groups(database: Database, filter: ReviewFilter = "pending") -> ReviewGroups:
-    """Os grupos da revisão com as contagens e o cabeçalho do evento; as fotos vêm por página."""
+    """Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página."""
     with database.session() as session:
         return service.list_groups(session, filter)
 
@@ -91,14 +85,11 @@ def list_review_photos(
 
 
 @router.post("/approve")
-def approve_photos(body: ActionRequest, database: Database) -> ReviewActionResult:
+def approve_photos(body: ApproveRequest, database: Database) -> ReviewActionResult:
     """Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora."""
-    branch, children = (None, None)
-    if body.target.group is not None and body.target.group.startswith(service.EVENT_KEY_PREFIX):
-        branch, children = _event_branch(load_config_or_400())
     try:
         with database.session() as session:
-            return service.approve(session, body.target, branch=branch, children=children)
+            return service.approve(session, body.target, new_tag_name=body.new_tag_name)
     except ReviewError as error:
         raise _bad_request(error) from error
 
@@ -137,32 +128,5 @@ def change_photo_tags(body: ChangeTagsRequest, database: Database) -> ReviewActi
     try:
         with database.session() as session:
             return service.change_tags(session, body.target, body.mode, body.tags)
-    except ReviewError as error:
-        raise _bad_request(error) from error
-
-
-@router.post("/events/{event_id}")
-def review_event(event_id: int, body: EventReviewRequest, database: Database) -> ReviewEvent:
-    """A decisão sobre o evento: aprovar a sugestão, escolher ou digitar o tipo, "sem evento" ou
-    voltar para "a revisar"."""
-    branch: str | None = None
-    children: list[str] | None = None
-    if body.action in ("approve_suggestion", "set_type"):
-        branch, children = _event_branch(load_config_or_400())
-        if branch is None or children is None:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Escolha em Avançado, na Classificação, "
-                    "um ramo de eventos que exista no digiKam."
-                ),
-            )
-    try:
-        with database.session() as session:
-            event = session.get(Event, event_id)
-            if event is None:
-                raise HTTPException(status_code=404, detail="Evento não encontrado.")
-            service.review_event(session, event, body, branch=branch or "", children=children or [])
-            return service.event_header(session, event)
     except ReviewError as error:
         raise _bad_request(error) from error

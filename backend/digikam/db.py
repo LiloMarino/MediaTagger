@@ -7,6 +7,7 @@ import threading
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Literal
 from urllib.parse import unquote
@@ -43,6 +44,8 @@ class Tag:
     name: str
     # `A/B/C`, com o nome exato do banco: acento e maiúscula contam (D3).
     path: str
+    # Quantas mídias visíveis têm a tag dada direto, sem contar as das filhas.
+    usage: int = 0
 
 
 @dataclass(frozen=True)
@@ -62,14 +65,21 @@ class MediaItem:
     path: Path
     # O caminho de cada tag do item, de qualquer ramo (inclusive pessoa e interno).
     tags: tuple[str, ...]
+    # A data de criação que o digiKam guarda (`ImageInformation.creationDate`), sem fuso; nula
+    # quando o banco não a tem.
+    taken_at: datetime | None = None
 
 
 @dataclass(frozen=True)
 class DigikamLibrary:
     schema_version: str | None
     tags: tuple[Tag, ...]
-    # A lista fechada da D4: a árvore sem o ramo interno e sem as pessoas.
+    # A lista fechada da D4: as folhas e as tags já dadas direto a alguma mídia, sem o ramo
+    # interno e sem as pessoas.
     suggestible_tags: tuple[Tag, ...]
+    # As tags que organizam filhas (as que o modelo escolhe como ramo de uma tag nova), sem o ramo
+    # interno e sem as pessoas.
+    branch_tags: tuple[Tag, ...]
     # As tags de pessoa e o nó que só tem pessoas embaixo: o que separa "só pessoas" de "sem tag".
     person_tags: tuple[Tag, ...]
     roots: tuple[AlbumRoot, ...]
@@ -144,7 +154,19 @@ def read_schema_version(connection: sqlite3.Connection) -> str | None:
 def read_tags(connection: sqlite3.Connection) -> tuple[Tag, ...]:
     rows = connection.execute("SELECT id, pid, name FROM Tags ORDER BY id").fetchall()
     paths = _tag_paths(rows)
-    return tuple(Tag(id, pid or 0, name, paths[id]) for id, pid, name in rows)
+    # O uso direto conta só mídia visível: a que o digiKam já tirou da coleção não dá rótulo.
+    usage = dict(
+        connection.execute(
+            """
+            SELECT ImageTags.tagid, COUNT(DISTINCT ImageTags.imageid)
+            FROM ImageTags JOIN Images ON Images.id = ImageTags.imageid
+            WHERE Images.status = ?
+            GROUP BY ImageTags.tagid
+            """,
+            (STATUS_VISIBLE,),
+        ).fetchall()
+    )
+    return tuple(Tag(id, pid or 0, name, paths[id], usage.get(id, 0)) for id, pid, name in rows)
 
 
 def _tag_ids_with(connection: sqlite3.Connection, properties: tuple[str, ...]) -> set[int]:
@@ -207,25 +229,39 @@ def _excluded_and_person_ids(
     return excluded_ids, person_ids
 
 
+def _eligible_children(tags: tuple[Tag, ...], excluded_ids: set[int]) -> dict[int, list[Tag]]:
+    """Os filhos de cada tag que ainda estão na árvore (sem o ramo interno e sem as pessoas)."""
+    children: dict[int, list[Tag]] = {}
+    for tag in tags:
+        if tag.id not in excluded_ids:
+            children.setdefault(tag.pid, []).append(tag)
+    return children
+
+
 def suggestible_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
-    """A árvore sem o ramo interno e sem as pessoas, e sem o nó que só tem pessoas embaixo."""
+    """As tags que o modelo pode sugerir (D4): fora o ramo interno, as pessoas e o nó que só tem
+    pessoas embaixo, entra a folha e a tag que já foi dada direto a alguma mídia. A tag-pai que só
+    organiza as filhas sai."""
     excluded_ids, _ = _excluded_and_person_ids(connection, tags)
-    return tuple(tag for tag in tags if tag.id not in excluded_ids)
+    children = _eligible_children(tags, excluded_ids)
+    return tuple(
+        tag
+        for tag in tags
+        if tag.id not in excluded_ids and (tag.usage > 0 or tag.id not in children)
+    )
+
+
+def branch_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
+    """As tags que organizam filhas da árvore sugerível, com ou sem uso direto."""
+    excluded_ids, _ = _excluded_and_person_ids(connection, tags)
+    children = _eligible_children(tags, excluded_ids)
+    return tuple(tag for tag in tags if tag.id not in excluded_ids and tag.id in children)
 
 
 def person_tags(connection: sqlite3.Connection, tags: tuple[Tag, ...]) -> tuple[Tag, ...]:
     """As tags de pessoa e o nó que só tem pessoas embaixo."""
     _, person_ids = _excluded_and_person_ids(connection, tags)
     return tuple(tag for tag in tags if tag.id in person_ids)
-
-
-def branch_children(tags: tuple[Tag, ...], branch: str) -> list[str] | None:
-    """Os nomes dos filhos diretos da tag de caminho `branch`, na ordem da árvore; `None` quando a
-    tag não existe em `tags`."""
-    parent = next((tag for tag in tags if tag.path == branch), None)
-    if parent is None:
-        return None
-    return [tag.name for tag in tags if tag.pid == parent.id]
 
 
 def _volume_path(identifier: str, drives: DriveSerials) -> Path | None:
@@ -270,22 +306,38 @@ def read_items(
     kinds: dict[int, MediaKind] = {CATEGORY_PHOTO: "photo", CATEGORY_VIDEO: "video"}
     rows = connection.execute(
         """
-        SELECT Images.id, Images.name, Images.category, Albums.albumRoot, Albums.relativePath
-        FROM Images JOIN Albums ON Albums.id = Images.album
+        SELECT Images.id, Images.name, Images.category, Albums.albumRoot, Albums.relativePath,
+            ImageInformation.creationDate
+        FROM Images
+        JOIN Albums ON Albums.id = Images.album
+        LEFT JOIN ImageInformation ON ImageInformation.imageid = Images.id
         WHERE Images.status = ? AND Images.category IN (?, ?)
         ORDER BY Images.id
         """,
         (STATUS_VISIBLE, CATEGORY_PHOTO, CATEGORY_VIDEO),
     )
     items: list[MediaItem] = []
-    for image_id, name, category, root_id, relative_path in rows:
+    for image_id, name, category, root_id, relative_path, creation_date in rows:
         folder = folders.get(root_id)
         if folder is None:
             continue
         path = folder / (relative_path or "").strip("/") / name
         tags_of_item = tuple(sorted(item_tags.get(image_id, [])))
-        items.append(MediaItem(image_id, kinds[category], path, tags_of_item))
+        items.append(
+            MediaItem(image_id, kinds[category], path, tags_of_item, _creation_date(creation_date))
+        )
     return tuple(items)
+
+
+def _creation_date(value: object) -> datetime | None:
+    """A `creationDate` do digiKam (`2024-12-24T19:00:00.000`), sem fuso; texto que não é data
+    vira nulo."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.strip()).replace(tzinfo=None)
+    except ValueError:
+        return None
 
 
 def _warnings(version: str | None, roots: tuple[AlbumRoot, ...]) -> tuple[str, ...]:
@@ -319,9 +371,10 @@ def read_library(
             roots = read_roots(connection, drives)
             items = read_items(connection, roots, tags) if with_items else ()
             suggestible = suggestible_tags(connection, tags)
+            branches = branch_tags(connection, tags)
             people = person_tags(connection, tags)
     return DigikamLibrary(
-        version, tags, suggestible, people, roots, items, _warnings(version, roots)
+        version, tags, suggestible, branches, people, roots, items, _warnings(version, roots)
     )
 
 

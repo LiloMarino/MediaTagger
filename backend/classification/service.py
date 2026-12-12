@@ -1,4 +1,4 @@
-"""A fila, o trabalho em segundo plano e o resumo da classificação em lote."""
+"""A fila, o trabalho em segundo plano e o resumo da classificação em lote, por grupo."""
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -7,7 +7,7 @@ from typing import cast
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, delete, exists, func, select
+from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import llm
@@ -15,14 +15,24 @@ from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
 from ..inventory.models import InventoryItem
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
-from ..media import MediaError, prepare_image
 from ..mediafiles import relative_to_inbox
 from ..state import StateDatabase, utc_now
-from .batch import PHOTOS, BatchGuard, BatchLimits, Clock, eligible_photos
-from .events import EventsSettings, drop_event_failures, run_events_phase
-from .models import ClassificationResult, ResultStatus
+from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
+from .calendar import CalendarIndex
+from .group_call import (
+    DEFAULT_OPTIONS,
+    CallOptions,
+    GroupRequest,
+    GroupResult,
+    ModelSettings,
+    TagChoices,
+    ask_group,
+)
+from .grouping import group_signature, split_by_gap
+from .models import ClassificationGroup, GroupMember
 
-PHASE_PHOTOS = "Fotos"
+# O tanto de ids que uma cláusula `IN` leva por vez.
+CHUNK = 500
 
 
 def local_now() -> datetime:
@@ -30,15 +40,22 @@ def local_now() -> datetime:
 
 
 class ClassificationSummary(BaseModel):
-    """As fotos que o lote considera, e o que cada uma tem agora."""
+    """As fotos que o lote considera e o que cada uma tem agora; as contagens são de mídias, e os
+    grupos têm as próprias."""
 
-    # As fotos elegíveis: presentes, lidas por inteiro e sem marca de duplicata.
+    # As fotos elegíveis: presentes, lidas por inteiro e sem marca de duplicata nem de descarte.
     eligible: int
-    # Elegíveis sem resposta, na fila do próximo lote.
+    # Elegíveis em grupo sem resposta, na fila do próximo lote.
     waiting: int
+    # As mídias de grupo respondido, por desfecho: com tag da lista, com tag nova, "nenhuma destas"
+    # e com falha.
     suggestion: int
+    new_tag: int
     none_of_these: int
     failed: int
+    # Os grupos pelo tempo de agora e quantos esperam resposta.
+    groups: int
+    groups_waiting: int
     # Fotos marcadas como duplicata e ainda na entrada: o lote as pula.
     pending_duplicates: int
     # Fotos marcadas para descarte na Limpeza e ainda na entrada: o lote as pula até alguém decidir.
@@ -62,161 +79,276 @@ def next_stop_time(stop_at: str, now: datetime) -> datetime:
     return today if today > now else today + timedelta(days=1)
 
 
-def _answered() -> ColumnElement[bool]:
-    """A foto tem resposta de quando o conteúdo era o de agora."""
-    return exists().where(
-        ClassificationResult.item_id == InventoryItem.id,
-        ClassificationResult.content_hash == InventoryItem.content_hash,
-    )
-
-
 def _count(session: Session, *conditions: ColumnElement[bool]) -> int:
     return session.scalar(select(func.count()).select_from(InventoryItem).where(*conditions)) or 0
 
 
-@dataclass(frozen=True)
-class ClassificationPlan:
-    """A fila de agora: o que ainda espera resposta, na ordem do caminho."""
+# --- os grupos pelo tempo ----------------------------------------------------------------------
 
-    queue: list[int]
-    # As fotos elegíveis e quantas já têm resposta: o progresso do trabalho conta a unidade
-    # inteira, como numa retomada.
-    total: int
+
+@dataclass(frozen=True)
+class _Entry:
+    item_id: int
+    content_hash: str
+    taken_at: datetime | None
+
+
+@dataclass(frozen=True)
+class TimeGroup:
+    """Mídias seguidas no tempo, em ordem; a assinatura é a identidade do grupo."""
+
+    entries: tuple[_Entry, ...]
 
     @property
-    def done(self) -> int:
-        return self.total - len(self.queue)
+    def signature(self) -> str:
+        return group_signature((entry.item_id, entry.content_hash) for entry in self.entries)
+
+    @property
+    def starts_at(self) -> datetime | None:
+        return self.entries[0].taken_at
+
+    @property
+    def ends_at(self) -> datetime | None:
+        return self.entries[-1].taken_at
+
+
+def time_groups(session: Session) -> list[TimeGroup]:
+    """Os grupos pelo tempo das fotos elegíveis (D5), do mais antigo ao mais novo; a foto sem data
+    forma um grupo de uma, depois dos datados."""
+    rows = session.execute(
+        select(InventoryItem.id, InventoryItem.content_hash, InventoryItem.taken_at)
+        .where(*eligible_photos())
+        .order_by(InventoryItem.id)
+    )
+    entries = [
+        _Entry(item_id, cast(str, content_hash), taken) for item_id, content_hash, taken in rows
+    ]
+    return [
+        TimeGroup(tuple(group)) for group in split_by_gap(entries, lambda entry: entry.taken_at)
+    ]
+
+
+def _chunks(ids: list[int]) -> list[list[int]]:
+    return [ids[start : start + CHUNK] for start in range(0, len(ids), CHUNK)]
+
+
+def _remove_groups(session: Session, group_ids: list[int]) -> None:
+    for chunk in _chunks(group_ids):
+        session.execute(delete(GroupMember).where(GroupMember.group_id.in_(chunk)))
+        session.execute(delete(ClassificationGroup).where(ClassificationGroup.id.in_(chunk)))
+
+
+def sync_groups(session: Session, groups: list[TimeGroup]) -> dict[str, int]:
+    """Deixa no estado os grupos de agora: o grupo cujos membros e conteúdo não mudaram guarda a
+    resposta, o resto sai e os novos entram sem resposta. Devolve o id de cada assinatura."""
+    wanted = {group.signature for group in groups}
+    existing = {
+        signature: group_id
+        for signature, group_id in session.execute(
+            select(ClassificationGroup.signature, ClassificationGroup.id)
+        )
+    }
+    _remove_groups(session, [gid for sig, gid in existing.items() if sig not in wanted])
+    session.flush()
+    for group in groups:
+        signature = group.signature
+        if signature in existing:
+            continue
+        row = ClassificationGroup(
+            signature=signature,
+            starts_at=group.starts_at,
+            ends_at=group.ends_at,
+            media_count=len(group.entries),
+        )
+        session.add(row)
+        session.flush()
+        existing[signature] = row.id
+        session.add_all(
+            GroupMember(
+                group_id=row.id,
+                item_id=entry.item_id,
+                content_hash=entry.content_hash,
+                suggested_tags=[],
+            )
+            for entry in group.entries
+        )
+    session.commit()
+    return existing
+
+
+def _answered_signatures(session: Session) -> dict[str, str | None]:
+    """A assinatura de cada grupo respondido e o desfecho dele."""
+    return {
+        signature: outcome
+        for signature, outcome in session.execute(
+            select(ClassificationGroup.signature, ClassificationGroup.outcome).where(
+                ClassificationGroup.answered_at.is_not(None)
+            )
+        )
+    }
+
+
+@dataclass(frozen=True)
+class QueuedGroup:
+    id: int
+    # Quantas mídias o grupo tem: o andamento do trabalho conta mídias.
+    size: int
+
+
+@dataclass(frozen=True)
+class ClassificationPlan:
+    """A fila de agora: os grupos que ainda esperam resposta, do mais antigo ao mais novo."""
+
+    queue: list[QueuedGroup]
+    # As fotos elegíveis e quantas já estão em grupo respondido: o progresso do trabalho conta a
+    # unidade inteira, como numa retomada.
+    total: int
+    done: int
 
 
 def plan_classification(session: Session) -> ClassificationPlan:
-    queue = list(
-        session.scalars(
-            select(InventoryItem.id)
-            .where(*eligible_photos(), ~_answered())
-            .order_by(InventoryItem.path)
-        )
-    )
-    return ClassificationPlan(queue, _count(session, *eligible_photos()))
+    groups = time_groups(session)
+    ids = sync_groups(session, groups)
+    answered = _answered_signatures(session)
+    queue = [
+        QueuedGroup(ids[group.signature], len(group.entries))
+        for group in groups
+        if group.signature not in answered
+    ]
+    total = sum(len(group.entries) for group in groups)
+    return ClassificationPlan(queue, total, total - sum(group.size for group in queue))
 
 
 def drop_failures(session: Session) -> None:
-    """Tira as falhas da condição de respondidas: as fotos e os eventos delas voltam à fila."""
-    session.execute(delete(ClassificationResult).where(ClassificationResult.status == "failure"))
+    """Tira os grupos com falha: as mídias deles voltam à fila."""
+    failed = list(
+        session.scalars(
+            select(ClassificationGroup.id).where(ClassificationGroup.outcome == "failure")
+        )
+    )
+    _remove_groups(session, failed)
     session.commit()
-    drop_event_failures(session)
+
+
+# --- a pergunta de cada grupo ------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class BatchSettings:
-    """O que cada chamada ao modelo usa; a lista de tags é lida uma vez por lote."""
+    """O que cada chamada ao modelo usa; a lista de tags e o calendário são lidos uma vez por
+    lote."""
 
     base_url: str
     model: str
-    prompt: str
     max_side: int
     timeout: float
-    tag_paths: list[str]
+    choices: TagChoices
+    calendar_index: CalendarIndex
+    options: CallOptions = DEFAULT_OPTIONS
 
 
-def _outcome_row(
-    item_id: int, content_hash: str, model: str, outcome: llm.Suggestion | llm.Failure
-) -> ClassificationResult:
-    if outcome.kind == "failure":
-        return ClassificationResult(
-            item_id=item_id,
-            content_hash=content_hash,
-            status="failure",
-            suggested_tags=[],
-            failure_reason=outcome.reason,
-            raw_text=outcome.raw_text,
-            model=model,
-            classified_at=utc_now(),
-        )
-    none_of_these = outcome.tags == [llm.NONE_OF_THESE]
-    status: ResultStatus = "none_of_these" if none_of_these else "suggestion"
-    return ClassificationResult(
-        item_id=item_id,
-        content_hash=content_hash,
-        status=status,
-        suggested_tags=[] if none_of_these else outcome.tags,
-        description=outcome.description,
-        model=model,
-        classified_at=utc_now(),
-    )
+def _store_answer(
+    session: Session,
+    group_id: int,
+    item_ids: list[int],
+    result: GroupResult,
+    settings: BatchSettings,
+    calendar: list[dict[str, object]],
+) -> None:
+    group = session.get(ClassificationGroup, group_id)
+    if group is None:
+        return
+    group.model = settings.model
+    group.calls = result.calls
+    group.calendar = calendar
+    group.answered_at = utc_now()
+    content_tags: dict[int, str] = {}
+    group_tag: str | None = None
+    if result.answer is None:
+        failure = cast(llm.Failure, result.failure)
+        group.outcome = "failure"
+        group.failure_reason = failure.reason
+        group.raw_text = failure.raw_text
+    else:
+        answer = result.answer
+        content_tags = answer.content_tags
+        group.description = answer.description
+        group_tag = answer.tag
+        if answer.tag is not None:
+            group.outcome = "tag"
+            group.tag = answer.tag
+        elif answer.new_tag is not None:
+            group.outcome = "new"
+            group.new_branch = answer.new_tag.branch
+            group.new_name = answer.new_tag.name
+        else:
+            group.outcome = "none_of_these"
+    members = {
+        member.item_id: member
+        for member in session.scalars(select(GroupMember).where(GroupMember.group_id == group_id))
+    }
+    for position, item_id in enumerate(item_ids):
+        member = members[item_id]
+        content = content_tags.get(position)
+        member.content_tag = content
+        member.suggested_tags = [tag for tag in (group_tag, content) if tag is not None]
 
 
-def _classify_item(
+def _classify_group(
     database: StateDatabase,
-    item_id: int,
+    queued: QueuedGroup,
     settings: BatchSettings,
     transport: httpx.BaseTransport | None,
 ) -> llm.Failure | None:
-    """Classifica e grava a resposta. Devolve a falha do modelo quando houve; com o servidor fora
-    do ar (`connection`) nada é gravado e a foto segue na fila."""
+    """Pergunta o grupo e grava a resposta. Devolve a falha do modelo quando houve; com o servidor
+    fora do ar (`connection`) nada é gravado e o grupo segue na fila."""
     # A sessão fica fechada durante a chamada ao modelo, que pode levar minutos.
     with database.session() as session:
-        row = session.execute(
-            select(InventoryItem.path, InventoryItem.content_hash).where(
-                InventoryItem.id == item_id
-            )
-        ).first()
-    if row is None or row.content_hash is None:
-        return None
-    path, content_hash = row.path, row.content_hash
+        group = session.get(ClassificationGroup, queued.id)
+        if group is None:
+            return None
+        starts_at, ends_at = group.starts_at, group.ends_at
+        rows = session.execute(
+            select(InventoryItem.id, InventoryItem.path)
+            .join(GroupMember, GroupMember.item_id == InventoryItem.id)
+            .where(GroupMember.group_id == queued.id)
+            .order_by(InventoryItem.taken_at, InventoryItem.id)
+        ).all()
+    item_ids = [row.id for row in rows]
+    calendar = (
+        settings.calendar_index.for_span(starts_at, ends_at)
+        if settings.options.use_calendar
+        else []
+    )
+    result = ask_group(
+        GroupRequest(
+            sources=[Path(row.path) for row in rows],
+            starts_at=starts_at,
+            ends_at=ends_at,
+            calendar=calendar,
+        ),
+        settings.choices,
+        ModelSettings(settings.base_url, settings.model, settings.max_side, settings.timeout),
+        settings.options,
+        transport,
+    )
+    failure = result.failure
+    if failure is not None and failure.error_kind == "connection":
+        return failure
 
-    result: ClassificationResult
-    failure: llm.Failure | None = None
-    try:
-        image_jpeg = prepare_image(Path(path), settings.max_side)
-    except MediaError as error:
-        failure = llm.Failure(kind="failure", reason=str(error), raw_text=None)
-        result = _outcome_row(item_id, content_hash, settings.model, failure)
-    else:
-        classification = llm.classify_image(
-            settings.base_url,
-            model=settings.model,
-            prompt=settings.prompt,
-            tag_paths=settings.tag_paths,
-            image_jpeg=image_jpeg,
-            timeout=settings.timeout,
-            transport=transport,
-        )
-        if classification.outcome.kind == "failure":
-            failure = classification.outcome
-            if failure.error_kind == "connection":
-                return failure
-        result = _outcome_row(item_id, content_hash, settings.model, classification.outcome)
-
-    # A resposta vai para o banco assim que sai: uma parada ou uma queda perde no máximo a foto
+    # A resposta vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
     # em curso.
     with database.session() as session:
-        session.execute(delete(ClassificationResult).where(ClassificationResult.item_id == item_id))
-        session.add(result)
+        _store_answer(
+            session,
+            queued.id,
+            item_ids,
+            result,
+            settings,
+            [entry.model_dump() for entry in calendar],
+        )
         session.commit()
     return failure
-
-
-def _run_photos(
-    context: JobContext,
-    guard: BatchGuard,
-    database: StateDatabase,
-    plan: ClassificationPlan,
-    settings: BatchSettings,
-    transport: httpx.BaseTransport | None,
-) -> bool:
-    """Classifica a fila em ordem, uma foto por vez. Devolve se a fila chegou ao fim."""
-    done = plan.done
-    for item_id in plan.queue:
-        if guard.must_stop():
-            return False
-        failure = _classify_item(database, item_id, settings, transport)
-        if guard.server_unreachable(failure, PHOTOS):
-            return False
-        done += 1
-        context.advance(done)
-        if guard.server_in_trouble(failure, PHOTOS):
-            return False
-    return True
 
 
 def make_work(
@@ -225,31 +357,29 @@ def make_work(
     settings: BatchSettings,
     limits: BatchLimits,
     *,
-    events: EventsSettings | None,
     clock: Clock,
     transport: httpx.BaseTransport | None,
 ) -> Work:
-    """O trabalho do lote: as fotos da fila e, com a fila zerada nesta rodada, os eventos. A fase
-    de eventos só existe com o ramo de eventos configurado (`events`)."""
+    """O trabalho do lote: os grupos da fila, um por vez, com a parada conferida entre eles."""
 
     def work(context: JobContext) -> None:
         guard = BatchGuard(context, limits, clock)
-        if not _run_photos(context, guard, database, plan, settings, transport):
-            return
-        if events is not None:
-            run_events_phase(
-                context,
-                guard,
-                database,
-                events,
-                base_url=settings.base_url,
-                model=settings.model,
-                max_side=settings.max_side,
-                timeout=settings.timeout,
-                transport=transport,
-            )
+        done = plan.done
+        for queued in plan.queue:
+            if guard.must_stop():
+                return
+            failure = _classify_group(database, queued, settings, transport)
+            if guard.server_unreachable(failure, GROUPS):
+                return
+            done += queued.size
+            context.advance(done)
+            if guard.server_in_trouble(failure, GROUPS, media=queued.size):
+                return
 
     return work
+
+
+# --- o resumo ----------------------------------------------------------------------------------
 
 
 def _last_job(session: Session) -> JobInfo | None:
@@ -260,22 +390,18 @@ def _last_job(session: Session) -> JobInfo | None:
 
 
 def summarize(session: Session) -> ClassificationSummary:
-    eligible = eligible_photos()
-
-    def count_status(status: ResultStatus) -> int:
-        return (
-            session.scalar(
-                select(func.count())
-                .select_from(ClassificationResult)
-                .join(InventoryItem, InventoryItem.id == ClassificationResult.item_id)
-                .where(
-                    *eligible,
-                    ClassificationResult.content_hash == InventoryItem.content_hash,
-                    ClassificationResult.status == status,
-                )
-            )
-            or 0
-        )
+    groups = time_groups(session)
+    answered = _answered_signatures(session)
+    media_by_outcome: dict[str | None, int] = {}
+    waiting_groups = waiting_media = 0
+    for group in groups:
+        signature = group.signature
+        if signature in answered:
+            outcome = answered[signature]
+            media_by_outcome[outcome] = media_by_outcome.get(outcome, 0) + len(group.entries)
+        else:
+            waiting_groups += 1
+            waiting_media += len(group.entries)
 
     pending_duplicates = (
         session.scalar(
@@ -289,27 +415,30 @@ def summarize(session: Session) -> ClassificationSummary:
         )
         or 0
     )
-    pending_cleanup = _count(session, *candidate_photos(), marked_for_cleanup())
     return ClassificationSummary(
-        eligible=_count(session, *eligible),
-        waiting=_count(session, *eligible, ~_answered()),
-        suggestion=count_status("suggestion"),
-        none_of_these=count_status("none_of_these"),
-        failed=count_status("failure"),
+        eligible=sum(len(group.entries) for group in groups),
+        waiting=waiting_media,
+        suggestion=media_by_outcome.get("tag", 0),
+        new_tag=media_by_outcome.get("new", 0),
+        none_of_these=media_by_outcome.get("none_of_these", 0),
+        failed=media_by_outcome.get("failure", 0),
+        groups=len(groups),
+        groups_waiting=waiting_groups,
         pending_duplicates=pending_duplicates,
-        pending_cleanup=pending_cleanup,
+        pending_cleanup=_count(session, *candidate_photos(), marked_for_cleanup()),
         last_job=_last_job(session),
     )
 
 
 def list_failures(session: Session, inbox: str, limit: int) -> list[FailureInfo]:
     rows = session.execute(
-        select(InventoryItem.id, InventoryItem.path, ClassificationResult.failure_reason)
-        .join(ClassificationResult, ClassificationResult.item_id == InventoryItem.id)
+        select(InventoryItem.id, InventoryItem.path, ClassificationGroup.failure_reason)
+        .join(GroupMember, GroupMember.item_id == InventoryItem.id)
+        .join(ClassificationGroup, ClassificationGroup.id == GroupMember.group_id)
         .where(
             *eligible_photos(),
-            ClassificationResult.content_hash == InventoryItem.content_hash,
-            ClassificationResult.status == "failure",
+            GroupMember.content_hash == InventoryItem.content_hash,
+            ClassificationGroup.outcome == "failure",
         )
         .order_by(InventoryItem.path)
         .limit(limit)

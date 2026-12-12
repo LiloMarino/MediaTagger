@@ -9,7 +9,6 @@ from backend.config import (
     ConfigError,
     DigikamConfig,
     DuplicatesConfig,
-    EventsConfig,
     ModelConfig,
     PathsConfig,
 )
@@ -68,7 +67,6 @@ def test_a_config_toml_without_the_new_model_fields_gets_the_defaults() -> None:
     assert model.name == "um-modelo"
     assert model.max_side == 1024
     assert model.timeout_seconds == 300
-    assert model.prompt == config.DEFAULT_PROMPT
 
 
 def test_the_model_name_is_empty_by_default_which_means_the_loaded_one() -> None:
@@ -89,9 +87,15 @@ def test_the_old_default_max_side_becomes_the_new_one_and_other_values_stay(
     assert config.load_config().model.max_side == expected
 
 
-def test_the_default_prompt_asks_for_none_of_these() -> None:
-    assert "nenhuma destas" in config.DEFAULT_PROMPT
-    assert "1 a 3 tags" in config.DEFAULT_PROMPT
+def test_a_config_toml_with_the_old_model_prompt_is_read_without_error() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text('[model]\nname = "um-modelo"\nprompt = "Escolha as tags."\n', encoding="utf-8")
+
+    model = config.load_config().model
+
+    assert model.name == "um-modelo"
+    assert not hasattr(model, "prompt")
 
 
 def test_a_config_toml_without_the_duplicates_section_gets_the_default_phash_limit() -> None:
@@ -135,21 +139,29 @@ def test_the_max_items_limit_must_be_at_least_one() -> None:
         ClassificationConfig(max_items=0)
 
 
-def test_the_events_section_defaults_to_no_branch_and_survives_a_round_trip() -> None:
-    assert config.load_config().events == EventsConfig(branch=None, gap_hours=3, min_photos=5)
+def test_the_events_branch_defaults_to_deduced_and_survives_a_round_trip() -> None:
+    assert config.load_config().classification.events_branch is None
 
-    saved = AppConfig(events=EventsConfig(branch="Evento", gap_hours=1.5, min_photos=8))
+    saved = AppConfig(classification=ClassificationConfig(events_branch="Evento"))
     config.save_config(saved)
 
-    assert config.load_config().events == saved.events
+    assert config.load_config().classification.events_branch == "Evento"
 
 
-@pytest.mark.parametrize(("gap_hours", "min_photos"), [(0, 5), (-1, 5), (3, 1), (3, 0)])
-def test_the_events_gap_must_be_positive_and_the_minimum_at_least_two(
-    gap_hours: float, min_photos: int
-) -> None:
-    with pytest.raises(ValueError, match=r"gap_hours|min_photos"):
-        EventsConfig(gap_hours=gap_hours, min_photos=min_photos)
+def test_an_old_config_toml_with_the_events_section_loads_and_drops_it_on_save() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        '[events]\nbranch = "Evento"\ngap_hours = 2.5\nmin_photos = 8\n'
+        "[classification]\nmax_items = 10\n",
+        encoding="utf-8",
+    )
+
+    loaded = config.load_config()
+    config.save_config(loaded)
+
+    assert loaded.classification == ClassificationConfig(max_items=10)
+    assert "events" not in tomllib.loads(path.read_text(encoding="utf-8"))
 
 
 def test_an_old_config_toml_with_the_removed_folder_keys_loads_and_drops_them_on_save() -> None:

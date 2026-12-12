@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import config as config_store
@@ -17,20 +17,14 @@ from ..api import (
     read_library_or_400,
     resolve_model_or_400,
 )
-from ..config import STOP_AT_PATTERN, ClassificationConfig
+from ..config import STOP_AT_PATTERN
 from ..jobs import JobInfo, JobRunner, NothingToDo, Prepared
 from ..state import StateDatabase
 from .batch import BatchLimits
-from .events import (
-    EventsOverview,
-    event_mosaic,
-    events_settings,
-    pending_event_count,
-    summarize_events,
-)
-from .models import Event
+from .calendar import CalendarIndex
+from .events_branch import EventsBranchInfo, deduce_events_branch
+from .group_call import CallOptions, TagChoices
 from .service import (
-    PHASE_PHOTOS,
     BatchSettings,
     ClassificationSummary,
     FailureInfo,
@@ -44,10 +38,6 @@ from .service import (
 
 router = APIRouter(
     prefix="/api/classification", generate_unique_id_function=lambda route: route.name
-)
-
-events_router = APIRouter(
-    prefix="/api/events", generate_unique_id_function=lambda route: route.name
 )
 
 FAILURES_LIMIT = 200
@@ -83,52 +73,51 @@ def start_classification(
 ) -> JobInfo:
     """Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez."""
 
-    # A fila de fotos, o modelo e o horário de parar são os de quando o lote começa: um lote que
+    # A fila de grupos, o modelo e o horário de parar são os de quando o lote começa: um lote que
     # espera um inventário classifica o que o inventário registrou.
     def prepare() -> Prepared:
         config = load_runnable_config()
-        library = read_library_or_400(config, with_items=False)
+        library = read_library_or_400(config, with_items=True)
         tag_paths = [tag.path for tag in library.suggestible_tags]
         if not tag_paths:
             raise HTTPException(
                 status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
             )
 
-        events = events_settings(config.events, library.suggestible_tags)
         with database.session() as session:
             if body.retry_failures:
                 drop_failures(session)
             plan = plan_classification(session)
-            pending_events = 0 if events is None else pending_event_count(session, events)
-        if not plan.queue and not pending_events:
-            raise NothingToDo("Nenhuma foto nem evento espera resposta.")
+        if not plan.queue:
+            raise NothingToDo("Nenhum grupo espera resposta.")
 
         # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
         model = resolve_model_or_400(config, transport)
 
         # O último valor usado fica na configuração, para a próxima vez.
-        config.classification = ClassificationConfig(max_items=body.max_items, stop_at=body.stop_at)
+        config.classification = config.classification.model_copy(
+            update={"max_items": body.max_items, "stop_at": body.stop_at}
+        )
         config_store.save_config(config)
 
         limits = BatchLimits(
             max_items=body.max_items,
             stop_at=None if body.stop_at is None else next_stop_time(body.stop_at, clock()),
         )
+        branch = deduce_events_branch(config.classification.events_branch, library).effective
         settings = BatchSettings(
             base_url=config.model.base_url,
             model=model.name,
-            prompt=config.model.prompt,
             max_side=config.model.max_side,
             timeout=config.model.timeout_seconds,
-            tag_paths=tag_paths,
+            choices=TagChoices(tag_paths, [tag.path for tag in library.branch_tags]),
+            calendar_index=CalendarIndex.build(library.items, branch),
+            options=CallOptions(),
         )
         return Prepared(
             total=plan.total,
             done=plan.done,
-            phase=PHASE_PHOTOS,
-            work=make_work(
-                database, plan, settings, limits, events=events, clock=clock, transport=transport
-            ),
+            work=make_work(database, plan, settings, limits, clock=clock, transport=transport),
         )
 
     return jobs.submit("classification", prepare)
@@ -148,21 +137,9 @@ def list_classification_failures(database: Database) -> list[FailureInfo]:
         return list_failures(session, inbox, FAILURES_LIMIT)
 
 
-@router.get("/events")
-def get_classification_events(database: Database) -> EventsOverview:
-    """Os eventos achados pelo tempo e o tipo que o modelo sugeriu para cada um."""
-    with database.session() as session:
-        return summarize_events(session)
-
-
-@events_router.get("/{event_id}/mosaic", response_class=Response)
-def get_event_mosaic(event_id: int, database: Database) -> Response:
-    """O mosaico de miniaturas que o modelo vê do evento, montado na hora."""
-    max_side = config_store.load_config().model.max_side
-    with database.session() as session:
-        if session.get(Event, event_id) is None:
-            raise HTTPException(status_code=404, detail="Evento não encontrado.")
-        mosaic = event_mosaic(session, event_id, max_side)
-    if mosaic is None:
-        raise HTTPException(status_code=404, detail="O evento não tem miniatura.")
-    return Response(content=mosaic, media_type="image/jpeg")
+@router.get("/events-branch")
+def get_events_branch() -> EventsBranchInfo:
+    """O ramo da árvore do digiKam que organiza os eventos, deduzido das mídias da Biblioteca."""
+    config = load_runnable_config()
+    library = read_library_or_400(config, with_items=True)
+    return deduce_events_branch(config.classification.events_branch, library)

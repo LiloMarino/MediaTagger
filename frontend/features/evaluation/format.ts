@@ -14,9 +14,9 @@ export function formatDate(iso: string) {
   return DATE.format(new Date(iso))
 }
 
-// "4.350 fotos × 9,8 s ≈ 11,8 horas"; abaixo de uma hora, a conta sai em minutos.
-export function formatProjection(photos: number, meanSeconds: number, hours: number) {
-  const product = `${formatNumber(photos)} fotos × ${formatSeconds(meanSeconds)}`
+// "4.350 fotos × 2,4 s ≈ 2,9 horas"; abaixo de uma hora, a conta sai em minutos.
+export function formatProjection(photos: number, secondsPerMedia: number, hours: number) {
+  const product = `${formatNumber(photos)} fotos × ${formatSeconds(secondsPerMedia)}`
   if (hours < 1) {
     const minutes = Math.round(hours * 60)
     if (minutes < 1) return `${product}: menos de 1 minuto`

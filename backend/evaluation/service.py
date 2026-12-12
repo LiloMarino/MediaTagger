@@ -1,4 +1,4 @@
-"""Criar, rodar e resumir as rodadas da avaliação."""
+"""Criar, rodar e resumir as rodadas da avaliação (Medir acerto)."""
 
 import secrets
 from dataclasses import dataclass
@@ -11,22 +11,30 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .. import llm
+from ..classification.calendar import CalendarEntry, CalendarIndex
+from ..classification.events_branch import deduce_events_branch
+from ..classification.group_call import (
+    DEFAULT_OPTIONS,
+    CallOptions,
+    GroupRequest,
+    ModelSettings,
+    TagChoices,
+    ask_group,
+)
 from ..config import AppConfig
 from ..digikam.db import DigikamLibrary
 from ..jobs import Job, JobContext, JobStatus, Work
-from ..media import MediaError, prepare_image
 from ..state import StateDatabase, utc_now
-from .models import EvalItem, EvalRun
-from .report import Report, compute_report
-from .sampling import Candidate, draw_sample
+from .models import EvalGroup, EvalItem, EvalRun
+from .report import GroupRows, Report, compute_report
+from .sampling import draw_groups, library_groups
 
 DEFAULT_SAMPLE_SIZE = 200
 SEED_LIMIT = 2**31
 
 
 class NoCandidatesError(Exception):
-    """O acervo não tem foto com tag sugerível (nem só de pessoa) no disco."""
+    """O acervo não tem foto com tag sugerível no disco."""
 
 
 class RunInfo(BaseModel):
@@ -36,46 +44,27 @@ class RunInfo(BaseModel):
     created_at: datetime
     base_url: str
     model: str
-    prompt: str
     max_side: int
+    # Quantos grupos foram pedidos no sorteio.
     requested_size: int
     seed: int
+    mosaic_size: int
+    use_calendar: bool
+    events_branch: str | None
     status: JobStatus
-    # Itens já processados (com resposta, falha ou arquivo sumido) e o total sorteado.
+    # Grupos já processados (com resposta ou falha) e o total sorteado.
     processed: int
     total: int
-    # Fotos do grupo principal que o modelo acertou inteiras, de quantas foram contadas.
-    correct: int
+    # Mídias que receberiam uma tag da Biblioteca delas, de quantas foram contadas.
+    hits: int
     counted: int
+    # As mídias que acertariam com a tag mais comum do grupo, sobre as mesmas contadas.
+    ceiling_hits: int
 
 
 class RunReport(BaseModel):
     run: RunInfo
     report: Report
-
-
-def candidates_from_library(library: DigikamLibrary) -> tuple[list[Candidate], dict[int, Path]]:
-    """As fotos visíveis com o arquivo no disco, em dois grupos: o principal (ao menos uma tag
-    sugerível) e o só pessoas (nenhuma sugerível e ao menos uma de pessoa). Foto sem tag, ou só
-    com tag interna, fica de fora."""
-    suggestible = {tag.path for tag in library.suggestible_tags}
-    people = {tag.path for tag in library.person_tags}
-    candidates: list[Candidate] = []
-    paths: dict[int, Path] = {}
-    for item in library.items:
-        if item.kind != "photo":
-            continue
-        true_tags = tuple(tag for tag in item.tags if tag in suggestible)
-        if true_tags:
-            candidate = Candidate(item.id, "main", true_tags)
-        elif any(tag in people for tag in item.tags):
-            candidate = Candidate(item.id, "people_only", ())
-        else:
-            continue
-        if item.path.is_file():
-            candidates.append(candidate)
-            paths[item.id] = item.path
-    return candidates, paths
 
 
 def create_run(
@@ -85,114 +74,143 @@ def create_run(
     size: int,
     *,
     model: str,
+    options: CallOptions = DEFAULT_OPTIONS,
     seed: int | None = None,
 ) -> EvalRun:
-    """Sorteia a amostra e grava a rodada com tudo o que a explica e a retoma."""
-    candidates, paths = candidates_from_library(library)
+    """Sorteia os grupos de agora e grava a rodada com tudo o que a explica e a retoma: o
+    calendário de cada grupo já sai sem o ano dele."""
+    suggestible = [tag.path for tag in library.suggestible_tags]
+    groups = library_groups(library, suggestible)
     seed = secrets.randbelow(SEED_LIMIT) if seed is None else seed
-    sample = draw_sample(candidates, size, seed)
+    sample = draw_groups(groups, size, seed)
     if not sample:
         raise NoCandidatesError("O acervo não tem foto com tag sugerível no disco.")
 
+    branch = deduce_events_branch(config.classification.events_branch, library).effective
+    calendar_index = CalendarIndex.build(library.items, branch)
     run = EvalRun(
         created_at=utc_now(),
         base_url=config.model.base_url,
         model=model,
-        prompt=config.model.prompt,
         max_side=config.model.max_side,
-        tag_paths=[tag.path for tag in library.suggestible_tags],
+        tag_paths=suggestible,
+        branches=[tag.path for tag in library.branch_tags],
         requested_size=size,
         seed=seed,
+        mosaic_size=options.mosaic_size,
+        use_calendar=options.use_calendar,
+        events_branch=branch,
     )
     session.add(run)
     session.flush()
-    session.add_all(
-        EvalItem(
+    known = set(suggestible)
+    for members in sample:
+        starts_at, ends_at = members[0].taken_at, members[-1].taken_at
+        group = EvalGroup(
             run_id=run.id,
-            digikam_image_id=candidate.image_id,
-            path=str(paths[candidate.image_id]),
-            item_group=candidate.group,
-            true_tags=list(candidate.tags),
+            starts_at=starts_at,
+            ends_at=ends_at,
+            calendar=[entry.model_dump() for entry in calendar_index.for_span(starts_at, ends_at)],
             status="pending",
         )
-        for candidate in sample
-    )
+        session.add(group)
+        session.flush()
+        session.add_all(
+            EvalItem(
+                group_id=group.id,
+                digikam_image_id=item.id,
+                path=str(item.path),
+                true_tags=[tag for tag in item.tags if tag in known],
+            )
+            for item in members
+        )
     session.commit()
     return run
 
 
-def pending_count(session: Session, run_id: int) -> int:
-    return (
-        session.scalar(
-            select(func.count())
-            .select_from(EvalItem)
-            .where(EvalItem.run_id == run_id, EvalItem.status == "pending")
-        )
-        or 0
-    )
+@dataclass(frozen=True)
+class Progress:
+    """O que falta da rodada, em grupos e em mídias."""
+
+    pending_groups: int
+    pending_media: int
+    total_media: int
 
 
-def item_total(session: Session, run_id: int) -> int:
-    return (
-        session.scalar(select(func.count()).select_from(EvalItem).where(EvalItem.run_id == run_id))
-        or 0
-    )
+def progress(session: Session, run_id: int) -> Progress:
+    rows = session.execute(
+        select(EvalGroup.status, func.count(EvalItem.id))
+        .join(EvalItem, EvalItem.group_id == EvalGroup.id)
+        .where(EvalGroup.run_id == run_id)
+        .group_by(EvalGroup.id)
+    ).all()
+    pending = [count for status, count in rows if status == "pending"]
+    return Progress(len(pending), sum(pending), sum(count for _, count in rows))
 
 
 @dataclass(frozen=True)
 class _RunSettings:
     """O que a rodada guardou: a retomada usa estes valores, não os da configuração de agora."""
 
-    base_url: str
-    model: str
-    prompt: str
-    max_side: int
-    tag_paths: list[str]
+    model: ModelSettings
+    choices: TagChoices
+    options: CallOptions
 
 
-def _process_item(
+def _process_group(
     database: StateDatabase,
-    item_id: int,
+    group_id: int,
     settings: _RunSettings,
-    timeout: float,
     transport: httpx.BaseTransport | None,
 ) -> None:
     with database.session() as session:
-        item = session.get(EvalItem, item_id)
-        if item is None:
+        group = session.get(EvalGroup, group_id)
+        if group is None:
             return
-        path = Path(item.path)
-        if not path.is_file():
-            item.status = "missing"
+        paths = [
+            Path(path)
+            for path in session.scalars(
+                select(EvalItem.path).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
+            )
+        ]
+        request = GroupRequest(
+            sources=paths,
+            starts_at=group.starts_at,
+            ends_at=group.ends_at,
+            calendar=[CalendarEntry.model_validate(entry) for entry in group.calendar],
+        )
+    # O modelo recebe só as imagens, as datas, o calendário e a lista de tags: as tags verdadeiras
+    # ficam de fora.
+    result = ask_group(request, settings.choices, settings.model, settings.options, transport)
+
+    # O resultado vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
+    # em curso.
+    with database.session() as session:
+        group = session.get(EvalGroup, group_id)
+        assert group is not None
+        group.calls = result.calls
+        group.seconds = result.seconds
+        if result.answer is None:
+            failure = result.failure
+            assert failure is not None
+            group.status = "failed"
+            group.failure_reason = failure.reason
+            group.raw_text = failure.raw_text
         else:
-            try:
-                image_jpeg = prepare_image(path, settings.max_side)
-            except MediaError as error:
-                item.status = "failed"
-                item.failure_reason = str(error)
-            else:
-                # O modelo recebe só a imagem e a lista de tags: as tags verdadeiras ficam de fora.
-                result = llm.classify_image(
-                    settings.base_url,
-                    model=settings.model,
-                    prompt=settings.prompt,
-                    tag_paths=settings.tag_paths,
-                    image_jpeg=image_jpeg,
-                    timeout=timeout,
-                    transport=transport,
-                )
-                item.seconds = result.seconds
-                outcome = result.outcome
-                if outcome.kind == "suggestion":
-                    item.status = "done"
-                    item.suggested_tags = outcome.tags
-                    item.description = outcome.description
-                else:
-                    item.status = "failed"
-                    item.failure_reason = outcome.reason
-                    item.raw_text = outcome.raw_text
-        # O resultado vai para o banco assim que sai: uma parada ou uma queda perde no máximo
-        # a foto em curso.
+            answer = result.answer
+            group.status = "done"
+            group.group_tag = answer.tag
+            group.new_tag = (
+                None
+                if answer.new_tag is None
+                else {"branch": answer.new_tag.branch, "name": answer.new_tag.name}
+            )
+            group.description = answer.description
+            items = session.scalars(
+                select(EvalItem).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
+            )
+            for position, item in enumerate(items):
+                item.content_tag = answer.content_tags.get(position)
         session.commit()
 
 
@@ -203,7 +221,8 @@ def make_work(
     timeout: float,
     transport: httpx.BaseTransport | None,
 ) -> Work:
-    """O trabalho que processa os itens pendentes da rodada, na ordem do sorteio."""
+    """O trabalho que processa os grupos pendentes da rodada, na ordem do sorteio; o andamento
+    conta mídias."""
 
     def work(context: JobContext) -> None:
         with database.session() as session:
@@ -211,22 +230,25 @@ def make_work(
             if run is None:
                 return
             settings = _RunSettings(
-                run.base_url, run.model, run.prompt, run.max_side, list(run.tag_paths)
+                ModelSettings(run.base_url, run.model, run.max_side, timeout),
+                TagChoices(list(run.tag_paths), list(run.branches)),
+                CallOptions(run.mosaic_size, run.use_calendar),
             )
-            pending = list(
-                session.scalars(
-                    select(EvalItem.id)
-                    .where(EvalItem.run_id == run_id, EvalItem.status == "pending")
-                    .order_by(EvalItem.id)
-                )
-            )
-            done = item_total(session, run_id) - len(pending)
-        for item_id in pending:
-            # A parada vale depois da foto em curso.
+            pending = session.execute(
+                select(EvalGroup.id, func.count(EvalItem.id))
+                .join(EvalItem, EvalItem.group_id == EvalGroup.id)
+                .where(EvalGroup.run_id == run_id, EvalGroup.status == "pending")
+                .group_by(EvalGroup.id)
+                .order_by(EvalGroup.id)
+            ).all()
+            state = progress(session, run_id)
+        done = state.total_media - state.pending_media
+        for group_id, size in pending:
+            # A parada vale depois do grupo em curso.
             if context.stop_requested:
                 return
-            _process_item(database, item_id, settings, timeout, transport)
-            done += 1
+            _process_group(database, group_id, settings, transport)
+            done += size
             context.advance(done)
 
     return work
@@ -248,30 +270,43 @@ def _run_status(session: Session, run_id: int, *, queued: bool) -> JobStatus:
     return "queued" if queued and status != "running" else status
 
 
-def load_items(session: Session, run_id: int) -> list[EvalItem]:
-    return list(
-        session.scalars(select(EvalItem).where(EvalItem.run_id == run_id).order_by(EvalItem.id))
+def load_rows(session: Session, run_id: int) -> list[GroupRows]:
+    groups = session.scalars(
+        select(EvalGroup).where(EvalGroup.run_id == run_id).order_by(EvalGroup.id)
+    ).all()
+    items = session.scalars(
+        select(EvalItem)
+        .join(EvalGroup, EvalGroup.id == EvalItem.group_id)
+        .where(EvalGroup.run_id == run_id)
+        .order_by(EvalItem.id)
     )
+    by_group: dict[int, list[EvalItem]] = {}
+    for item in items:
+        by_group.setdefault(item.group_id, []).append(item)
+    return [GroupRows(group, by_group.get(group.id, [])) for group in groups]
 
 
 def summarize(
     session: Session, run: EvalRun, *, inbox_photos: int | None = None, queued: bool = False
 ) -> RunReport:
-    items = load_items(session, run.id)
-    report = compute_report(items, inbox_photos=inbox_photos)
+    rows = load_rows(session, run.id)
+    report = compute_report(rows, inbox_photos=inbox_photos)
     info = RunInfo(
         id=run.id,
         created_at=run.created_at,
         base_url=run.base_url,
         model=run.model,
-        prompt=run.prompt,
         max_side=run.max_side,
         requested_size=run.requested_size,
         seed=run.seed,
+        mosaic_size=run.mosaic_size,
+        use_calendar=run.use_calendar,
+        events_branch=run.events_branch,
         status=_run_status(session, run.id, queued=queued),
-        processed=sum(1 for item in items if item.status != "pending"),
-        total=len(items),
-        correct=report.groups.correct,
-        counted=report.groups.total,
+        processed=sum(1 for row in rows if row.group.status != "pending"),
+        total=len(rows),
+        hits=report.accuracy.hits,
+        counted=report.accuracy.total,
+        ceiling_hits=report.ceiling.hits,
     )
     return RunReport(run=info, report=report)

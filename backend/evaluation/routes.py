@@ -1,6 +1,6 @@
 """Rotas da avaliação, sob `/api/evaluation`."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,6 +17,7 @@ from ..api import (
     read_library_or_400,
     resolve_model_or_400,
 )
+from ..classification.group_call import CallOptions
 from ..config import ConfigError
 from ..jobs import JobRunner, NothingToDo, Prepared
 from ..state import StateDatabase
@@ -28,9 +29,8 @@ from .service import (
     RunInfo,
     RunReport,
     create_run,
-    item_total,
     make_work,
-    pending_count,
+    progress,
     summarize,
 )
 
@@ -42,7 +42,11 @@ Transport = Annotated[httpx.BaseTransport | None, Depends(get_transport)]
 
 
 class StartRunRequest(BaseModel):
+    # Quantos grupos da Biblioteca entram no sorteio.
     sample_size: int = Field(default=DEFAULT_SAMPLE_SIZE, ge=1, le=100_000)
+    # Os parâmetros da chamada que esta rodada mede: mídias por mosaico e calendário no pedido.
+    mosaic_size: Literal[4, 9] = 9
+    use_calendar: bool = True
 
 
 def _run_info(database: StateDatabase, jobs: JobRunner, run_id: int) -> RunInfo:
@@ -63,10 +67,17 @@ def start_evaluation_run(
     model = resolve_model_or_400(config, transport)
     with database.session() as session:
         try:
-            run = create_run(session, config, library, body.sample_size, model=model.name)
+            run = create_run(
+                session,
+                config,
+                library,
+                body.sample_size,
+                model=model.name,
+                options=CallOptions(body.mosaic_size, body.use_calendar),
+            )
         except NoCandidatesError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error
-        total = item_total(session, run.id)
+        total = progress(session, run.id).total_media
         run_id = run.id
 
     jobs.submit(
@@ -115,7 +126,7 @@ def get_evaluation_report(run_id: int, jobs: Jobs, database: Database) -> RunRep
 def resume_evaluation_run(
     run_id: int, jobs: Jobs, database: Database, transport: Transport
 ) -> RunInfo:
-    """Continua a rodada só com o que falta, com o modelo e o prompt que ela guardou."""
+    """Continua a rodada só com o que falta, com o modelo e os parâmetros que ela guardou."""
     config = load_config_or_400()
     with database.session() as session:
         if session.get(EvalRun, run_id) is None:
@@ -124,13 +135,12 @@ def resume_evaluation_run(
     # O que falta da rodada é o de quando a retomada começa.
     def prepare() -> Prepared:
         with database.session() as session:
-            pending = pending_count(session, run_id)
-            total = item_total(session, run_id)
-        if pending == 0:
-            raise NothingToDo("A rodada já processou todas as fotos.")
+            state = progress(session, run_id)
+        if state.pending_groups == 0:
+            raise NothingToDo("A rodada já processou todos os grupos.")
         return Prepared(
-            total=total,
-            done=total - pending,
+            total=state.total_media,
+            done=state.total_media - state.pending_media,
             subject_id=run_id,
             work=make_work(
                 database, run_id, timeout=config.model.timeout_seconds, transport=transport

@@ -6,6 +6,7 @@ import type { components } from '@/shared/api/schema'
 
 export type RunInfo = components['schemas']['RunInfo']
 export type RunReport = components['schemas']['RunReport']
+export type StartRunRequest = components['schemas']['StartRunRequest']
 
 // Uma rodada em andamento é consultada a cada segundo; a última consulta já traz o estado final.
 function isRunning(runs: RunInfo[] | undefined) {
@@ -31,11 +32,8 @@ export function useRunReport(runId: number) {
 export function useStartRun() {
   const onSuccess = useInvalidateAfterJobStart()
   return useMutation({
-    mutationFn: (sampleSize: number) =>
-      apiFetch<RunInfo>('/evaluation/runs', {
-        method: 'POST',
-        body: JSON.stringify({ sample_size: sampleSize }),
-      }),
+    mutationFn: (request: StartRunRequest) =>
+      apiFetch<RunInfo>('/evaluation/runs', { method: 'POST', body: JSON.stringify(request) }),
     onSuccess,
   })
 }

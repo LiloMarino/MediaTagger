@@ -73,6 +73,7 @@ CREATE TABLE Tags (id INTEGER PRIMARY KEY, pid INTEGER, name TEXT NOT NULL, icon
     iconkde TEXT, UNIQUE (name, pid));
 CREATE TABLE ImageTags (imageid INTEGER NOT NULL, tagid INTEGER NOT NULL,
     UNIQUE (imageid, tagid));
+CREATE TABLE ImageInformation (imageid INTEGER PRIMARY KEY, creationDate DATETIME);
 CREATE TABLE TagProperties (tagid INTEGER, property TEXT, value TEXT);
 CREATE TABLE Settings (keyword TEXT NOT NULL UNIQUE, value TEXT);
 """
@@ -135,11 +136,19 @@ def add_image(
     *tag_ids: int,
     status: int = 1,
     category: int = 1,
+    taken: str | None = None,
 ) -> None:
+    """Uma imagem do banco sintético; `taken` é a `creationDate` do digiKam
+    (`2024-12-24T19:00:00.000`)."""
     connection.execute(
         "INSERT INTO Images (id, album, name, status, category) VALUES (?, ?, ?, ?, ?)",
         (image_id, album_id, name, status, category),
     )
+    if taken is not None:
+        connection.execute(
+            "INSERT INTO ImageInformation (imageid, creationDate) VALUES (?, ?)",
+            (image_id, taken),
+        )
     connection.executemany(
         "INSERT INTO ImageTags (imageid, tagid) VALUES (?, ?)",
         [(image_id, tag_id) for tag_id in tag_ids],

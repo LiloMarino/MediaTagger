@@ -21,7 +21,6 @@ type StartClassificationCardProps = {
   // Os últimos limites usados, já lidos da configuração.
   limits: AppConfig['classification']
   digikamDatabase: AppConfig['digikam']['database']
-  eventsBranch: AppConfig['events']['branch']
   summary: ClassificationSummary
   // A tarefa em andamento, se houver: com ela, o lote entra na fila.
   job: JobInfo | null | undefined
@@ -30,7 +29,6 @@ type StartClassificationCardProps = {
 export function StartClassificationCard({
   limits,
   digikamDatabase,
-  eventsBranch,
   summary,
   job,
 }: StartClassificationCardProps) {
@@ -41,10 +39,6 @@ export function StartClassificationCard({
   const blockedReason = !digikamDatabase
     ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
     : null
-
-  // Sem foto na fila, o lote segue direto para os eventos quando o ramo deles está escolhido.
-  const hasEventsStep = eventsBranch !== null && eventsBranch !== ''
-  const nothingToRun = summary.waiting === 0 && !hasEventsStep
 
   // Os limites que o lote leva são os dos campos, gravados antes de iniciar; o segundo botão
   // manda as falhas de volta à fila.
@@ -63,10 +57,9 @@ export function StartClassificationCard({
       <CardHeader>
         <CardTitle>Classificar em lote</CardTitle>
         <CardDescription>
-          Roda o modelo em cada foto que ainda não tem resposta, uma por vez, e guarda cada resposta
-          assim que ela chega. Com todas as fotos respondidas e o ramo de eventos escolhido, o lote
-          segue para os eventos. Parar e rodar de novo continua de onde parou. Os dois limites são
-          opcionais e valem entre uma mídia e outra: a que está em curso termina.
+          Roda o modelo em cada grupo de mídias que ainda não tem resposta, um por vez, e guarda
+          cada resposta assim que ela chega. Parar e rodar de novo continua de onde parou. Os dois
+          limites são opcionais e valem entre um grupo e outro: o grupo em curso termina.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -82,7 +75,7 @@ export function StartClassificationCard({
               <ConfigNumberField
                 id="max-items"
                 label="Máximo de mídias"
-                description="Vazio: sem limite."
+                description="Vazio: sem limite. O lote para entre um grupo e outro, então pode passar um pouco."
                 min={1}
                 field={maxItems}
               />
@@ -114,10 +107,10 @@ export function StartClassificationCard({
             <div className="flex flex-wrap gap-2">
               <Button
                 type="submit"
-                disabled={blockedReason !== null || nothingToRun || start.isPending}
+                disabled={blockedReason !== null || summary.waiting === 0 || start.isPending}
               >
                 {start.isPending && <Spinner />}
-                Classificar as fotos sem resposta
+                Classificar as mídias sem resposta
               </Button>
               {summary.failed > 0 && (
                 <Button
@@ -136,11 +129,7 @@ export function StartClassificationCard({
               <p className="text-sm text-muted-foreground">{QUEUED_NOTICE}</p>
             )}
             {!blockedReason && summary.waiting === 0 && (
-              <p className="text-sm text-muted-foreground">
-                {hasEventsStep
-                  ? 'Nenhuma foto espera resposta: o lote vai direto aos eventos.'
-                  : 'Nenhuma foto espera resposta.'}
-              </p>
+              <p className="text-sm text-muted-foreground">Nenhuma mídia espera resposta.</p>
             )}
           </div>
 

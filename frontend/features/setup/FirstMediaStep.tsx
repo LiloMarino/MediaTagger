@@ -16,7 +16,7 @@ type FirstMediaStepProps = {
   missingTools: SetupStatus['missing_tools']
 }
 
-// Passo 4: o que a Entrada já registrou e o botão que a roda. Concluir abre o Início com ou sem
+// Passo 5: o que a Entrada já registrou e o botão que a roda. Concluir abre o Início com ou sem
 // a Entrada rodada.
 export function FirstMediaStep({ inbox, missingTools }: FirstMediaStepProps) {
   const { data: counts } = useInboxCounts()

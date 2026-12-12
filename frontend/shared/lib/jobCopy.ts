@@ -26,9 +26,9 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
   evaluation: {
     title: 'Avaliando',
     shortName: 'Avaliando',
-    unit: 'foto',
+    unit: 'grupo',
     running: 'A rodada segue em segundo plano. Dá para sair desta tela.',
-    stopping: 'Parando: a rodada termina a foto em curso e pode ser retomada depois.',
+    stopping: 'Parando: a rodada termina o grupo em curso e pode ser retomada depois.',
     route: '/classification/evaluation',
   },
   inventory: {

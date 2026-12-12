@@ -1,20 +1,19 @@
-"""Tabelas da avaliação: a rodada e os itens sorteados."""
+"""Tabelas da avaliação: a rodada, os grupos sorteados e as mídias de cada grupo."""
 
 from datetime import datetime
 from typing import Literal
 
-from sqlalchemy import JSON, ForeignKey
+from sqlalchemy import JSON, DateTime, ForeignKey
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..state import Base, UtcDateTime
 
-ItemGroup = Literal["main", "people_only"]
-ItemStatus = Literal["pending", "done", "failed", "missing"]
+GroupStatus = Literal["pending", "done", "failed"]
 
 
 class EvalRun(Base):
-    """Uma rodada guarda tudo o que a explica e a retoma: o modelo, o prompt, a lista de tags e o
-    sorteio."""
+    """Uma rodada guarda tudo o que a explica e a retoma: o modelo, a lista de tags, os ramos, o
+    sorteio e os parâmetros da chamada."""
 
     __tablename__ = "eval_run"
 
@@ -22,29 +21,57 @@ class EvalRun(Base):
     created_at: Mapped[datetime] = mapped_column(UtcDateTime)
     base_url: Mapped[str]
     model: Mapped[str]
-    prompt: Mapped[str]
     max_side: Mapped[int]
-    # A lista de tags do enum fica congelada na rodada: a retomada usa a mesma, mesmo que a árvore
-    # do digiKam mude.
+    # A lista de tags e os ramos da tag nova ficam congelados na rodada: a retomada usa os mesmos,
+    # mesmo que a árvore do digiKam mude.
     tag_paths: Mapped[list[str]] = mapped_column(JSON)
+    branches: Mapped[list[str]] = mapped_column(JSON)
+    # Quantos grupos foram pedidos no sorteio.
     requested_size: Mapped[int]
     seed: Mapped[int]
+    # Os parâmetros da chamada desta rodada: o tamanho do mosaico e se o pedido leva o calendário.
+    mosaic_size: Mapped[int]
+    use_calendar: Mapped[bool]
+    # O ramo de eventos de onde saiu o calendário; nulo quando nenhum valeu.
+    events_branch: Mapped[str | None]
 
 
-class EvalItem(Base):
-    __tablename__ = "eval_item"
+class EvalGroup(Base):
+    """Um grupo da Biblioteca sorteado e a resposta do modelo, dada sem ver as tags dele."""
+
+    __tablename__ = "eval_group"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("eval_run.id", ondelete="CASCADE"), index=True)
-    # A imagem no banco do digiKam e o caminho no disco, como estavam no snapshot da rodada.
-    digikam_image_id: Mapped[int]
-    path: Mapped[str]
-    item_group: Mapped[str]
-    # As tags sugeríveis da foto no digiKam: a resposta certa, que o modelo nunca vê.
-    true_tags: Mapped[list[str]] = mapped_column(JSON)
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # O calendário do grupo, sem o ano dele: uma lista de `{tag, media, years}`.
+    calendar: Mapped[list[dict[str, object]]] = mapped_column(JSON)
     status: Mapped[str]
-    suggested_tags: Mapped[list[str] | None] = mapped_column(JSON)
+    # A tag da lista que o modelo deu ao grupo; nula em "novo" e em "nenhuma destas".
+    group_tag: Mapped[str | None]
+    # A tag nova que o modelo propôs: `{branch, name}`.
+    new_tag: Mapped[dict[str, str] | None] = mapped_column(JSON)
     description: Mapped[str | None]
+    calls: Mapped[int | None]
     seconds: Mapped[float | None]
     failure_reason: Mapped[str | None]
     raw_text: Mapped[str | None]
+
+
+class EvalItem(Base):
+    """Uma mídia do grupo; a ordem das linhas é a ordem no mosaico."""
+
+    __tablename__ = "eval_item"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("eval_group.id", ondelete="CASCADE"), index=True
+    )
+    # A imagem no banco do digiKam e o caminho no disco, como estavam no snapshot da rodada.
+    digikam_image_id: Mapped[int]
+    path: Mapped[str]
+    # As tags sugeríveis da foto no digiKam: a resposta certa, que o modelo nunca vê.
+    true_tags: Mapped[list[str]] = mapped_column(JSON)
+    # A tag do que a foto mostra, quando o modelo a viu destoar do grupo.
+    content_tag: Mapped[str | None]

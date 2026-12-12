@@ -1,202 +1,155 @@
-import pytest
+from backend.evaluation.models import EvalGroup, EvalItem
+from backend.evaluation.report import GroupRows, compute_report, received_tag
 
-from backend.evaluation.models import EvalItem
-from backend.evaluation.report import classify_photo, compute_report
-from backend.llm import NONE_OF_THESE
+NATAL = "Evento/Natal"
+COMIDA = "Conteúdo/Comida"
 
 
-def item(
-    true_tags: list[str],
-    said: list[str] | None,
-    *,
-    group: str = "main",
-    status: str = "done",
-    seconds: float | None = 2.0,
-    reason: str | None = None,
-    raw_text: str | None = None,
-) -> EvalItem:
+def media(true_tags: list[str], content_tag: str | None = None) -> EvalItem:
     return EvalItem(
-        run_id=1,
+        group_id=1,
         digikam_image_id=1,
         path="foto.jpg",
-        item_group=group,
         true_tags=true_tags,
-        status=status,
-        suggested_tags=said,
-        seconds=seconds,
-        failure_reason=reason,
-        raw_text=raw_text,
+        content_tag=content_tag,
     )
 
 
-# --- os quatro grupos -----------------------------------------------------------------------
+def group(
+    items: list[EvalItem],
+    *,
+    tag: str | None = None,
+    new_tag: dict[str, str] | None = None,
+    status: str = "done",
+    seconds: float | None = 2.0,
+    calls: int | None = 1,
+    reason: str | None = None,
+    raw_text: str | None = None,
+) -> GroupRows:
+    return GroupRows(
+        EvalGroup(
+            run_id=1,
+            calendar=[],
+            status=status,
+            group_tag=tag,
+            new_tag=new_tag,
+            calls=calls,
+            seconds=seconds,
+            failure_reason=reason,
+            raw_text=raw_text,
+        ),
+        items,
+    )
 
 
-@pytest.mark.parametrize(
-    ("true_tags", "said", "expected"),
-    [
-        (["Evento/Natal"], ["Evento/Natal"], "correct"),
-        (["Evento/Natal", "Comida"], ["Comida", "Evento/Natal"], "correct"),
-        (["Evento/Natal", "Comida"], ["Evento/Natal"], "incomplete"),
-        (["Evento/Natal"], ["Evento/Natal", "Praia"], "wrong_tag"),
-        (["Evento/Natal"], ["Praia"], "wrong_tag"),
-        (["Evento/Natal"], [NONE_OF_THESE], "none_of_these"),
-    ],
-)
-def test_each_photo_falls_in_exactly_one_group(
-    true_tags: list[str], said: list[str], expected: str
-) -> None:
-    assert classify_photo(true_tags, said) == expected
+# --- a tag que a mídia receberia --------------------------------------------------------------
 
 
-def test_a_wrong_tag_next_to_a_right_one_is_wrong() -> None:
-    assert classify_photo(["Evento/Natal"], ["Evento/Natal", "Praia"]) == "wrong_tag"
+def test_the_media_receives_its_content_tag_when_it_deviates_else_the_group_tag() -> None:
+    rows = group([media([NATAL]), media([COMIDA], content_tag=COMIDA)], tag=NATAL)
+
+    assert [received_tag(rows.group, item) for item in rows.items] == [NATAL, COMIDA]
 
 
-def test_none_of_these_on_a_photo_with_two_tags_is_the_undue_none() -> None:
-    assert classify_photo(["Evento/Natal", "Comida"], [NONE_OF_THESE]) == "none_of_these"
+def test_the_media_of_a_new_tag_or_none_of_these_group_receives_nothing() -> None:
+    rows = group([media([NATAL])], new_tag={"branch": "Evento", "name": "Páscoa"})
+
+    assert received_tag(rows.group, rows.items[0]) is None
 
 
-def test_the_comparison_is_by_exact_tag() -> None:
-    assert classify_photo(["Evento/Natal"], ["Evento"]) == "wrong_tag"
+# --- o acerto e o teto ------------------------------------------------------------------------
 
 
-def test_the_groups_count_only_the_main_group_photos_with_a_valid_answer() -> None:
-    items = [
-        item(["A"], ["A"]),
-        item(["A"], ["A", "B"]),
-        item(["A", "B"], ["A"]),
-        item(["A"], [NONE_OF_THESE]),
-        item(["A"], None, status="failed", reason="resposta fora do esquema", seconds=1.0),
-        item(["A"], None, status="missing", seconds=None),
-        item([], [NONE_OF_THESE], group="people_only"),
-        item(["A"], None, status="pending", seconds=None),
+def test_accuracy_and_ceiling_in_a_case_worked_by_hand() -> None:
+    # Grupo 1: o modelo dá Natal; as 3 mídias têm Natal. 3 acertos, teto 3.
+    first = group([media([NATAL]), media([NATAL]), media([NATAL, COMIDA])], tag=NATAL)
+    # Grupo 2: o modelo dá Comida; 2 mídias têm Comida e 1 tem Natal. 2 acertos, teto 2.
+    second = group([media([COMIDA]), media([COMIDA]), media([NATAL])], tag=COMIDA)
+    # Grupo 3: o modelo dá Comida; as 2 mídias têm Natal. 0 acertos, teto 2.
+    third = group([media([NATAL]), media([NATAL])], tag=COMIDA)
+    # Grupo 4: o modelo dá Natal e marca a segunda mídia como Comida. 2 acertos, teto 1.
+    fourth = group([media([NATAL]), media([COMIDA], content_tag=COMIDA)], tag=NATAL)
+    # Grupo 5: nenhuma destas; 0 acertos, teto 1.
+    fifth = group([media([NATAL])])
+
+    report = compute_report([first, second, third, fourth, fifth])
+
+    assert (report.accuracy.hits, report.accuracy.total) == (7, 11)
+    assert (report.ceiling.hits, report.ceiling.total) == (9, 11)
+    assert (
+        report.groups.total,
+        report.groups.tag,
+        report.groups.new_tag,
+        report.groups.none_of_these,
+    ) == (5, 4, 0, 1)
+    by_tag = {stat.tag: stat for stat in report.tags}
+    assert (by_tag[NATAL].with_tag, by_tag[NATAL].given, by_tag[NATAL].hits) == (8, 4, 4)
+    assert (by_tag[COMIDA].with_tag, by_tag[COMIDA].given, by_tag[COMIDA].hits) == (4, 6, 3)
+    assert [stat.tag for stat in report.tags] == [COMIDA, NATAL]
+
+
+def test_the_ceiling_counts_the_most_common_tag_among_the_media_of_the_group() -> None:
+    rows = group([media([NATAL, COMIDA]), media([COMIDA]), media([NATAL])], tag=NATAL)
+
+    report = compute_report([rows])
+
+    assert (report.ceiling.hits, report.ceiling.total) == (2, 3)
+
+
+def test_a_group_of_a_new_tag_counts_media_without_hits() -> None:
+    rows = group([media([NATAL])], new_tag={"branch": "Evento", "name": "Páscoa"})
+
+    report = compute_report([rows])
+
+    assert (report.accuracy.hits, report.accuracy.total) == (0, 1)
+    assert (report.groups.new_tag, report.groups.none_of_these) == (1, 0)
+
+
+# --- falhas, pendentes e o tempo --------------------------------------------------------------
+
+
+def test_failed_and_pending_groups_stay_out_of_accuracy_and_ceiling() -> None:
+    done = group([media([NATAL])], tag=NATAL)
+    failed = group([media([NATAL])], status="failed", reason="erro HTTP 500", raw_text="quebrou")
+    waiting = group([media([NATAL])], status="pending", seconds=None, calls=None)
+
+    report = compute_report([done, failed, waiting])
+
+    assert (report.accuracy.hits, report.accuracy.total) == (1, 1)
+    assert (report.ceiling.hits, report.ceiling.total) == (1, 1)
+    assert (report.failures.processed, report.failures.failed) == (2, 1)
+    assert [(r.reason, r.count) for r in report.failures.reasons] == [("erro HTTP 500", 1)]
+    assert report.pending == 1
+
+
+def test_the_calls_are_summed_over_the_processed_groups() -> None:
+    rows = [
+        group([media([NATAL])], tag=NATAL, calls=2),
+        group([media([NATAL])], tag=NATAL, calls=3),
     ]
 
-    groups = compute_report(items).groups
-
-    assert (groups.total, groups.correct, groups.wrong_tag) == (4, 1, 1)
-    assert (groups.incomplete, groups.none_of_these) == (1, 1)
+    assert compute_report(rows).calls == 5
 
 
-# --- por tag --------------------------------------------------------------------------------
+def test_the_time_per_media_projects_the_inbox_and_ignores_a_failure_before_the_server() -> None:
+    answered = group([media([NATAL]), media([NATAL])], tag=NATAL, seconds=4.0)
+    refused = group([media([NATAL])], status="failed", reason="erro HTTP 500", raw_text="x")
+    before_server = group([media([NATAL])], status="failed", reason="sem imagem", seconds=0.1)
+
+    report = compute_report([answered, refused, before_server], inbox_photos=3600)
+
+    # 4 s no grupo de 2 mídias e 2 s na falha que o servidor respondeu: 6 s em 3 mídias, 2 s por
+    # mídia; 3600 fotos levariam 7200 s, ou 2 horas.
+    assert report.timing.answered_groups == 2
+    assert report.timing.media == 3
+    assert report.timing.seconds_per_media == 2.0
+    assert report.timing.inbox_photos == 3600
+    assert report.timing.projected_hours == 2.0
 
 
-def test_per_tag_counts_the_photos_with_the_tag_and_the_times_the_model_said_it() -> None:
-    items = [
-        item(["A"], ["A"]),
-        item(["A"], ["A", "B"]),
-        item(["A", "B"], ["B"]),
-        item(["B"], ["A"]),
-    ]
+def test_an_empty_run_has_no_time_and_no_projection() -> None:
+    report = compute_report([group([media([NATAL])], status="pending", seconds=None)])
 
-    stats = {stat.tag: stat for stat in compute_report(items).tags}
-
-    # A: 3 fotos têm A, o modelo disse A em 2; disse A 3 vezes, 2 estavam certas.
-    assert (stats["A"].with_tag, stats["A"].hits, stats["A"].said) == (3, 2, 3)
-    # B: 2 fotos têm B, o modelo disse B em 1; disse B 2 vezes, 1 estava certa.
-    assert (stats["B"].with_tag, stats["B"].hits, stats["B"].said) == (2, 1, 2)
-
-
-def test_a_tag_only_the_model_said_appears_with_no_photo_that_has_it() -> None:
-    stats = {stat.tag: stat for stat in compute_report([item(["A"], ["A", "Z"])]).tags}
-
-    assert (stats["Z"].with_tag, stats["Z"].said, stats["Z"].hits) == (0, 1, 0)
-
-
-def test_none_of_these_is_not_a_tag_in_the_per_tag_counts() -> None:
-    tags = compute_report([item(["A"], [NONE_OF_THESE])]).tags
-
-    assert [stat.tag for stat in tags] == ["A"]
-
-
-def test_failures_missing_and_people_only_stay_out_of_the_per_tag_counts() -> None:
-    items = [
-        item(["A"], None, status="failed", reason="tempo esgotado", seconds=None),
-        item(["A"], None, status="missing", seconds=None),
-        item([], ["A"], group="people_only"),
-    ]
-
-    assert compute_report(items).tags == []
-
-
-# --- só pessoas -----------------------------------------------------------------------------
-
-
-def test_people_only_line_counts_none_of_these_and_the_invented_tags() -> None:
-    items = [
-        item([], [NONE_OF_THESE], group="people_only"),
-        item([], [NONE_OF_THESE], group="people_only"),
-        item([], ["Praia"], group="people_only"),
-        item([], ["Praia", "Comida"], group="people_only"),
-        item([], None, group="people_only", status="failed", reason="x", seconds=1.0),
-    ]
-
-    people_only = compute_report(items).people_only
-
-    assert (people_only.total, people_only.none_of_these) == (4, 2)
-    assert [(t.tag, t.count) for t in people_only.invented] == [("Praia", 2), ("Comida", 1)]
-
-
-# --- falhas, ausentes e pendentes -----------------------------------------------------------
-
-
-def test_failures_are_grouped_by_reason_and_counted_against_the_processed_photos() -> None:
-    items = [
-        item(["A"], ["A"]),
-        item(["A"], None, status="failed", reason="tempo esgotado", seconds=300.0),
-        item(["A"], None, status="failed", reason="tempo esgotado", seconds=300.0),
-        item(["A"], None, status="failed", reason="resposta fora do esquema", raw_text="x"),
-        item(["A"], None, status="missing", seconds=None),
-        item(["A"], None, status="pending", seconds=None),
-    ]
-
-    report = compute_report(items)
-
-    assert (report.failures.processed, report.failures.failed) == (4, 3)
-    assert [(r.reason, r.count) for r in report.failures.reasons] == [
-        ("tempo esgotado", 2),
-        ("resposta fora do esquema", 1),
-    ]
-    assert (report.missing, report.pending) == (1, 1)
-
-
-# --- tempo e projeção -----------------------------------------------------------------------
-
-
-def test_the_mean_time_counts_only_the_calls_the_server_answered() -> None:
-    items = [
-        item(["A"], ["A"], seconds=4.0),
-        item(["A"], ["A"], seconds=6.0),
-        # Respondeu, mas a resposta não serviu: o tempo vale.
-        item(["A"], None, status="failed", reason="fora", seconds=8.0, raw_text="texto"),
-        # Sem resposta do servidor (tempo esgotado): fica fora da média.
-        item(["A"], None, status="failed", reason="tempo esgotado", seconds=300.0),
-        # Foto que nem abriu como imagem: não houve chamada.
-        item(["A"], None, status="failed", reason="não abre", seconds=None),
-    ]
-
-    timing = compute_report(items).timing
-
-    assert timing.answered == 3
-    assert timing.mean_seconds == pytest.approx(6.0)
-
-
-def test_the_projection_is_the_inbox_photos_times_the_mean_in_hours() -> None:
-    report = compute_report([item(["A"], ["A"], seconds=9.8)], inbox_photos=4350)
-
-    assert report.timing.inbox_photos == 4350
-    assert report.timing.projected_hours == pytest.approx(4350 * 9.8 / 3600)
-
-
-def test_without_an_answered_call_or_an_inbox_there_is_no_projection() -> None:
-    assert compute_report([], inbox_photos=100).timing.projected_hours is None
-    assert compute_report([item(["A"], ["A"])]).timing.projected_hours is None
-
-
-def test_a_partial_run_has_a_report_of_what_was_processed() -> None:
-    items = [item(["A"], ["A"]), item(["A"], None, status="pending", seconds=None)]
-
-    report = compute_report(items)
-
-    assert (report.groups.total, report.pending) == (1, 1)
+    assert report.timing.seconds_per_media is None
+    assert report.timing.projected_hours is None
+    assert (report.accuracy.hits, report.accuracy.total) == (0, 0)
