@@ -31,7 +31,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | Médio | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | Médio | Bom | ⏳ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | Baixo | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | M2 | — | Baixo | Excelente | ⏳ |
@@ -47,7 +46,7 @@
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (25 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (26 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -76,6 +75,7 @@
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
+| [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 
 </details>
 
@@ -88,7 +88,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 · 13º | 0 | Médio | Bom | ⏳ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 · 14º | 0 | Baixo | Bom | ⏳ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 1 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
@@ -128,7 +127,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 11/25 concluídos
+> **Progresso:** 12/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -144,7 +143,7 @@
 | 10 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | — | ✅ Concluído |
 | 11 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | — | ✅ Concluído |
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
-| 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ⏳ Pendente |
+| 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ✅ Concluído |
 | 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ⏳ Pendente |
 | 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ⏳ Pendente |
 | 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
@@ -206,7 +205,6 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 | — | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 | — | Médio | Baixo | Médio | Bom |
 | **F27** | Performance | Testes rápidos | — | — | M2 | — | Baixo | Baixo | Médio | Bom |
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
 | **F29** | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | N1 | D8 | M2 | — | Baixo | Baixo | Médio | Excelente |
@@ -235,16 +233,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f26"></a>
-**F26 — Estrutura em `backend/` e `frontend/`, com os comandos na raiz.** O que muda por dentro:
-
-- o pacote Python sai de `src/mediatagger/` para `backend/`, com um `main.py` na raiz que abre o app; os imports passam de `mediatagger.` para `backend.` num comando só sobre a lista de arquivos, e o `pyproject.toml`, o `alembic.ini`, o `.spec` do PyInstaller e o workflow de release seguem o caminho novo;
-- o `web/` vira `frontend/`, sem a pasta `src/`, com o código em `features/` (uma pasta por etapa: entrada, duplicatas, classificação, revisão, aplicar, histórico, configuração, diagnóstico), `pages/` (as rotas, finas, que montam as features), `layouts/` (o `AppLayout`) e `shared/` (os componentes do shadcn em `shared/components/ui/`, os utilitários e o cliente da API); cada arquivo vai para o ancestral comum mais baixo de quem o usa;
-- o gerenciador do frontend passa de npm para pnpm, e o formatador `oxfmt` entra ao lado do `oxlint`;
-- um `package.json` na raiz junta os comandos: `pnpm setup` (instala o Python e o frontend), `pnpm dev` (o servidor em modo dev na porta 8765 e o Vite, juntos, pelo `concurrently`: o app abre no navegador e recarrega ao salvar), `pnpm check` (ruff, pyright, oxlint, oxfmt, tsc e a checagem do schema da API), `pnpm test` e `pnpm build` (o frontend e o executável).
-
-O que não muda por fora: as rotas, as telas, a configuração e o estado de quem usa. O CLAUDE.md, o README, o guia e a D6 passam a citar os caminhos e os comandos novos. Conferência: `pnpm check`, `pnpm test` e `pnpm build` verdes, o executável abre a janela, e `git log --follow` acha a história de um arquivo movido (os arquivos andam com `git mv`, num commit sem mudança de conteúdo, antes dos ajustes). Gatilho: é o primeiro do retrabalho, porque todo card seguinte mexe nos arquivos que ele move.
 
 <a id="f27"></a>
 **F27 — Testes rápidos.** Hoje a suíte tem 626 testes e leva 137 s no relógio de parede (`uv run pytest`, na máquina de desenvolvimento), num núcleo só do processador. Para onde vai o tempo, pelo `--durations`:
@@ -417,6 +405,7 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
+| **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -467,6 +456,16 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f25"></a>
 **F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
+
+<a id="f26"></a>
+**F26 — Estrutura em `backend/` e `frontend/`, com os comandos na raiz.** O que muda por dentro:
+
+- o pacote Python sai de `src/mediatagger/` para `backend/`, com um `main.py` na raiz que abre o app; os imports passam de `mediatagger.` para `backend.` num comando só sobre a lista de arquivos, e o `pyproject.toml`, o `alembic.ini`, o `.spec` do PyInstaller e o workflow de release seguem o caminho novo;
+- o `web/` vira `frontend/`, sem a pasta `src/`, com o código em `features/` (uma pasta por etapa: entrada, duplicatas, classificação, revisão, aplicar, histórico, configuração, diagnóstico), `pages/` (as rotas, finas, que montam as features), `layouts/` (o `AppLayout`) e `shared/` (os componentes do shadcn em `shared/components/ui/`, os utilitários e o cliente da API); cada arquivo vai para o ancestral comum mais baixo de quem o usa;
+- o gerenciador do frontend passa de npm para pnpm, e o formatador `oxfmt` entra ao lado do `oxlint`;
+- um `package.json` na raiz junta os comandos: `pnpm setup` (instala o Python e o frontend), `pnpm dev` (o servidor em modo dev na porta 8765 e o Vite, juntos, pelo `concurrently`: o app abre no navegador e recarrega ao salvar), `pnpm check` (ruff, pyright, oxlint, oxfmt, tsc e a checagem do schema da API), `pnpm test` e `pnpm build` (o frontend e o executável).
+
+O que não muda por fora: as rotas, as telas, a configuração e o estado de quem usa. O CLAUDE.md, o README, o guia e a D6 passam a citar os caminhos e os comandos novos. Conferência: `pnpm check`, `pnpm test` e `pnpm build` verdes, o executável abre a janela, e `git log --follow` acha a história de um arquivo movido (os arquivos andam com `git mv`, num commit sem mudança de conteúdo, antes dos ajustes). Gatilho: é o primeiro do retrabalho, porque todo card seguinte mexe nos arquivos que ele move.
 
 ---
 
