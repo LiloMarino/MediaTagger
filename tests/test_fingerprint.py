@@ -5,14 +5,15 @@ import subprocess
 from itertools import combinations
 from pathlib import Path
 
-import imagehash
 import pytest
 from PIL import Image
 
 from backend import tools
 from backend.config import DEFAULT_PHASH_LIMIT
 from backend.inventory import ffmpeg
+from backend.inventory.duplicates import hamming
 from backend.inventory.fingerprint import fingerprint_file, fingerprint_image
+from backend.inventory.phash import phash
 from backend.inventory.photo import decode_photo
 from backend.media import MediaError
 from helpers import encode, make_video, scene
@@ -35,7 +36,7 @@ def shrink(image: Image.Image, side: int) -> Image.Image:
 
 
 def distance(a: Image.Image, b: Image.Image) -> int:
-    return int(imagehash.phash(a) - imagehash.phash(b))
+    return hamming(phash(a), phash(b))
 
 
 def write_photo(folder: Path, name: str, content: bytes) -> Path:

@@ -5,7 +5,6 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
-import imagehash
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -648,7 +647,7 @@ def test_the_round_writes_the_library_thumbnails_and_marks_the_copy_but_not_a_bu
         assert library_thumbnail(row).is_file()
         burst = session.query(InventoryItem).filter_by(path=str(work.inbox / "rajada.jpg")).one()
         # O pHash da rajada cai dentro do limite: só a conferência das miniaturas a descarta.
-        distance = imagehash.hex_to_hash(row.phash or "") - imagehash.hex_to_hash(burst.phash or "")
+        distance = duplicates.hamming(row.phash or "", burst.phash or "")
         assert distance <= DEFAULT_PHASH_LIMIT
 
 

@@ -83,11 +83,40 @@ hiddenimports = [
     *collect_submodules("backend"),
 ]
 
+# O executável leva só o que o app importa: a interface gráfica do Tk, as ferramentas de
+# desenvolvimento e depuração (testes, pytest, pdb, pydoc), o setuptools que o cffi e o PyInstaller
+# só tocam em tempo de build, o destacador de sintaxe do Mako, o REPL e o suporte a AVIF do
+# Pillow (as mídias do app são as de `mediafiles`).
+excludes = [
+    "tkinter",
+    "_tkinter",
+    "PIL.ImageTk",
+    "PIL._imagingtk",
+    "PIL._avif",
+    "unittest",
+    "doctest",
+    "pdb",
+    "pydoc",
+    "pydoc_data",
+    "numpy.testing",
+    "numpy.f2py",
+    "pytest",
+    "_pytest",
+    "pluggy",
+    "setuptools",
+    "pkg_resources",
+    "_distutils_hack",
+    "pygments",
+    "curses",
+    "_pyrepl",
+]
+
 analysis = Analysis(  # noqa: F821
     [str(Path(SPECPATH) / "entry.py")],  # noqa: F821
     pathex=[str(root)],
     datas=datas,
     hiddenimports=hiddenimports,
+    excludes=excludes,
 )
 pyz = PYZ(analysis.pure)  # noqa: F821
 exe = EXE(  # noqa: F821

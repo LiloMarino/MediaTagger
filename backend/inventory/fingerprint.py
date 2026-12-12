@@ -6,12 +6,12 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-import imagehash
 from PIL import Image
 
 from ..media import MediaError
 from ..mediafiles import MediaKind
 from .ffmpeg import last_error_line, run_ffmpeg
+from .phash import phash
 from .photo import decode_photo
 
 
@@ -34,7 +34,7 @@ def fingerprint_image(image: Image.Image) -> Fingerprint:
     if palette is not None:
         digest.update(bytes(palette))
     digest.update(image.tobytes())
-    return Fingerprint(digest.hexdigest(), str(imagehash.phash(image)), image.width, image.height)
+    return Fingerprint(digest.hexdigest(), phash(image), image.width, image.height)
 
 
 def fingerprint_video(path: Path) -> Fingerprint:
