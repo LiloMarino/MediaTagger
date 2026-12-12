@@ -29,7 +29,6 @@
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
-| [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | Médio | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 | — | Médio | Excelente | ⏳ |
 | [**F30**](#f30) | Feature | Assistente de primeiro uso | M2 | — | Médio | Bom | ⏳ |
@@ -44,7 +43,7 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (29 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (30 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -72,6 +71,7 @@
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
+| [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | — | — | ✅ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
@@ -89,12 +89,12 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F23**](#f23) | Feature | Identidade visual e design system | M2 · 15º | 2 | Médio | Bom | ⏳ |
 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | M2 · 16º | 2 | Médio | Excelente | ⏳ |
 | [**F31**](#f31) | Feature | Painel de tarefas, com fila e tempo restante | M2 · 19º | 0 | Médio | Bom | ⏳ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 · 21º | 0 | Médio | Bom | ⏳ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 · 22º | 0 | Médio | Bom | ⏳ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 · 24º | 0 | Baixo | Excelente | ⏳ |
+| [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 · 1º | 0 | Médio | Bom | ⏳ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 · 2º | 0 | Baixo | Bom | ⏳ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 · 3º | 0 | Baixo | Médio | ⏳ |
@@ -127,7 +127,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 15/25 concluídos
+> **Progresso:** 16/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -145,7 +145,7 @@
 | 12 | [**F20**](#f20) | Feature | Executável para Windows | — | ✅ Concluído |
 | 13 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | ✅ Concluído |
 | 14 | [**F27**](#f27) | Performance | Testes rápidos | — | ✅ Concluído |
-| 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ⏳ Pendente |
+| 15 | [**F23**](#f23) | Feature | Identidade visual e design system | — | ✅ Concluído |
 | 16 | [**F28**](#f28) | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | — | ⏳ Pendente |
 | 17 | [**F29**](#f29) | Melhoria | O modelo carregado no servidor, e a imagem a 1024 px | — | ✅ Concluído |
 | 18 | [**F30**](#f30) | Feature | Assistente de primeiro uso | [F28](#f28), [F29](#f29) | ⏳ Pendente |
@@ -203,7 +203,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 | [F7](#f7), [F10](#f10) | Médio | Médio | Médio | Bom |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 | — | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F28** | Melhoria | Menu pelo fluxo, configuração na tela de cada etapa e salvamento automático | N1 | D7 | M2 | — | Médio | Baixo | Alto | Excelente |
 | **F30** | Feature | Assistente de primeiro uso | N1 | D7 | M2 | [F28](#f28), [F29](#f29) | Médio | Baixo | Alto | Bom |
@@ -224,20 +223,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f23"></a>
-**F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes das telas novas do retrabalho, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento e o modo como as fotos aparecem (a grade, a miniatura, a seleção). O ícone fica o da F25, a tag do Lucide branca num quadrado escuro, e a paleta parte dele. O processo segue a skill design-canvas, com a impeccable desenhando: a crítica das telas de hoje e duas variantes de identidade aplicadas à Revisão e ao Início, lado a lado com o "Hoje", sobre fotos sintéticas; quem usa escolhe uma. A escolhida vira um `DESIGN.md` na raiz, tokens do Tailwind (cores, fontes, raios, espaçamentos) e variantes dos componentes em `shared/components/ui/`; o design system estende o shadcn em vez de trocar de biblioteca, e as telas de hoje passam para os tokens sem mudar de forma. Gatilho: logo depois dos testes rápidos (F27); as telas novas do retrabalho já nascem nele.
-
-**Decidido em 2026-12-12:** quem usa escolheu a variante "Mesa de luz", desenhada na `.claude/trabalho/desenho-f23/` (modo foto `?v=2&tela=revisao&w=1920&foto=1`). O que ela traz:
-
-- a paleta: grafite (`#16191c`) nas barras, a mesa clara (`#f4f5f2`, com o centro mais claro) no fundo, o branco das molduras, o âmbar (`#e3a008`) na seleção, no foco e no passo atual, o verde no que já foi aprovado e o vermelho só no erro; o botão principal é grafite, não colorido;
-- a tipografia: Figtree, empacotada com o app (sem fonte da internet), com os números em `tabular-nums`;
-- a foto como um slide: miniatura numa moldura branca com sombra leve e uma legenda embaixo (a hora e, quando há, o que muda nela); selecionada, a moldura ganha o fundo e o contorno âmbar;
-- o atalho de teclado visível ao lado da ação (`kbd`);
-- as variantes que nascem em `shared/components/ui/`: a moldura de foto, o contorno âmbar de seleção e de foco, o `kbd`, o selo de estado (aprovado, aviso, erro) e a barra de seleção escura;
-- cores e fontes moram só em variáveis CSS (os tokens), e os componentes usam os tokens: um tema alternativo é um conjunto de variáveis, sem tocar nos componentes.
-
-Fica com outros cards o que muda a forma das telas: a barra de cima com os passos do fluxo é o menu da F28; a lupa da Revisão (painel lateral com a foto grande, as tags e os atalhos) e as legendas de grupo vão com a F36 e a F24. A "Fichário", a outra variante, fica guardada como tema alternativo (F40).
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
@@ -391,6 +376,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
+| **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 | **F27** | Performance | Testes rápidos | — | — | M2 |
@@ -443,6 +429,20 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
+
+<a id="f23"></a>
+**F23 — Identidade visual e design system.** As telas usam os componentes do shadcn quase como vêm, e o app tem a cara genérica de um painel de SaaS. Antes das telas novas do retrabalho, o projeto ganha uma identidade própria: o tom (uma ferramenta de acervo pessoal de fotos, não um painel de métricas), a paleta, a tipografia, o espaçamento e o modo como as fotos aparecem (a grade, a miniatura, a seleção). O ícone fica o da F25, a tag do Lucide branca num quadrado escuro, e a paleta parte dele. O processo segue a skill design-canvas, com a impeccable desenhando: a crítica das telas de hoje e duas variantes de identidade aplicadas à Revisão e ao Início, lado a lado com o "Hoje", sobre fotos sintéticas; quem usa escolhe uma. A escolhida vira um `DESIGN.md` na raiz, tokens do Tailwind (cores, fontes, raios, espaçamentos) e variantes dos componentes em `shared/components/ui/`; o design system estende o shadcn em vez de trocar de biblioteca, e as telas de hoje passam para os tokens sem mudar de forma. Gatilho: logo depois dos testes rápidos (F27); as telas novas do retrabalho já nascem nele.
+
+**Decidido em 2026-12-12:** quem usa escolheu a variante "Mesa de luz", desenhada na `.claude/trabalho/desenho-f23/` (modo foto `?v=2&tela=revisao&w=1920&foto=1`). O que ela traz:
+
+- a paleta: grafite (`#16191c`) nas barras, a mesa clara (`#f4f5f2`, com o centro mais claro) no fundo, o branco das molduras, o âmbar (`#e3a008`) na seleção, no foco e no passo atual, o verde no que já foi aprovado e o vermelho só no erro; o botão principal é grafite, não colorido;
+- a tipografia: Figtree, empacotada com o app (sem fonte da internet), com os números em `tabular-nums`;
+- a foto como um slide: miniatura numa moldura branca com sombra leve e uma legenda embaixo (a hora e, quando há, o que muda nela); selecionada, a moldura ganha o fundo e o contorno âmbar;
+- o atalho de teclado visível ao lado da ação (`kbd`);
+- as variantes que nascem em `shared/components/ui/`: a moldura de foto, o contorno âmbar de seleção e de foco, o `kbd`, o selo de estado (aprovado, aviso, erro) e a barra de seleção escura;
+- cores e fontes moram só em variáveis CSS (os tokens), e os componentes usam os tokens: um tema alternativo é um conjunto de variáveis, sem tocar nos componentes.
+
+Fica com outros cards o que muda a forma das telas: a barra de cima com os passos do fluxo é o menu da F28; a lupa da Revisão (painel lateral com a foto grande, as tags e os atalhos) e as legendas de grupo vão com a F36 e a F24. A "Fichário", a outra variante, fica guardada como tema alternativo (F40).
 
 <a id="f25"></a>
 **F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
