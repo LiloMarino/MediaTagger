@@ -29,12 +29,11 @@
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
-| [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | Alto | Bom | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (39 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (40 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -74,6 +73,7 @@
 | [**F32**](#f32) | Feature | Lixeira do app | M2 | — | — | — | ✅ |
 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | M2 | — | — | — | ✅ |
 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | M2 | — | — | — | ✅ |
+| [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 | — | — | — | ✅ |
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | — | — | ✅ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 | — | — | — | ✅ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | — | — | ✅ |
@@ -89,7 +89,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | M2 · 23º | 0 | Alto | Bom | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 4º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -120,7 +119,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 22/25 concluídos
+> **Progresso:** 23/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -146,7 +145,7 @@
 | 20 | [**F32**](#f32) | Feature | Lixeira do app | — | ✅ Concluído |
 | 21 | [**F33**](#f33) | Melhoria | Duplicatas como no digiKam: detectar só marca | — | ✅ Concluído |
 | 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | — | ✅ Concluído |
-| 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | [F30](#f30) | ⏳ Pendente |
+| 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | — | ✅ Concluído |
 | 24 | [**F36**](#f36) | Correção | Correções da Revisão | — | ✅ Concluído |
 | 25 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | [F23](#f23) | ⏳ Pendente |
 
@@ -196,7 +195,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
-| **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 | [F30](#f30) | Alto | Alto | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 
 <a id="f12"></a>
@@ -207,20 +205,6 @@
 
 <a id="f24"></a>
 **F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
-
-<a id="f35"></a>
-**F35 — Classificação por grupo com o contexto do acervo.** Hoje cada foto recebe até 3 tags, escolhidas foto a foto, e os eventos são uma fase separada no fim do lote, com o intervalo, o mínimo de fotos e o ramo de eventos na Configuração. No uso, saíram tags genéricas e repetidas, a tag-pai ao lado da filha (`Evento` junto de `Evento/Natal`), nenhuma tag nova, e parâmetros que quem usa não sabe ajustar. O que muda, pela D4 e pela D5:
-
-- **as tags sugeríveis** passam a ser as folhas e as tags já dadas direto a alguma mídia: a leitura do banco (F2) passa a contar o uso de cada tag;
-- **os grupos:** a entrada inteira, menos as duplicatas, vira grupos pelo tempo, com o intervalo como constante interna; uma mídia isolada é um grupo de uma;
-- **o ramo de eventos** é deduzido da Biblioteca: o ramo cujas tags têm as mídias concentradas em menos dias; o assistente de primeiro uso (F30) ganha um passo para confirmar;
-- **o calendário:** para cada grupo, as tags de evento da Biblioteca dadas a mídias perto do mesmo dia do ano em outros anos (7 dias para cada lado, para começar), com quantas mídias e em que anos;
-- **a chamada:** cada chamada leva um mosaico numerado de até 9 mídias do grupo (um grupo maior vira várias chamadas, e toda mídia aparece em um mosaico), a data, o calendário e o enum da D4; a resposta traz a tag do grupo (ou "novo", com o ramo e um nome sugerido, ou "nenhuma destas") e, pelo número no mosaico, a tag de conteúdo de cada mídia que destoa; num grupo de várias chamadas, a tag do grupo é a mais votada;
-- **a Revisão** mostra a tag do grupo no cabeçalho dele, com aprovar o grupo; o grupo "novo" pede o nome da filha já no ramo certo (`Evento/Aniversário …`); as tags de conteúdo aparecem na miniatura;
-- **o Medir acerto** passa a sortear grupos da Biblioteca, roda a mesma chamada sem mostrar as tags e conta, por mídia, quantas saíram com a tag certa, ao lado do teto do agrupamento (o acerto se o modelo sempre acertasse a tag mais comum do grupo), sempre com o tamanho da amostra;
-- saem da Configuração o intervalo, o mínimo de fotos e o ramo de eventos, e a fase de eventos separada se funde na chamada por grupo.
-
-O desenho fecha medindo variantes no Medir acerto, com o modelo real no LM Studio, lendo só tags e números: 4 ou 9 mídias por mosaico, e com ou sem o calendário. Ganha a que acerta mais mídias; no empate, a de menos chamadas. As respostas por foto já gravadas ficam no estado, e a classificação por grupo refaz a entrada; como cada chamada cobre várias mídias, refazer custa uma fração do lote por foto. Gatilho: depois da Limpeza (F34), com a entrada já sem o que não vai para o acervo.
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
@@ -301,6 +285,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F32** | Feature | Lixeira do app | N1 | D12, D7 | M2 |
 | **F33** | Melhoria | Duplicatas como no digiKam: detectar só marca | N1, N2 | D12, D7 | M2 |
 | **F34** | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | N1 | D12, D7 | M2 |
+| **F35** | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | N1 | D4, D5, D8 | M2 |
 | **F36** | Correção | Correções da Revisão | N1 | — | M2 |
 | **F37** | Performance | Executável mais leve | N1 | — | M3 |
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 |
@@ -463,6 +448,22 @@ Gatilho: depois da lixeira (F32).
 - as fotos tremidas, pela variância do laplaciano da miniatura em tons de cinza, calculada com numpy: quanto mais borrada a foto, menos bordas ela tem e menor a variância; o limite é calibrado em pares sintéticos de foto nítida e borrada.
 
 A pré-marcação é só sugestão: nada sai sem quem usa confirmar. "Descartar marcadas" manda as marcadas para a lixeira (F32), com prévia (D7) e desfazer, e a mídia mantida segue para a Classificação. A grade usa as miniaturas da F5 e carrega um dia por vez, sob demanda. Gatilho: depois da lixeira (F32).
+
+<a id="f35"></a>
+**F35 — Classificação por grupo com o contexto do acervo.** Hoje cada foto recebe até 3 tags, escolhidas foto a foto, e os eventos são uma fase separada no fim do lote, com o intervalo, o mínimo de fotos e o ramo de eventos na Configuração. No uso, saíram tags genéricas e repetidas, a tag-pai ao lado da filha (`Evento` junto de `Evento/Natal`), nenhuma tag nova, e parâmetros que quem usa não sabe ajustar. O que muda, pela D4 e pela D5:
+
+- **as tags sugeríveis** passam a ser as folhas e as tags já dadas direto a alguma mídia: a leitura do banco (F2) passa a contar o uso de cada tag;
+- **os grupos:** a entrada inteira, menos as duplicatas, vira grupos pelo tempo, com o intervalo como constante interna; uma mídia isolada é um grupo de uma;
+- **o ramo de eventos** é deduzido da Biblioteca: o ramo cujas tags têm as mídias concentradas em menos dias; o assistente de primeiro uso (F30) ganha um passo para confirmar;
+- **o calendário:** para cada grupo, as tags de evento da Biblioteca dadas a mídias perto do mesmo dia do ano em outros anos (7 dias para cada lado, para começar), com quantas mídias e em que anos;
+- **a chamada:** cada chamada leva um mosaico numerado de até 9 mídias do grupo (um grupo maior vira várias chamadas, e toda mídia aparece em um mosaico), a data, o calendário e o enum da D4; a resposta traz a tag do grupo (ou "novo", com o ramo e um nome sugerido, ou "nenhuma destas") e, pelo número no mosaico, a tag de conteúdo de cada mídia que destoa; num grupo de várias chamadas, a tag do grupo é a mais votada;
+- **a Revisão** mostra a tag do grupo no cabeçalho dele, com aprovar o grupo; o grupo "novo" pede o nome da filha já no ramo certo (`Evento/Aniversário …`); as tags de conteúdo aparecem na miniatura;
+- **o Medir acerto** passa a sortear grupos da Biblioteca, roda a mesma chamada sem mostrar as tags e conta, por mídia, quantas saíram com a tag certa, ao lado do teto do agrupamento (o acerto se o modelo sempre acertasse a tag mais comum do grupo), sempre com o tamanho da amostra;
+- saem da Configuração o intervalo, o mínimo de fotos e o ramo de eventos, e a fase de eventos separada se funde na chamada por grupo.
+
+O desenho fecha medindo variantes no Medir acerto, com o modelo real no LM Studio, lendo só tags e números: 1, 4 ou 9 mídias por chamada, com o calendário ligado. Ganha a que acerta mais mídias; no empate, a de menos chamadas. As respostas por foto já gravadas ficam no estado, e a classificação por grupo refaz a entrada; como cada chamada cobre várias mídias, refazer custa uma fração do lote por foto.
+
+Resultado em 2026-12-12, numa amostra fixa de 22 grupos (117 fotos, grupos de 3 a 12 fotos) com o calendário ligado. Comparando modelos no modo de 4 por chamada, o acerto exato empatou: Gemma 4 E2B 19 de 117, E4B 17, Qwen3-VL-4B 15. O E2B fica como referência, por usar menos memória de vídeo (4,4 GB) e acertar mais a tag ou a pai/filha (53 contra 34 e 31). No E2B, o modo de 1 por chamada acertou 13 a 17,9 s por foto, o de 4 acertou 19 a 6,1 s e o de 9 acertou 16 a 3,6 s. O padrão segue em 9, o mais rápido do empate, e 4 contra 9 se mede de novo na medição nova. A maior parte dos erros é de instância (qual evento, de quem): o modelo acerta o ramo em cerca de 70% das fotos, mas não tem como adivinhar o nome de um evento único só pela imagem. Isso abre o trabalho da sugestão por evidências.
 
 <a id="f36"></a>
 **F36 — Correções da Revisão.** Lote dos consertos que o uso da tela Revisão mostrou, cada um com um teste que reproduz o defeito antes da correção:
