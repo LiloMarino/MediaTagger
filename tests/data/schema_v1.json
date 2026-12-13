@@ -3,22 +3,40 @@
     "check_constraints": [],
     "columns": [
       {
+        "name": "alternatives",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
         "name": "answered_at",
         "nullable": true,
         "server_default": null,
         "type": "DATETIME"
       },
       {
-        "name": "calendar",
+        "name": "attention",
         "nullable": true,
         "server_default": null,
-        "type": "JSON"
+        "type": "VARCHAR"
       },
       {
         "name": "calls",
         "nullable": true,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "candidates",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "confidence",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
       },
       {
         "name": "description",
@@ -39,16 +57,34 @@
         "type": "VARCHAR"
       },
       {
+        "name": "guesses",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
         "name": "id",
         "nullable": false,
         "server_default": null,
         "type": "INTEGER"
       },
       {
+        "name": "kind",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
         "name": "media_count",
         "nullable": false,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "missing",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
       },
       {
         "name": "model",
@@ -412,6 +448,18 @@
     "check_constraints": [],
     "columns": [
       {
+        "name": "alternatives",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "attention",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
         "name": "calendar",
         "nullable": false,
         "server_default": null,
@@ -422,6 +470,18 @@
         "nullable": true,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "candidates",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "confidence",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
       },
       {
         "name": "description",
@@ -448,6 +508,12 @@
         "type": "VARCHAR"
       },
       {
+        "name": "guesses",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
         "name": "hidden_tag",
         "nullable": true,
         "server_default": null,
@@ -458,6 +524,18 @@
         "nullable": false,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "missing",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
       },
       {
         "name": "name_similarity",
@@ -646,6 +724,12 @@
         "type": "INTEGER"
       },
       {
+        "name": "index_photos",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
         "name": "max_side",
         "nullable": false,
         "server_default": null,
@@ -674,6 +758,18 @@
         "nullable": false,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "similar_note",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "similar_photos",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
       },
       {
         "name": "tag_paths",
@@ -869,6 +965,12 @@
       {
         "name": "kind",
         "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "notice",
+        "nullable": true,
         "server_default": null,
         "type": "VARCHAR"
       },
@@ -1290,6 +1392,75 @@
           "item_id"
         ],
         "name": "uq_photo_review_item_id"
+      }
+    ]
+  },
+  "photo_vector": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "model",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "mtime_ns",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "size",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "tags",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "taken_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "vector",
+        "nullable": false,
+        "server_default": null,
+        "type": "BLOB"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_photo_vector"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "path"
+        ],
+        "name": "uq_photo_vector_path"
       }
     ]
   }

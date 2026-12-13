@@ -36,7 +36,13 @@ def upgrade() -> None:
         sa.Column("raw_text", sa.String(), nullable=True),
         sa.Column("model", sa.String(), nullable=True),
         sa.Column("calls", sa.Integer(), nullable=True),
-        sa.Column("calendar", sa.JSON(), nullable=True),
+        sa.Column("kind", sa.String(), nullable=True),
+        sa.Column("missing", sa.String(), nullable=True),
+        sa.Column("guesses", sa.JSON(), nullable=True),
+        sa.Column("alternatives", sa.JSON(), nullable=True),
+        sa.Column("confidence", sa.String(), nullable=True),
+        sa.Column("attention", sa.String(), nullable=True),
+        sa.Column("candidates", sa.JSON(), nullable=True),
         sa.Column("answered_at", sa.DateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_classification_group")),
         sa.UniqueConstraint("signature", name=op.f("uq_classification_group_signature")),
@@ -78,6 +84,9 @@ def upgrade() -> None:
         sa.Column("use_calendar", sa.Boolean(), nullable=False),
         sa.Column("events_branch", sa.String(), nullable=True),
         sa.Column("embedding_model", sa.String(), nullable=True),
+        sa.Column("similar_photos", sa.Boolean(), nullable=False),
+        sa.Column("index_photos", sa.Integer(), nullable=True),
+        sa.Column("similar_note", sa.String(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_eval_run")),
     )
     op.create_table(
@@ -106,6 +115,19 @@ def upgrade() -> None:
         sa.UniqueConstraint("path", name=op.f("uq_inventory_item_path")),
     )
     op.create_table(
+        "photo_vector",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("path", sa.String(), nullable=False),
+        sa.Column("size", sa.BigInteger(), nullable=False),
+        sa.Column("mtime_ns", sa.BigInteger(), nullable=False),
+        sa.Column("model", sa.String(), nullable=False),
+        sa.Column("vector", sa.LargeBinary(), nullable=False),
+        sa.Column("tags", sa.JSON(), nullable=False),
+        sa.Column("taken_at", sa.DateTime(), nullable=True),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_photo_vector")),
+        sa.UniqueConstraint("path", name=op.f("uq_photo_vector_path")),
+    )
+    op.create_table(
         "job",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("kind", sa.String(), nullable=False),
@@ -116,6 +138,7 @@ def upgrade() -> None:
         sa.Column("phase", sa.String(), nullable=True),
         sa.Column("error", sa.String(), nullable=True),
         sa.Column("stop_reason", sa.String(), nullable=True),
+        sa.Column("notice", sa.String(), nullable=True),
         sa.Column("started_at", sa.DateTime(), nullable=False),
         sa.Column("finished_at", sa.DateTime(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_job")),
@@ -214,6 +237,13 @@ def upgrade() -> None:
         sa.Column("group_tag", sa.String(), nullable=True),
         sa.Column("new_tag", sa.JSON(), nullable=True),
         sa.Column("description", sa.String(), nullable=True),
+        sa.Column("kind", sa.String(), nullable=True),
+        sa.Column("missing", sa.String(), nullable=True),
+        sa.Column("guesses", sa.JSON(), nullable=True),
+        sa.Column("alternatives", sa.JSON(), nullable=True),
+        sa.Column("confidence", sa.String(), nullable=True),
+        sa.Column("attention", sa.String(), nullable=True),
+        sa.Column("candidates", sa.JSON(), nullable=True),
         sa.Column("hidden_tag", sa.String(), nullable=True),
         sa.Column("name_similarity", sa.Double(), nullable=True),
         sa.Column("calls", sa.Integer(), nullable=True),
@@ -319,6 +349,7 @@ def downgrade() -> None:
     op.drop_table("library_hash")
     op.drop_table("journal_run")
     op.drop_table("job")
+    op.drop_table("photo_vector")
     op.drop_table("inventory_item")
     op.drop_table("eval_run")
     op.drop_table("duplicate_round")

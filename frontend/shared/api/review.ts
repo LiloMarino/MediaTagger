@@ -88,6 +88,16 @@ export function useChangeReviewTags() {
   )
 }
 
+// Troca a tag que o modelo deu ao grupo por uma das alternativas dele.
+export function useSwapGroupTag() {
+  return useReviewMutation(({ target, tag }: { target: ReviewTarget; tag: string }) =>
+    apiFetch<ReviewTagsResult>('/review/group-tag', {
+      method: 'POST',
+      body: JSON.stringify({ target, tag }),
+    }),
+  )
+}
+
 // Devolve as fotos ao rascunho e ao estado que a última troca de tags guardou.
 export function useRestoreReviewTags() {
   return useReviewMutation((previous: ReviewPhotoDraft[]) =>

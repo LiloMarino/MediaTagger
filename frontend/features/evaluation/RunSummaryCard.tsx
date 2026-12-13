@@ -30,7 +30,8 @@ export function RunSummaryCard({ run }: { run: RunInfo }) {
           Mosaico de {run.mosaic_size} mídias ·{' '}
           {run.use_calendar && run.events_branch
             ? `calendário de eventos do ramo ${run.events_branch}`
-            : 'sem o calendário de eventos'}
+            : 'sem o calendário de eventos'}{' '}
+          · {run.similar_photos ? 'com fotos parecidas' : 'sem fotos parecidas'}
         </p>
         <p className="text-muted-foreground">
           Servidor {run.base_url} · lado maior {formatNumber(run.max_side)} px · amostra pedida de{' '}

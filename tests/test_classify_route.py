@@ -8,7 +8,6 @@ import httpx
 from PIL import Image
 
 from backend import llm
-from backend.classification.group_call import NEW_TAG
 from backend.config import (
     AppConfig,
     ClassificationConfig,
@@ -18,6 +17,7 @@ from backend.config import (
 )
 from backend.llm import NONE_OF_THESE
 from helpers import (
+    NEW_TAG,
     ORIGIN,
     add_album,
     add_image,
@@ -26,6 +26,7 @@ from helpers import (
     create_digikam_db,
     digikam_connection,
     fake_model_server,
+    group_answer,
     image_bytes,
     lm_studio_model,
 )
@@ -78,15 +79,7 @@ def model_replying(content: str, seen: list[httpx.Request] | None = None):
 
 
 def group_reply(group_tag: str, description: str = "Uma ceia.", new_tag=("", "")) -> str:
-    return json.dumps(
-        {
-            "group_tag": group_tag,
-            "new_tag": {"branch": new_tag[0], "name": new_tag[1]},
-            "outliers": [],
-            "description": description,
-        },
-        ensure_ascii=False,
-    )
+    return group_answer(group_tag, description, new_tag=new_tag if new_tag[0] else None)
 
 
 def schema_of(request: httpx.Request) -> dict:
@@ -115,8 +108,8 @@ def test_the_photo_is_asked_as_a_group_of_one(make_client, app_dirs: Path) -> No
 
     (request,) = seen
     properties = schema_of(request)["properties"]
-    assert sorted(properties["group_tag"]["enum"]) == sorted(
-        ["Evento/Natal", "Evento/Aniversário", "Conteúdo/Comida", NONE_OF_THESE, NEW_TAG]
+    assert sorted(properties["tag"]["enum"]) == sorted(
+        ["Evento/Natal", "Evento/Aniversário", "Conteúdo/Comida", NONE_OF_THESE, ""]
     )
     assert properties["new_tag"]["properties"]["branch"]["enum"] == ["Evento", "Conteúdo", ""]
     sent_text = json.loads(request.content)["messages"][0]["content"][0]["text"]
@@ -133,7 +126,7 @@ def test_the_exif_date_brings_the_calendar_of_the_library(make_client, app_dirs:
     assert body["outcome"]["calendar"] == [{"tag": "Evento/Natal", "media": 1, "years": [2023]}]
     sent_text = json.loads(seen[0].content)["messages"][0]["content"][0]["text"]
     assert "Foram tiradas em 25/12/2024 às 10:00" in sent_text
-    assert "Evento/Natal: 1 mídia, em 2023" in sent_text
+    assert "- Evento/Natal: perto desta data em 2023" in sent_text
 
 
 def test_a_new_tag_answer_carries_the_branch_and_the_name(make_client, app_dirs: Path) -> None:
@@ -195,7 +188,7 @@ def test_the_tag_list_is_read_again_on_every_call(make_client, app_dirs: Path) -
     upload(client, image_bytes())
 
     def tags_of(request: httpx.Request) -> list[str]:
-        return schema_of(request)["properties"]["group_tag"]["enum"]
+        return schema_of(request)["properties"]["tag"]["enum"]
 
     assert "Evento/Formatura" not in tags_of(seen[0])
     assert "Evento/Formatura" in tags_of(seen[1])

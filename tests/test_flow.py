@@ -120,6 +120,7 @@ def test_the_flow_shows_the_progress_of_a_running_classification(client: TestCli
                 phase=None,
                 error=None,
                 stop_reason=None,
+                notice=None,
                 started_at=utc_now(),
                 finished_at=None,
             )

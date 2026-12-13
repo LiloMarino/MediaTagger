@@ -1,6 +1,7 @@
 """Constantes e montadores de dados sintéticos dos testes."""
 
 import io
+import json
 import random
 import shutil
 import sqlite3
@@ -18,6 +19,8 @@ from PIL import ExifTags, Image, ImageDraw, ImageFilter
 
 from backend.inventory.models import DuplicateGroup, DuplicateMember
 from backend.jobs import JobContext, JobInfo, JobKind, JobRunner, Prepared, Work
+from backend.media import MediaError
+from backend.similarity.embedder import EmbeddingError, ImageEmbedder
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -304,6 +307,78 @@ def fake_model_server(
         return httpx.Response(404)
 
     return handler
+
+
+NEW_TAG = "novo"
+
+
+def group_answer(
+    group_tag: str,
+    description: str = "Um grupo.",
+    *,
+    outliers: Sequence[tuple[int, str]] = (),
+    new_tag: tuple[str, str] | None = None,
+    kind: str | None = None,
+    missing: str = "",
+    guesses: Sequence[str] = (),
+    alternatives: Sequence[str] = (),
+    confidence: str = "high",
+    attention: str = "",
+) -> str:
+    """A resposta do modelo sobre um grupo, no protocolo da D13. `group_tag` igual a `NEW_TAG`
+    é a resposta de tag nova; qualquer outro valor é a tag escolhida."""
+    is_new = group_tag == NEW_TAG
+    return json.dumps(
+        {
+            "kind": kind or ("new" if is_new else "existing"),
+            "tag": "" if is_new else group_tag,
+            "missing": missing,
+            "guesses": list(guesses),
+            "new_tag": {
+                "branch": new_tag[0] if new_tag else "",
+                "name": new_tag[1] if new_tag else "",
+            },
+            "alternatives": list(alternatives),
+            "confidence": confidence,
+            "attention": attention,
+            "outliers": [{"number": number, "tag": tag} for number, tag in outliers],
+            "description": description,
+        },
+        ensure_ascii=False,
+    )
+
+
+class FakeEmbedder:
+    """O embedder dos testes: o vetor é a cor média da imagem, normalizada; fotos da mesma cor são
+    vizinhas. Conta as chamadas para o teste conferir o que foi recalculado."""
+
+    model_name = "fake-embedder"
+
+    def __init__(self) -> None:
+        self.embedded: list[Path | bytes] = []
+
+    def embed(self, source: Path | bytes) -> np.ndarray:
+        try:
+            with Image.open(io.BytesIO(source) if isinstance(source, bytes) else source) as image:
+                red, green, blue = image.convert("RGB").resize((1, 1)).getpixel((0, 0))  # type: ignore[misc]
+        except OSError as error:
+            raise MediaError("A imagem não abre.") from error
+        self.embedded.append(source)
+        vector = np.array([red + 1, green + 1, blue + 1], dtype=np.float32)
+        return vector / np.linalg.norm(vector)
+
+
+class FakeEmbedderLoader:
+    """O carregador que entrega o `FakeEmbedder`, ou falha com o motivo dado."""
+
+    def __init__(self, embedder: ImageEmbedder | None = None, *, error: str | None = None) -> None:
+        self.embedder: ImageEmbedder = embedder or FakeEmbedder()
+        self.error = error
+
+    def load(self, context: JobContext) -> ImageEmbedder:
+        if self.error is not None:
+            raise EmbeddingError(self.error)
+        return self.embedder
 
 
 def start_job(

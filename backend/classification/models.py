@@ -40,8 +40,18 @@ class ClassificationGroup(Base):
     model: Mapped[str | None]
     # Quantas chamadas o grupo custou.
     calls: Mapped[int | None]
-    # O calendário que foi no pedido: uma lista de `{tag, media, years}`.
-    calendar: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
+    # O protocolo da resposta (D13): o tipo (`existing`, `needs_complement` ou `new`), o que falta
+    # num tipo que pede complemento e os palpites dele, as outras tags que serviriam e a confiança
+    # (`high`, `medium` ou `low`).
+    kind: Mapped[str | None]
+    missing: Mapped[str | None]
+    guesses: Mapped[list[str] | None] = mapped_column(JSON)
+    alternatives: Mapped[list[str] | None] = mapped_column(JSON)
+    confidence: Mapped[str | None]
+    # Por que o grupo precisa de atenção na Revisão; nulo no grupo pronto para aprovar.
+    attention: Mapped[str | None]
+    # Os candidatos que foram no pedido: uma lista de `{tag, reasons, share}`.
+    candidates: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
     # Nulo enquanto o modelo não foi perguntado.
     answered_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 

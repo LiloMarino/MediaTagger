@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 
 from backend import llm
-from backend.classification.calendar import CalendarEntry
+from backend.classification.evidence import Candidate
 from backend.classification.group_call import (
     NO_THUMBNAIL_REASON,
     VIDEO_MOSAIC_COLUMNS,
@@ -28,23 +28,15 @@ from backend.classification.group_call import (
 )
 from backend.classification.mosaic import build_mosaic, grid_columns, split_evenly
 from backend.llm import NONE_OF_THESE
-from helpers import image_bytes
+from helpers import group_answer, image_bytes
 
 NATAL, PRAIA = "Evento/Natal", "Lugar/Praia"
 CHOICES = TagChoices([NATAL, PRAIA], ["Evento", "Lugar"])
 MODEL = ModelSettings("http://modelo.test/v1", "um-modelo", 90, 5)
 
 
-def answer(group_tag: str, outliers=(), new_tag=("", ""), description="Um grupo.") -> str:
-    return json.dumps(
-        {
-            "group_tag": group_tag,
-            "new_tag": {"branch": new_tag[0], "name": new_tag[1]},
-            "outliers": [{"number": n, "tag": t} for n, t in outliers],
-            "description": description,
-        },
-        ensure_ascii=False,
-    )
+def answer(group_tag: str, outliers=(), new_tag=None, **protocol: Any) -> str:
+    return group_answer(group_tag, outliers=outliers, new_tag=new_tag, **protocol)
 
 
 def completion(content: str) -> httpx.Response:
@@ -60,8 +52,8 @@ def photos(folder: Path, count: int) -> list[Path | None]:
     return paths
 
 
-def request_for(sources, calendar=()) -> GroupRequest:
-    return GroupRequest(sources, datetime(2024, 6, 1, 10), datetime(2024, 6, 1, 12), calendar)
+def request_for(sources, candidates=()) -> GroupRequest:
+    return GroupRequest(sources, datetime(2024, 6, 1, 10), datetime(2024, 6, 1, 12), candidates)
 
 
 # --- o mosaico ------------------------------------------------------------------------------
@@ -109,41 +101,64 @@ def test_a_mosaic_with_no_image_that_opens_is_none(tmp_path: Path) -> None:
 # --- o pedido e a resposta ------------------------------------------------------------------
 
 
-def test_the_schema_offers_the_tags_none_of_these_and_new_and_the_cell_numbers() -> None:
+def test_the_schema_offers_the_tags_none_of_these_the_protocol_and_the_cell_numbers() -> None:
     schema: Any = group_schema(CHOICES, 3)
     properties = schema["properties"]
 
-    assert properties["group_tag"]["enum"] == [NATAL, PRAIA, NONE_OF_THESE, "novo"]
+    assert properties["kind"]["enum"] == ["existing", "needs_complement", "new"]
+    assert properties["tag"]["enum"] == [NATAL, PRAIA, NONE_OF_THESE, ""]
     assert properties["new_tag"]["properties"]["branch"]["enum"] == ["Evento", "Lugar", ""]
+    assert properties["alternatives"]["items"]["enum"] == [NATAL, PRAIA]
+    assert (properties["alternatives"]["maxItems"], properties["guesses"]["maxItems"]) == (3, 3)
+    assert properties["confidence"]["enum"] == ["high", "medium", "low"]
+    assert schema["required"] == list(properties)
     outlier = properties["outliers"]["items"]["properties"]
     assert outlier["number"]["enum"] == [1, 2, 3]
     assert outlier["tag"]["enum"] == [NATAL, PRAIA]
     single: Any = group_schema(TagChoices([NATAL], []), 1)
-    assert "novo" not in single["properties"]["group_tag"]["enum"]
+    assert "new" not in single["properties"]["kind"]["enum"]
 
 
-def test_the_message_has_the_interval_the_calendar_and_the_tags() -> None:
-    calendar = [CalendarEntry(tag=NATAL, media=3, years=[2022, 2023])]
+def test_the_message_has_the_interval_the_candidates_with_their_reasons_and_the_tags() -> None:
+    candidates = [
+        Candidate(
+            tag=NATAL,
+            reasons=["7 de 10 fotos parecidas têm esta tag", "perto desta data em 2022 e 2023"],
+            share=0.7,
+        )
+    ]
 
     text = group_message(
         CHOICES,
         cells=4,
         starts_at=datetime(2024, 6, 1, 10),
         ends_at=datetime(2024, 6, 1, 12, 30),
-        calendar=calendar,
+        candidates=candidates,
+        origin="screenshot",
     )
 
     assert "mosaico de 4 mídias" in text
     assert "01/06/2024, das 10:00 às 12:30" in text
-    assert "Evento/Natal: 3 mídias, em 2022, 2023" in text
+    assert (
+        "- Evento/Natal: 7 de 10 fotos parecidas têm esta tag; perto desta data em 2022 e 2023"
+        in text
+    )
+    assert "Origem dos arquivos: captura de tela." in text
+    assert "needs_complement" in text and "alternatives" in text
     assert text.endswith("Ramos para a tag nova:\nEvento\nLugar")
+
+
+def test_without_candidates_or_origin_the_message_has_no_evidence_section() -> None:
+    text = group_message(CHOICES, cells=2, starts_at=None, ends_at=None)
+
+    assert "Candidatos" not in text and "Origem dos arquivos" not in text
 
 
 def test_a_valid_answer_carries_the_tag_the_new_tag_and_the_outliers() -> None:
     result = validate_answer(answer(PRAIA, [(2, NATAL), (2, PRAIA)]), CHOICES, 3)
 
     assert not isinstance(result, llm.Failure)
-    assert (result.group_tag, result.description) == (PRAIA, "Um grupo.")
+    assert (result.kind, result.tag, result.description) == ("existing", PRAIA, "Um grupo.")
     # O número repetido vale pelo primeiro.
     assert [(o.number, o.tag) for o in result.outliers] == [(2, NATAL)]
 
@@ -164,6 +179,11 @@ def test_a_valid_answer_carries_the_tag_the_new_tag_and_the_outliers() -> None:
         answer("novo", new_tag=("Sumiu", "X")),
         answer("novo", new_tag=("Evento", "a/b")),
         answer("novo", new_tag=("Evento", "")),
+        answer(NATAL, kind="outro"),
+        answer(NATAL, confidence="muito"),
+        answer(NATAL, alternatives=["Tag/Que/Não/Existe"]),
+        answer("Tag/Que/Não/Existe", kind="needs_complement"),
+        answer("", kind="needs_complement"),
     ],
 )
 def test_an_answer_outside_the_schema_is_a_failure_with_the_raw_text(text: str) -> None:
@@ -171,6 +191,41 @@ def test_an_answer_outside_the_schema_is_a_failure_with_the_raw_text(text: str) 
 
     assert isinstance(result, llm.Failure)
     assert result.raw_text == text
+
+
+def test_the_complement_carries_the_missing_text_and_trims_guesses_and_alternatives() -> None:
+    result = validate_answer(
+        answer(
+            NATAL,
+            kind="needs_complement",
+            missing=" de quem é o aniversário ",
+            guesses=["Ana", "Ana", "Bia", "Caio", "Davi", "a/b"],
+            alternatives=[PRAIA, NATAL, PRAIA],
+            confidence="low",
+        ),
+        CHOICES,
+        2,
+    )
+
+    assert not isinstance(result, llm.Failure)
+    assert (result.kind, result.tag, result.missing) == (
+        "needs_complement",
+        NATAL,
+        "de quem é o aniversário",
+    )
+    # Sem repetição, no máximo 3 palpites, e só nome de tag filha (sem "/").
+    assert result.guesses == ["Ana", "Bia", "Caio"]
+    # A alternativa que repete a tag escolhida sai.
+    assert result.alternatives == [PRAIA]
+    assert result.confidence == "low"
+
+
+def test_the_new_kind_is_only_valid_when_the_list_has_branches() -> None:
+    without_branches = TagChoices([NATAL, PRAIA], [])
+
+    result = validate_answer(answer("novo", new_tag=("Evento", "X")), without_branches, 1)
+
+    assert isinstance(result, llm.Failure)
 
 
 # --- as chamadas do grupo -------------------------------------------------------------------
@@ -275,25 +330,24 @@ def test_a_group_with_no_image_that_opens_is_a_failure_without_calling_the_model
     assert result.calls == 0
 
 
-def test_the_calendar_goes_in_the_request_only_when_the_option_is_on(tmp_path: Path) -> None:
+def test_the_candidates_go_in_the_request_message(tmp_path: Path) -> None:
     texts: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         texts.append(json.loads(request.content)["messages"][0]["content"][0]["text"])
         return completion(answer(NATAL))
 
-    request = request_for(photos(tmp_path, 1), [CalendarEntry(tag=NATAL, media=2, years=[2023])])
-    for use_calendar in (True, False):
+    for candidates in ([Candidate(tag=NATAL, reasons=["perto desta data em 2023"])], []):
         ask_group(
-            request,
+            request_for(photos(tmp_path, 1), candidates),
             CHOICES,
             MODEL,
-            CallOptions(use_calendar=use_calendar),
+            CallOptions(),
             transport=httpx.MockTransport(handler),
         )
 
-    assert "em 2023" in texts[0]
-    assert "em 2023" not in texts[1]
+    assert "- Evento/Natal: perto desta data em 2023" in texts[0]
+    assert "perto desta data" not in texts[1]
 
 
 # --- o vídeo sozinho no grupo ---------------------------------------------------------------
@@ -316,7 +370,6 @@ def test_a_single_video_goes_in_one_three_by_two_mosaic_and_the_message_says_it_
         frames(VIDEO_MOSAIC_FRAMES),
         datetime(2024, 6, 1, 10),
         datetime(2024, 6, 1, 10),
-        (),
         single_video=True,
     )
     result = ask_group(
@@ -351,7 +404,7 @@ def test_a_single_video_has_no_content_tags_even_if_the_model_lists_outliers() -
 
 
 def test_the_video_message_is_the_normal_one_for_a_group_of_media() -> None:
-    text = group_message(CHOICES, cells=3, starts_at=None, ends_at=None, calendar=[])
+    text = group_message(CHOICES, cells=3, starts_at=None, ends_at=None)
 
     assert "mosaico de 3 mídias do mesmo grupo" in text
     assert "UM vídeo" not in text

@@ -2,7 +2,7 @@ import json
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 import httpx
@@ -32,6 +32,8 @@ from backend.llm import NONE_OF_THESE
 from backend.state import StateDatabase, utc_now
 from helpers import (
     ORIGIN,
+    FakeEmbedder,
+    FakeEmbedderLoader,
     add_album,
     add_image,
     add_root,
@@ -340,9 +342,9 @@ def test_the_request_carries_the_calendar_only_when_the_run_uses_it(
     without_calendar = [text_of(request) for request in seen]
 
     assert len(with_calendar) == len(without_calendar) == 2
-    assert all("Perto deste dia do ano" in text for text in with_calendar)
-    assert any("Evento/Natal: 1 mídia, em 2023" in text for text in with_calendar)
-    assert not any("Perto deste dia do ano" in text for text in without_calendar)
+    assert all("perto desta data em" in text for text in with_calendar)
+    assert any("- Evento/Natal: perto desta data em 2023" in text for text in with_calendar)
+    assert not any("perto desta data em" in text for text in without_calendar)
     runs = {run["use_calendar"] for run in client.get(RUNS).json()}
     assert runs == {True, False}
 
@@ -495,7 +497,7 @@ def test_the_run_freezes_the_tag_list_and_resume_uses_the_stored_model_and_list(
     assert {body["model"] for body in bodies} == {"um-modelo"}
     for request in seen:
         properties = schema_of(request)["properties"]
-        assert "Evento/Páscoa" not in properties["group_tag"]["enum"]
+        assert "Evento/Páscoa" not in properties["tag"]["enum"]
         assert "Evento/Páscoa" not in properties["new_tag"]["properties"]["branch"]["enum"]
 
 
@@ -892,6 +894,7 @@ def test_the_running_job_becomes_interrupted_when_the_app_opens_and_can_be_resum
             mosaic_size=9,
             use_calendar=True,
             events_branch=None,
+            similar_photos=False,
         )
         session.add(run)
         session.flush()
@@ -939,7 +942,7 @@ UNSEEN_DAY = datetime(2024, 5, 10, 19, 0)
 
 
 def tag_list_of(request: httpx.Request) -> list[str]:
-    return schema_of(request)["properties"]["group_tag"]["enum"]
+    return schema_of(request)["properties"]["tag"]["enum"]
 
 
 def embeddings_of(vectors: dict[str, list[float]]):
@@ -1163,6 +1166,7 @@ def test_a_run_from_before_the_unseen_events_opens_with_nothing_to_measure(
             mosaic_size=9,
             use_calendar=True,
             events_branch=None,
+            similar_photos=False,
         )
         session.add(run)
         session.flush()
@@ -1195,3 +1199,119 @@ def test_a_run_from_before_the_unseen_events_opens_with_nothing_to_measure(
         "embedding_model": None,
         "reason": None,
     }
+
+
+# --- as fotos parecidas na rodada -----------------------------------------------------------
+
+
+def add_neighbors_collection(collection: Collection) -> datetime:
+    """Natal no dia do grupo e Comida trinta dias depois: para o grupo do Natal só a Comida está
+    fora do evento."""
+    collection.save_config(events_branch="Evento")
+    day = datetime(2024, 6, 1, 10, 0)
+    collection.add("natal.jpg", NATAL, at=day)
+    for number in range(3):
+        collection.add(f"comida{number}.jpg", COMIDA, at=day + timedelta(days=30, minutes=number))
+    return day
+
+
+def run_with_similar_photos(client: TestClient) -> dict[str, Any]:
+    start(client, size=50, use_calendar=False)
+    wait_for_job(client)
+    return client.get(RUNS).json()[0]
+
+
+def test_the_round_votes_with_the_photos_outside_the_event_of_each_group(
+    make_client, collection: Collection
+) -> None:
+    add_neighbors_collection(collection)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return reply(NATAL_PATH)
+
+    client = make_client(handler, embedder_loader=FakeEmbedderLoader())
+    info = run_with_similar_photos(client)
+
+    # A rodada diz que usou as fotos parecidas e quantas fotos o índice tinha (as 4 com arquivo).
+    assert (info["similar_photos"], info["index_photos"], info["similar_note"]) == (True, 4, None)
+    run_id = info["id"]
+    natal_group_id = next(
+        item.group_id for item in items_of(client, run_id) if item.path.endswith("natal.jpg")
+    )
+    natal = next(group for group in groups_of(client, run_id) if group.id == natal_group_id)
+    # O evento do grupo e as fotos dele ficam fora do voto: o Natal não vira candidato dele.
+    assert natal.candidates is not None
+    assert [candidate["tag"] for candidate in natal.candidates] == [COMIDA_PATH]
+    assert (
+        "3 de 3 fotos parecidas têm esta tag" in cast(list[str], natal.candidates[0]["reasons"])[0]
+    )
+
+
+def test_a_round_with_the_similar_photos_off_does_not_touch_the_embedding_model(
+    make_client, collection: Collection
+) -> None:
+    add_neighbors_collection(collection)
+    config = AppConfig(
+        digikam=DigikamConfig(database=str(collection.database)),
+        paths=PathsConfig(inbox=str(collection.inbox), library=str(collection.library)),
+        model=ModelConfig(base_url="http://modelo.test/v1", name="um-modelo", max_side=64),
+        classification=ClassificationConfig(events_branch="Evento", similar_photos=False),
+    )
+    save_config(config)
+    embedder = FakeEmbedder()
+
+    client = make_client(
+        lambda request: reply(NATAL_PATH), embedder_loader=FakeEmbedderLoader(embedder)
+    )
+    info = run_with_similar_photos(client)
+
+    assert (info["similar_photos"], info["index_photos"], info["similar_note"]) == (
+        False,
+        None,
+        None,
+    )
+    assert embedder.embedded == []
+    assert all(group.candidates in (None, []) for group in groups_of(client, info["id"]))
+
+
+def test_a_round_whose_model_does_not_download_goes_on_without_the_signal_and_says_why(
+    make_client, collection: Collection
+) -> None:
+    add_neighbors_collection(collection)
+    client = make_client(
+        lambda request: reply(NATAL_PATH),
+        embedder_loader=FakeEmbedderLoader(error="sem conexão"),
+    )
+
+    info = run_with_similar_photos(client)
+
+    assert info["status"] == "done"
+    assert (info["similar_photos"], info["index_photos"]) == (True, None)
+    assert (
+        info["similar_note"]
+        == "Fotos parecidas indisponíveis: sem conexão. O trabalho seguiu sem esse sinal."
+    )
+    assert all(group.status == "done" for group in groups_of(client, info["id"]))
+
+
+def test_the_group_that_asks_for_attention_is_stored_with_the_reason_and_counted_in_the_report(
+    make_client, collection: Collection
+) -> None:
+    add_neighbors_collection(collection)
+    client = make_client(
+        lambda request: reply(NATAL_PATH, confidence="low"),
+        embedder_loader=FakeEmbedderLoader(),
+    )
+
+    info = run_with_similar_photos(client)
+
+    groups = groups_of(client, info["id"])
+    reasons = [group.attention or "" for group in groups]
+    assert all(reason.startswith("O modelo tem pouca confiança") for reason in reasons)
+    # O grupo do Natal ainda contradiz o voto das fotos parecidas, que apontam a Comida.
+    assert any("apontam para Conteúdo/Comida" in (group.attention or "") for group in groups)
+    report = client.get(f"{RUNS}/{info['id']}").json()["report"]
+    assert report["attention"]["groups"] == {"hits": len(groups), "total": len(groups)}
+    assert report["attention"]["unflagged_exact"]["total"] == 0

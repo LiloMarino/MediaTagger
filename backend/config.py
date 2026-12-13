@@ -74,8 +74,8 @@ class CleanupConfig(ConfigModel):
 
 
 class ClassificationConfig(ConfigModel):
-    """Os dois limites opcionais do lote, que ficam salvos com o último valor usado, e o ramo de
-    eventos que quem usa confirmou no primeiro uso."""
+    """Os dois limites opcionais do lote, que ficam salvos com o último valor usado, o ramo de
+    eventos que quem usa confirmou no primeiro uso e a chave das fotos parecidas."""
 
     # Quantas mídias o lote classifica; vazio, sem limite.
     max_items: int | None = Field(default=None, ge=1)
@@ -84,6 +84,9 @@ class ClassificationConfig(ConfigModel):
     # O caminho exato da tag do ramo de eventos na árvore do digiKam (`Evento`); vazio, vale o ramo
     # deduzido da Biblioteca.
     events_branch: str | None = None
+    # O pedido leva as tags das fotos parecidas do acervo como candidatas (D13): o modelo de
+    # embedding de imagem é baixado uma vez e o índice se atualiza a cada lote.
+    similar_photos: bool = True
 
 
 class AppConfig(ConfigModel):

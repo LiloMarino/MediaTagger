@@ -9,6 +9,7 @@ from backend.classification import models as _classification_models  # noqa: F40
 from backend.evaluation import models as _evaluation_models  # noqa: F401
 from backend.inventory import models as _inventory_models  # noqa: F401
 from backend.review import models as _review_models  # noqa: F401
+from backend.similarity import models as _similarity_models  # noqa: F401
 from backend.state import Base, create_state_engine, state_database_path
 
 target_metadata = Base.metadata

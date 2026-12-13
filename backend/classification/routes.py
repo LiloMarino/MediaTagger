@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .. import config as config_store
 from ..api import (
     get_database,
+    get_embedder_loader,
     get_jobs,
     get_transport,
     load_runnable_config,
@@ -19,15 +20,18 @@ from ..api import (
 )
 from ..config import STOP_AT_PATTERN
 from ..jobs import JobInfo, JobRunner, NothingToDo, Prepared
+from ..similarity.embedder import EmbedderLoader
 from ..state import StateDatabase
 from .batch import BatchLimits
 from .calendar import CalendarIndex
 from .events_branch import EventsBranchInfo, deduce_events_branch
 from .group_call import CallOptions, TagChoices
 from .service import (
+    PHASE_CLASSIFY,
     BatchSettings,
     ClassificationSummary,
     FailureInfo,
+    SimilarSource,
     drop_failures,
     list_failures,
     make_work,
@@ -45,6 +49,7 @@ FAILURES_LIMIT = 200
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
 Transport = Annotated[httpx.BaseTransport | None, Depends(get_transport)]
+Embedder = Annotated[EmbedderLoader, Depends(get_embedder_loader)]
 
 
 def get_clock(request: Request) -> Callable[[], datetime]:
@@ -70,6 +75,7 @@ def start_classification(
     database: Database,
     transport: Transport,
     clock: Clock,
+    embedder: Embedder,
 ) -> JobInfo:
     """Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez."""
 
@@ -112,12 +118,27 @@ def start_classification(
             timeout=config.model.timeout_seconds,
             choices=TagChoices(tag_paths, [tag.path for tag in library.branch_tags]),
             calendar_index=CalendarIndex.build(library.items, branch),
+            usage={tag.path: tag.usage for tag in library.suggestible_tags},
             options=CallOptions(),
+        )
+        similar = (
+            SimilarSource(embedder, library.items, set(tag_paths))
+            if config.classification.similar_photos
+            else None
         )
         return Prepared(
             total=plan.total,
             done=plan.done,
-            work=make_work(database, plan, settings, limits, clock=clock, transport=transport),
+            phase=PHASE_CLASSIFY if similar is not None else None,
+            work=make_work(
+                database,
+                plan,
+                settings,
+                limits,
+                clock=clock,
+                transport=transport,
+                similar=similar,
+            ),
         )
 
     return jobs.submit("classification", prepare)

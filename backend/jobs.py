@@ -57,6 +57,8 @@ class Job(Base):
     error: Mapped[str | None]
     # Por que o trabalho parou sozinho (um limite, um horário); vazio quando a pessoa o parou.
     stop_reason: Mapped[str | None]
+    # O que o trabalho avisa e não o impede de terminar (um sinal que ficou de fora).
+    notice: Mapped[str | None]
     started_at: Mapped[datetime] = mapped_column(UtcDateTime)
     finished_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
@@ -78,6 +80,8 @@ class JobInfo(BaseModel):
     error: str | None
     # Por que a tarefa parou sozinha (um limite, um horário) ou terminou sem ter o que fazer.
     stop_reason: str | None
+    # O aviso de um sinal que ficou de fora e não impediu a tarefa de terminar.
+    notice: str | None
     # Na fila, o momento do pedido.
     started_at: datetime
     finished_at: datetime | None
@@ -153,6 +157,7 @@ def info_of(job: Job, *, queue_id: int | None = None, pace: Pace | None = None) 
         phase=job.phase,
         error=job.error,
         stop_reason=job.stop_reason,
+        notice=job.notice,
         started_at=job.started_at,
         finished_at=job.finished_at,
         seconds_per_item=per_item,
@@ -195,6 +200,12 @@ class JobContext:
             session.execute(update(Job).where(Job.id == self._job_id).values(stop_reason=reason))
             session.commit()
         self._stop.set()
+
+    def note(self, notice: str) -> None:
+        """Grava o aviso da tarefa: o que ficou de fora sem impedir que ela termine."""
+        with self._database.session() as session:
+            session.execute(update(Job).where(Job.id == self._job_id).values(notice=notice))
+            session.commit()
 
     def advance(self, done: int) -> None:
         """Grava o contador de feitos."""
@@ -364,6 +375,7 @@ class JobRunner:
             phase=None,
             error=None,
             stop_reason=None,
+            notice=None,
             started_at=entry.requested_at,
             finished_at=None,
             seconds_per_item=None,

@@ -72,6 +72,18 @@ class NameQuality(BaseModel):
     reason: str | None
 
 
+class AttentionReport(BaseModel):
+    """Os grupos que a Revisão marcaria como "precisa de atenção" e se a marca separa o que o modelo
+    erra do que ele acerta."""
+
+    # Os grupos respondidos, de quantos pedem atenção.
+    groups: Rate
+    # O acerto exato das mídias dos grupos com a lista inteira, dentro dos grupos que pedem atenção
+    # e fora deles. Quando a marca funciona, o acerto fora dela é bem maior que dentro.
+    flagged_exact: Rate
+    unflagged_exact: Rate
+
+
 class TagStat(BaseModel):
     tag: str
     # Mídias com resposta que têm a tag na Biblioteca.
@@ -125,6 +137,7 @@ class Report(BaseModel):
     # Grupos com a lista inteira em que toda mídia recebeu uma das tags dela: os que a Revisão
     # aprova com um clique.
     one_click: Rate
+    attention: AttentionReport
     groups: GroupOutcomes
     # As chamadas ao modelo gastas nos grupos processados.
     calls: int
@@ -242,6 +255,7 @@ def compute_report(
     known = [row for row in done if row.group.hidden_tag is None]
 
     exact = type_ = branch = 0
+    flagged_exact = flagged_media = unflagged_exact = unflagged_media = 0
     media = 0
     ceiling = 0
     one_click = 0
@@ -264,6 +278,12 @@ def compute_report(
                     group_exact += 1
                     tag_hits[tag] += 1
         exact += group_exact
+        if row.group.attention is None:
+            unflagged_exact += group_exact
+            unflagged_media += len(row.items)
+        else:
+            flagged_exact += group_exact
+            flagged_media += len(row.items)
         one_click += bool(row.items) and group_exact == len(row.items)
 
     outcomes = GroupOutcomes(
@@ -316,6 +336,13 @@ def compute_report(
         unseen=_unseen_events(done, branches),
         name_quality=_name_quality(done, embedding_model),
         one_click=Rate(hits=one_click, total=len(known)),
+        attention=AttentionReport(
+            groups=Rate(
+                hits=sum(1 for row in done if row.group.attention is not None), total=len(done)
+            ),
+            flagged_exact=Rate(hits=flagged_exact, total=flagged_media),
+            unflagged_exact=Rate(hits=unflagged_exact, total=unflagged_media),
+        ),
         groups=outcomes,
         calls=sum(row.group.calls or 0 for row in rows),
         tags=[

@@ -12,8 +12,9 @@ from sqlalchemy import Engine
 
 from backend import state
 from backend.server import create_app
+from backend.similarity.embedder import EmbedderLoader
 from backend.xmp import ExifTool
-from helpers import BASE_URL, PORT
+from helpers import BASE_URL, PORT, FakeEmbedderLoader
 
 Handler = Callable[[httpx.Request], httpx.Response]
 ClientFactory = Callable[..., TestClient]
@@ -84,6 +85,7 @@ def make_client(exiftool: ExifTool) -> Iterator[ClientFactory]:
             dev: bool | None = None,
             static_dir: Path | None = None,
             clock: Callable[[], datetime] | None = None,
+            embedder_loader: EmbedderLoader | None = None,
         ) -> TestClient:
             transport = httpx.MockTransport(handler) if handler else None
             extra: dict[str, Any] = {}
@@ -91,7 +93,9 @@ def make_client(exiftool: ExifTool) -> Iterator[ClientFactory]:
                 extra["static_dir"] = static_dir
             if clock:
                 extra["clock"] = clock
-            app = create_app(PORT, dev=dev, transport=transport, **extra)
+            # Sem o carregador do teste, o modelo de embedding está indisponível: nada é baixado.
+            loader = embedder_loader or FakeEmbedderLoader(error="modelo indisponível no teste")
+            app = create_app(PORT, dev=dev, transport=transport, embedder_loader=loader, **extra)
             app.state.exiftool = exiftool
             return stack.enter_context(TestClient(app, base_url=BASE_URL))
 

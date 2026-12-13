@@ -71,7 +71,7 @@ type MetricRowProps = {
   label: ReactNode
   description: string
   hint: ReactNode
-  cell: (report: Report) => ReactNode
+  cell: (report: Report, run: RunReport['run']) => ReactNode
 }
 
 function MetricRow({ runs, label, description, hint, cell }: MetricRowProps) {
@@ -82,7 +82,7 @@ function MetricRow({ runs, label, description, hint, cell }: MetricRowProps) {
       </TableCell>
       {runs.map(({ run, report }) => (
         <TableCell key={run.id} className="align-top whitespace-normal">
-          {cell(report)}
+          {cell(report, run)}
         </TableCell>
       ))}
     </TableRow>
@@ -356,6 +356,84 @@ function EffortSection({ runs }: ReportSectionsProps) {
             : `${formatProportion(oneClick.hits, oneClick.total)} grupos`
         }
       />
+      <MetricRow
+        runs={runs}
+        label="Grupos que pedem atenção"
+        description="Grupos que a Revisão marcaria como Precisa de atenção, e o acerto dentro e fora da marca."
+        hint={
+          <>
+            <p>
+              A Revisão marca o grupo quando o modelo tem pouca confiança, pede um complemento,
+              propõe uma tag nova ou escolhe uma tag diferente da que as fotos parecidas apontam com
+              folga (60% do voto ou mais). Exemplo: "30 de 200 (15%)" quer dizer que 30 dos 200
+              grupos chegam marcados e os outros 170 chegam sem marca.
+            </p>
+            <p>
+              A marca é boa quando separa o que o modelo erra do que ele acerta: o acerto exato fora
+              da marca deve ser bem maior que dentro dela. Exemplo: "96% fora" contra "40% dentro"
+              quer dizer que o que chega sem marca pode ser aprovado quase sem olhar. Se os dois
+              ficam parecidos, a marca não ajuda a escolher onde olhar. Dentro da marca, com poucas
+              mídias, a porcentagem balança: confira o tamanho da amostra.
+            </p>
+          </>
+        }
+        cell={({ attention }) =>
+          attention.groups.total === 0 ? (
+            'sem resposta contada'
+          ) : (
+            <ul>
+              <li>
+                Com a marca: {formatProportion(attention.groups.hits, attention.groups.total)}{' '}
+                grupos
+              </li>
+              <li>Acerto exato dentro da marca: {rateText(attention.flagged_exact, 'mídias')}</li>
+              <li>Acerto exato fora da marca: {rateText(attention.unflagged_exact, 'mídias')}</li>
+            </ul>
+          )
+        }
+      />
+    </SectionCard>
+  )
+}
+
+function SimilarPhotosSection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Fotos parecidas"
+      description="Se a rodada deu ao modelo as tags das fotos parecidas do acervo e quantas fotos o índice tinha."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Fotos parecidas na rodada"
+        description="Ligadas ou desligadas, e o tamanho do índice que serviu de comparação."
+        hint={
+          <>
+            <p>
+              Com as fotos parecidas ligadas, cada grupo é comparado com as fotos da Biblioteca que
+              já têm tag, e o modelo recebe as tags mais votadas. Na medição, as fotos do próprio
+              grupo e as tiradas a até 2 dias dele ficam de fora do voto, para simular um evento que
+              o acervo ainda não viu.
+            </p>
+            <p>
+              O índice é o número de fotos da Biblioteca comparadas. Exemplo: "índice de 1.200
+              fotos". Com poucas fotos (dezenas), o voto balança e ajuda pouco; compare rodadas só
+              quando o índice tem tamanho parecido.
+            </p>
+          </>
+        }
+        cell={(_report, run) => {
+          if (!run.similar_photos) return 'desligadas nesta rodada'
+          if (run.index_photos === null) {
+            return (
+              <p className="text-muted-foreground">
+                {run.similar_note ?? 'sem índice nesta rodada'}
+              </p>
+            )
+          }
+          return `ligadas, índice de ${formatCount(run.index_photos, 'foto', 'fotos')}`
+        }}
+      />
     </SectionCard>
   )
 }
@@ -607,6 +685,7 @@ export function ReportSections({ runs }: ReportSectionsProps) {
       <UnseenSection runs={runs} />
       <NameQualitySection runs={runs} />
       <EffortSection runs={runs} />
+      <SimilarPhotosSection runs={runs} />
       <GroupsSection runs={runs} />
       <FailuresSection runs={runs} />
       <TimingSection runs={runs} />

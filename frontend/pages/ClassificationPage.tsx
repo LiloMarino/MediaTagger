@@ -1,5 +1,6 @@
 import { ClassificationSummaryCard } from '@/features/classification/ClassificationSummaryCard'
 import { FailuresTable } from '@/features/classification/FailuresTable'
+import { JobNoticeAlert } from '@/features/classification/JobNoticeAlert'
 import { PendingCleanupAlert } from '@/features/classification/PendingCleanupAlert'
 import { PendingDuplicatesAlert } from '@/features/classification/PendingDuplicatesAlert'
 import { StartClassificationCard } from '@/features/classification/StartClassificationCard'
@@ -21,6 +22,9 @@ export function ClassificationPage() {
     <>
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['classification']} />
+
+      {/* O que ficou de fora do último lote */}
+      {summary?.last_job && <JobNoticeAlert job={summary.last_job} />}
 
       {/* Por que o último lote parou */}
       {!job && summary?.last_job && <StopReasonAlert job={summary.last_job} />}

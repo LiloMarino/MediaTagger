@@ -25,6 +25,7 @@ from .jobs import JobRunner
 from .journal import mark_interrupted as mark_journal_interrupted
 from .review.routes import router as review_router
 from .setup import router as setup_router
+from .similarity.embedder import EmbedderLoader, OnnxEmbedderLoader
 from .state import StateDatabase
 from .trash.routes import router as trash_router
 from .xmp import ExifTool
@@ -59,9 +60,11 @@ def create_app(
     transport: httpx.BaseTransport | None = None,
     clock: Callable[[], datetime] = local_now,
     static_dir: Path = STATIC_DIR,
+    embedder_loader: EmbedderLoader | None = None,
 ) -> FastAPI:
     """O app que atende em `127.0.0.1:<port>`. `transport` troca o transporte HTTP do cliente
-    do modelo, `clock` o relógio local do horário de parada; `dev` vem de MEDIATAGGER_DEV=1
+    do modelo, `clock` o relógio local do horário de parada, `embedder_loader` o carregador do
+    modelo de embedding das fotos parecidas; `dev` vem de MEDIATAGGER_DEV=1
     quando não é dado."""
     if dev is None:
         dev = os.environ.get("MEDIATAGGER_DEV") == "1"
@@ -94,6 +97,7 @@ def create_app(
         lifespan=lifespan,
     )
     app.state.transport = transport
+    app.state.embedder_loader = embedder_loader or OnnxEmbedderLoader(transport=transport)
     app.state.clock = clock
     app.state.database = database
     app.state.jobs = jobs

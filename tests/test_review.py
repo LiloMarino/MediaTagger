@@ -89,7 +89,12 @@ class Review:
         content_tags: dict[int, str] | None = None,
         description: str | None = "Um grupo.",
         reason: str | None = None,
-        calendar: list[dict[str, Any]] | None = None,
+        candidates: list[dict[str, Any]] | None = None,
+        attention: str | None = None,
+        kind: str = "existing",
+        missing: str = "",
+        guesses: list[str] | None = None,
+        alternatives: list[str] | None = None,
         answered: bool = True,
     ) -> str:
         """Grava (ou regrava) o grupo das fotos com a resposta do modelo e devolve a chave dele."""
@@ -120,7 +125,13 @@ class Review:
             group.new_name = new_tag[1] if new_tag else None
             group.description = description
             group.failure_reason = reason
-            group.calendar = calendar
+            group.candidates = candidates
+            group.attention = attention
+            group.kind = kind
+            group.missing = missing
+            group.guesses = guesses or []
+            group.alternatives = alternatives or []
+            group.confidence = "high"
             group.model = "um-modelo"
             group.calls = 1
             group.answered_at = utc_now() if answered else None
@@ -268,9 +279,16 @@ def test_groups_come_in_time_order_with_the_undated_last(review: Review) -> None
 
 
 def test_a_group_shows_what_the_model_answered(review: Review) -> None:
-    calendar = [{"tag": NATAL, "media": 12, "years": [2022, 2023]}]
+    candidates = [{"tag": NATAL, "reasons": ["perto desta data em 2022 e 2023"], "share": None}]
     tagged = review.photo("a.jpg", taken_at=DAY_ONE)
-    review.answer_group([tagged], tag=PRAIA, description="Uma praia.", calendar=calendar)
+    review.answer_group(
+        [tagged],
+        tag=PRAIA,
+        description="Uma praia.",
+        candidates=candidates,
+        attention="Pouca confiança",
+        alternatives=[NATAL],
+    )
     new = review.photo("b.jpg", taken_at=DAY_TWO)
     review.answer_group([new], outcome="new", new_tag=("Evento", "Páscoa"), description="Ovos.")
     none = review.photo("c.jpg", status="none_of_these", tags=[], taken_at=datetime(2025, 1, 1))
@@ -281,7 +299,8 @@ def test_a_group_shows_what_the_model_answered(review: Review) -> None:
     first = by_key[review.key(tagged)]
     assert (first["outcome"], first["tag"], first["new_tag"]) == ("tag", PRAIA, None)
     assert first["description"] == "Uma praia."
-    assert first["calendar"] == calendar
+    assert first["candidates"] == candidates
+    assert (first["attention"], first["alternatives"]) == ("Pouca confiança", [NATAL])
     second = by_key[review.key(new)]
     assert (second["outcome"], second["tag"]) == ("new", None)
     assert second["new_tag"] == {"branch": "Evento", "name": "Páscoa"}
@@ -896,3 +915,127 @@ def test_a_video_shows_its_kind_and_duration_next_to_the_photos(review: Review) 
 
     assert (listed["foto.jpg"]["kind"], listed["foto.jpg"]["duration_seconds"]) == ("photo", None)
     assert (listed["filme.mp4"]["kind"], listed["filme.mp4"]["duration_seconds"]) == ("video", 2)
+
+
+# --- o complemento e as alternativas --------------------------------------------------------
+
+
+def complement_group(review: Review) -> tuple[str, list[int]]:
+    items = [review.photo(f"f{n}.jpg", status=None) for n in range(2)]
+    key = review.answer_group(
+        items,
+        tag=NATAL,
+        kind="needs_complement",
+        missing="de quem é o aniversário",
+        guesses=["Ana", "Bia"],
+        attention="Falta um complemento",
+    )
+    return key, items
+
+
+def test_a_group_that_needs_a_complement_shows_what_is_missing_and_the_guesses(
+    review: Review,
+) -> None:
+    key, _ = complement_group(review)
+
+    group = review.group(key)
+
+    assert (group["kind"], group["missing"], group["guesses"]) == (
+        "needs_complement",
+        "de quem é o aniversário",
+        ["Ana", "Bia"],
+    )
+    assert group["attention"] == "Falta um complemento"
+
+
+def test_approving_a_complement_group_with_a_name_swaps_the_type_for_the_child_tag(
+    review: Review,
+) -> None:
+    key, items = complement_group(review)
+
+    result = review.act("approve", {"group": key}, new_tag_name=" Ana ")
+
+    assert result == {"changed": 2, "skipped": 0}
+    assert [(a.item_id, a.tags) for a in review.outcome().approved] == [
+        (items[0], ("Evento/Natal/Ana",)),
+        (items[1], ("Evento/Natal/Ana",)),
+    ]
+
+
+def test_approving_a_complement_group_without_a_name_keeps_the_type(review: Review) -> None:
+    key, _ = complement_group(review)
+
+    review.act("approve", {"group": key})
+
+    assert [a.tags for a in review.outcome().approved] == [(NATAL,), (NATAL,)]
+
+
+def test_a_complement_name_with_a_slash_is_a_400(review: Review) -> None:
+    key, _ = complement_group(review)
+
+    response = review.post("/approve", {"target": {"group": key}, "new_tag_name": "a/b"})
+
+    assert response.status_code == 400
+
+
+def alternatives_group(review: Review) -> tuple[str, list[int]]:
+    items = [review.photo(f"f{n}.jpg", status=None) for n in range(2)]
+    key = review.answer_group(items, tag=PRAIA, alternatives=[SERRA, NATAL])
+    return key, items
+
+
+def test_picking_an_alternative_swaps_the_group_tag_and_keeps_the_other_tags(
+    review: Review,
+) -> None:
+    first, second = (review.photo(f"f{n}.jpg", status=None) for n in range(2))
+    key = review.answer_group(
+        [first, second], tag=PRAIA, content_tags={second: NATAL}, alternatives=[SERRA]
+    )
+
+    result = review.act("group-tag", {"group": key}, tag=SERRA)
+
+    assert result["changed"] == 2
+    photos = {p["item_id"]: (p["tags"], p["state"]) for p in review.photos(key)["items"]}
+    assert photos == {first: ([SERRA], "edited"), second: ([SERRA, NATAL], "edited")}
+
+
+def test_the_swap_can_be_undone_with_the_restore_of_the_tags(review: Review) -> None:
+    key, items = alternatives_group(review)
+    changed = review.act("group-tag", {"group": key}, tag=SERRA)
+
+    result = restore(review, changed)
+
+    assert result == {"changed": 2, "skipped": 0}
+    assert {p["item_id"]: (p["tags"], p["state"]) for p in review.photos(key)["items"]} == {
+        items[0]: ([PRAIA], "to_review"),
+        items[1]: ([PRAIA], "to_review"),
+    }
+
+
+def test_after_a_swap_another_alternative_replaces_the_one_already_taken(review: Review) -> None:
+    key, items = alternatives_group(review)
+    review.act("group-tag", {"group": key}, tag=SERRA)
+
+    review.act("group-tag", {"group": key}, tag=NATAL)
+
+    assert {p["item_id"]: p["tags"] for p in review.photos(key)["items"]} == {
+        items[0]: [NATAL],
+        items[1]: [NATAL],
+    }
+
+
+def test_the_swap_leaves_a_rejected_photo_alone(review: Review) -> None:
+    _, items = alternatives_group(review)
+    review.act("reject", review.ids(items[1]))
+
+    result = review.act("group-tag", review.ids(*items), tag=SERRA)
+
+    assert (result["changed"], result["skipped"]) == (1, 1)
+
+
+def test_an_alternative_outside_the_digikam_tree_is_a_400(review: Review) -> None:
+    key, _ = alternatives_group(review)
+
+    response = review.post("/group-tag", {"target": {"group": key}, "tag": "Lugar/Nao/Existe"})
+
+    assert response.status_code == 400

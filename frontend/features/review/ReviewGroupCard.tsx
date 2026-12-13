@@ -14,8 +14,8 @@ import {
   useRestoreReviewTags,
   useReviewAction,
   useReviewPhotos,
+  useSwapGroupTag,
 } from '@/shared/api/review'
-import { CalendarNote } from '@/shared/components/CalendarNote'
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
@@ -31,6 +31,7 @@ import {
   formatProportion,
 } from '@/shared/lib/format'
 
+import { AlternativeButtons, CandidateList, ComplementField } from './GroupEvidence'
 import { NewTagNameDialog } from './NewTagNameDialog'
 import { PhotoGrid } from './PhotoGrid'
 import { TagsDialog } from './TagsDialog'
@@ -53,11 +54,15 @@ const TAG_ACTIONS: { mode: TagMode; label: string }[] = [
 ]
 
 // O aviso de cada ação de tag, com o N de fotos que mudaram.
-const TAG_TOAST: Record<TagMode, (photos: string) => string> = {
+type ToastMessage = (photos: string) => string
+
+const TAG_TOAST: Record<TagMode, ToastMessage> = {
   replace: (photos) => `Tags trocadas em ${photos}`,
   add: (photos) => `Tag acrescentada em ${photos}`,
   remove: (photos) => `Tag tirada de ${photos}`,
 }
+
+const SWAP_TOAST: ToastMessage = (photos) => `Tag do grupo trocada em ${photos}`
 
 // O aviso com "Desfazer" fica o bastante para quem usa ler e voltar atrás.
 const UNDO_TOAST_MS = 10_000
@@ -129,10 +134,13 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
   const [tagMode, setTagMode] = useState<TagMode | null>(null)
   // A aprovação que espera o nome da tag nova.
   const [namingTarget, setNamingTarget] = useState<ReviewTarget | null>(null)
+  // O complemento que a pessoa escreve (ou escolhe entre os palpites) para o grupo que o pede.
+  const [complement, setComplement] = useState('')
   const photos = useReviewPhotos(group.key, filter, open)
   const action = useReviewAction()
   const changeTags = useChangeReviewTags()
   const restoreTags = useRestoreReviewTags()
+  const swapTag = useSwapGroupTag()
 
   const loaded = photos.data?.pages.flatMap((page) => page.items) ?? []
   const total = photos.data?.pages[0]?.total ?? 0
@@ -174,8 +182,11 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
           (photo) => photo.state === 'to_review' && (target.item_ids ?? []).includes(photo.item_id),
         ))
 
+  const asksComplement = group.kind === 'needs_complement' && group.tag !== null
   const approve = (target: ReviewTarget) =>
-    needsName(target) ? setNamingTarget(target) : run('approve', target)
+    needsName(target)
+      ? setNamingTarget(target)
+      : run('approve', target, asksComplement ? complement.trim() || undefined : undefined)
 
   const toggle = (itemId: number, selected: boolean) => {
     const current = selection.whole ? loaded.map((photo) => photo.item_id) : selection.ids
@@ -192,19 +203,25 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
         onSuccess: (result) => {
           setTagMode(null)
           setSelection(NOTHING_SELECTED)
-          announceTags(mode, result)
+          announceChange(TAG_TOAST[mode], result)
         },
       },
     )
 
+  const pickAlternative = (tag: string) =>
+    swapTag.mutate(
+      { target: wholeTarget, tag },
+      { onSuccess: (result) => announceChange(SWAP_TOAST, result) },
+    )
+
   // O aviso da ação de tag, com o "Desfazer" que devolve as fotos ao rascunho de antes. O aviso
   // sobrevive ao cartão, então o resultado do desfazer também sai por aviso.
-  const announceTags = (mode: TagMode, result: ReviewTagsResult) => {
+  const announceChange = (message: ToastMessage, result: ReviewTagsResult) => {
     if (result.changed === 0) {
       toast('Nenhuma foto mudou: as tags já eram essas.')
       return
     }
-    toast(TAG_TOAST[mode](formatCount(result.changed, 'foto', 'fotos')), {
+    toast(message(formatCount(result.changed, 'foto', 'fotos')), {
       duration: UNDO_TOAST_MS,
       action: {
         label: 'Desfazer',
@@ -218,7 +235,10 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
     })
   }
 
-  const busy = action.isPending || changeTags.isPending
+  const busy = action.isPending || changeTags.isPending || swapTag.isPending
+  const canSwap =
+    filter === 'pending' && group.outcome === 'tag' && group.to_review + group.edited > 0
+  const canComplement = asksComplement && filter === 'pending' && group.to_review > 0
 
   return (
     <Card>
@@ -239,6 +259,14 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
             {formatSpan(group)}
           </button>
           <OutcomeBadge group={group} />
+          {group.attention && (
+            <span className="flex items-center gap-0.5">
+              <Badge variant="warning">Precisa de atenção</Badge>
+              <InfoHint>
+                <p>{group.attention}</p>
+              </InfoHint>
+            </span>
+          )}
           <span className="text-sm font-normal text-muted-foreground">{formatCounts(group)}</span>
         </CardTitle>
         {filter === 'pending' && group.to_review + group.edited > 0 && (
@@ -259,12 +287,29 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
       {open && (
         <CardContent className="flex flex-col gap-4">
           {/* O que o modelo disse do grupo */}
-          {(group.description || group.failure_reason || group.calendar.length > 0) && (
+          {(group.description || group.failure_reason) && (
             <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
               {group.description && <span>{group.description}</span>}
               {group.failure_reason && <span>{group.failure_reason}</span>}
-              <CalendarNote calendar={group.calendar} />
             </div>
+          )}
+
+          {/* Candidatos, complemento e alternativas */}
+          <CandidateList candidates={group.candidates} />
+          {canComplement && (
+            <ComplementField group={group} value={complement} onChange={setComplement} />
+          )}
+          {canSwap && (
+            <AlternativeButtons
+              alternatives={group.alternatives}
+              disabled={busy}
+              onPick={pickAlternative}
+            />
+          )}
+          {swapTag.error && (
+            <Alert variant="destructive">
+              <AlertDescription>{swapTag.error.message}</AlertDescription>
+            </Alert>
           )}
           {action.error && (
             <Alert variant="destructive">

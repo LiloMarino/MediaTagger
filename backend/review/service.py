@@ -11,8 +11,8 @@ from sqlalchemy import ColumnElement, Label, Select, and_, case, delete, func, s
 from sqlalchemy.orm import Session
 
 from ..classification.batch import eligible_photos
-from ..classification.calendar import CalendarEntry
-from ..classification.group_call import MAX_NEW_TAG_NAME_LENGTH
+from ..classification.evidence import AnswerKind, Candidate, Confidence
+from ..classification.group_call import KIND_COMPLEMENT, MAX_NEW_TAG_NAME_LENGTH
 from ..classification.models import ClassificationGroup, GroupMember, GroupOutcome
 from ..inventory.models import InventoryItem
 from ..mediafiles import MediaKind, relative_to_inbox
@@ -155,8 +155,18 @@ class ReviewGroup(BaseModel):
     new_tag: ReviewNewTag | None
     description: str | None
     failure_reason: str | None
-    # O calendário que foi no pedido ao modelo.
-    calendar: list[CalendarEntry]
+    # O protocolo da resposta (D13): o tipo, o que falta num tipo que pede complemento e os
+    # palpites dele, as outras tags que serviriam e a confiança do modelo. Nulos no grupo que
+    # falhou e no que foi respondido antes do protocolo.
+    kind: AnswerKind | None
+    missing: str | None
+    guesses: list[str]
+    alternatives: list[str]
+    confidence: Confidence | None
+    # Por que o grupo precisa de atenção; nulo no grupo pronto para aprovar.
+    attention: str | None
+    # Os candidatos que foram no pedido ao modelo, cada um com o motivo.
+    candidates: list[Candidate]
     # As fotos do grupo em cada estado.
     to_review: int
     edited: int
@@ -218,7 +228,13 @@ def list_groups(session: Session, review_filter: ReviewFilter) -> ReviewGroups:
             ),
             description=group.description,
             failure_reason=group.failure_reason,
-            calendar=[CalendarEntry.model_validate(entry) for entry in group.calendar or []],
+            kind=cast(AnswerKind | None, group.kind),
+            missing=group.missing,
+            guesses=group.guesses or [],
+            alternatives=group.alternatives or [],
+            confidence=cast(Confidence | None, group.confidence),
+            attention=group.attention,
+            candidates=[Candidate.model_validate(entry) for entry in group.candidates or []],
             to_review=to_review,
             edited=edited,
             approved=approved,
@@ -374,6 +390,11 @@ class _Photo:
     suggested_tags: list[str]
     # O ramo da tag nova do grupo, quando o desfecho dele é `new`.
     new_branch: str | None
+    # A tag que o modelo deu ao grupo e o tipo da resposta dele.
+    group_tag: str | None
+    kind: str | None
+    # As alternativas do modelo: a tag trocada por uma delas segue trocável por outra.
+    alternatives: list[str] | None
     review: PhotoReview | None
     state: PhotoState
 
@@ -400,6 +421,9 @@ def _load_photos(session: Session, target: ReviewTarget) -> list[_Photo]:
                 ClassificationGroup.outcome,
                 GroupMember.suggested_tags,
                 ClassificationGroup.new_branch,
+                ClassificationGroup.tag,
+                ClassificationGroup.kind,
+                ClassificationGroup.alternatives,
                 PhotoReview,
                 _photo_state().label("state"),
             )
@@ -515,6 +539,41 @@ def restore_tags(session: Session, previous: list[ReviewPhotoDraft]) -> ReviewAc
     return ReviewActionResult(changed=changed, skipped=len(drafts) - changed)
 
 
+def swap_group_tag(session: Session, target: ReviewTarget, tag: str) -> ReviewTagsResult:
+    """Troca a tag que o modelo deu ao grupo por `tag` (uma alternativa), na posição dela, e deixa
+    as outras tags da foto como estão. A foto rejeitada fica como estava; a que já leva `tag` não
+    muda. O resultado leva o rascunho de antes de cada foto que mudou."""
+    changed = skipped = 0
+    previous: list[ReviewPhotoDraft] = []
+    for photo in _load_photos(session, target):
+        if photo.state == "rejected":
+            skipped += 1
+            continue
+        current = photo.tags
+        # A tag trocada é a do grupo ou, se ela já foi trocada, a alternativa que a substituiu.
+        replaced = next(
+            (known for known in [photo.group_tag, *(photo.alternatives or [])] if known in current),
+            None,
+        )
+        if replaced is not None:
+            swapped = [tag if existing == replaced else existing for existing in current]
+        else:
+            swapped = [tag, *current]
+        new_tags = list(dict.fromkeys(swapped))
+        if new_tags != current:
+            previous.append(
+                ReviewPhotoDraft(
+                    item_id=photo.item_id,
+                    tags=current,
+                    state=cast(Literal["to_review", "edited", "approved"], photo.state),
+                )
+            )
+            _write(session, photo, "edited", new_tags)
+            changed += 1
+    session.commit()
+    return ReviewTagsResult(changed=changed, skipped=skipped, previous=previous)
+
+
 def present_tags(session: Session, target: ReviewTarget) -> list[PresentTag]:
     """As tags do rascunho das fotos escolhidas, com quantas fotos levam cada uma, em ordem de
     caminho. A foto rejeitada fica de fora: as ações de tag não a alcançam."""
@@ -545,13 +604,27 @@ def approve(
 ) -> ReviewActionResult:
     """Aprova as fotos a revisar e as editadas, cada uma com as tags que tem agora; a rejeitada
     segue rejeitada. A foto a revisar de um grupo com tag nova recebe também essa tag, com o ramo
-    do modelo e o nome `new_tag_name`, que a ação então exige; a editada leva as tags que tem."""
+    do modelo e o nome `new_tag_name`, que a ação então exige. A foto a revisar de um grupo que
+    pede complemento troca o tipo pelo filho de nome `new_tag_name`, quando o nome vem; sem nome,
+    leva o tipo. A editada leva as tags que tem."""
     photos = _load_photos(session, target)
 
     def takes_new_tag(photo: _Photo) -> bool:
         return photo.state == "to_review" and photo.status == "new"
 
+    def takes_complement(photo: _Photo) -> bool:
+        return (
+            photo.state == "to_review"
+            and photo.kind == KIND_COMPLEMENT
+            and photo.group_tag is not None
+        )
+
     name = _new_tag_name(new_tag_name) if any(takes_new_tag(photo) for photo in photos) else None
+    complement = (
+        _new_tag_name(new_tag_name)
+        if (new_tag_name or "").strip() and any(takes_complement(photo) for photo in photos)
+        else None
+    )
     changed = skipped = 0
     for photo in photos:
         if photo.state == "rejected":
@@ -560,6 +633,11 @@ def approve(
             tags = photo.tags
             if takes_new_tag(photo):
                 tags = list(dict.fromkeys([*tags, f"{photo.new_branch}/{name}"]))
+            elif complement is not None and takes_complement(photo):
+                child = f"{photo.group_tag}/{complement}"
+                tags = list(
+                    dict.fromkeys([child if tag == photo.group_tag else tag for tag in tags])
+                )
             _write(session, photo, "approved", tags)
             changed += 1
     session.commit()

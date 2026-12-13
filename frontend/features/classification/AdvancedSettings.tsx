@@ -16,12 +16,13 @@ import {
 
 import { EventsBranchFields } from './EventsBranchFields'
 import { ModelFields } from './ModelFields'
+import { SimilarPhotosField } from './SimilarPhotosField'
 
 type AdvancedSettingsProps = {
   config: ConfigResponse
 }
 
-// O que vale para as três abas: o modelo de visão e o ramo dos eventos. Cada campo grava
+// O que vale para as três abas: o modelo de visão, o ramo dos eventos e as fotos parecidas. Cada campo grava
 // ao mudar.
 export function AdvancedSettings({ config }: AdvancedSettingsProps) {
   return (
@@ -32,12 +33,16 @@ export function AdvancedSettings({ config }: AdvancedSettingsProps) {
             <CardTitle>Avançado</CardTitle>
             <ChevronDownIcon className="ml-auto size-4 text-muted-foreground transition-transform group-data-panel-open/collapsible-trigger:rotate-180" />
           </CollapsibleTrigger>
-          <CardDescription>O servidor e o modelo, e o ramo dos eventos.</CardDescription>
+          <CardDescription>
+            O servidor e o modelo, o ramo dos eventos e as fotos parecidas.
+          </CardDescription>
         </CardHeader>
         <CollapsiblePanel>
           <CardContent className="flex flex-col gap-6">
             {/* Modelo de visão */}
             <ModelFields model={config.config.model} />
+            {/* Fotos parecidas */}
+            <SimilarPhotosField similarPhotos={config.config.classification.similar_photos} />
             {/* Ramo dos eventos */}
             <EventsBranchFields
               eventsBranch={config.config.classification.events_branch}

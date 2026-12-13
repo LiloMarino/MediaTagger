@@ -19,6 +19,7 @@ dependencies = [
     "sqlalchemy>=2.0",
     "alembic>=1.14",
     "numpy>=2",
+    "onnxruntime>=1.32.0",
 ]
 
 [project.scripts]

@@ -10,21 +10,24 @@ from sqlalchemy import select
 from .. import config as config_store
 from ..api import (
     get_database,
+    get_embedder_loader,
     get_jobs,
     get_transport,
-    load_config_or_400,
     load_runnable_config,
     read_library_or_400,
     resolve_model_or_400,
 )
 from ..classification.group_call import CallOptions
+from ..classification.service import PHASE_CLASSIFY
 from ..config import ConfigError
 from ..jobs import JobRunner, NothingToDo, Prepared
+from ..similarity.embedder import EmbedderLoader
 from ..state import StateDatabase
 from .inbox import count_inbox_photos
 from .models import EvalRun
 from .service import (
     DEFAULT_SAMPLE_SIZE,
+    EvalSource,
     NoCandidatesError,
     RunInfo,
     RunReport,
@@ -39,6 +42,7 @@ router = APIRouter(prefix="/api/evaluation", generate_unique_id_function=lambda 
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
 Transport = Annotated[httpx.BaseTransport | None, Depends(get_transport)]
+Embedder = Annotated[EmbedderLoader, Depends(get_embedder_loader)]
 
 
 class StartRunRequest(BaseModel):
@@ -58,7 +62,11 @@ def _run_info(database: StateDatabase, jobs: JobRunner, run_id: int) -> RunInfo:
 
 @router.post("/runs")
 def start_evaluation_run(
-    body: StartRunRequest, jobs: Jobs, database: Database, transport: Transport
+    body: StartRunRequest,
+    jobs: Jobs,
+    database: Database,
+    transport: Transport,
+    embedder: Embedder,
 ) -> RunInfo:
     """Sorteia a amostra de agora, guarda a rodada e começa a rodá-la em segundo plano."""
     config = load_runnable_config()
@@ -79,14 +87,21 @@ def start_evaluation_run(
             raise HTTPException(status_code=400, detail=str(error)) from error
         total = progress(session, run.id).total_media
         run_id = run.id
+        similar = run.similar_photos
 
+    source = EvalSource(embedder, library)
     jobs.submit(
         "evaluation",
         lambda: Prepared(
             total=total,
             subject_id=run_id,
+            phase=PHASE_CLASSIFY if similar else None,
             work=make_work(
-                database, run_id, timeout=config.model.timeout_seconds, transport=transport
+                database,
+                run_id,
+                timeout=config.model.timeout_seconds,
+                transport=transport,
+                source=source,
             ),
         ),
         subject_id=run_id,
@@ -124,13 +139,17 @@ def get_evaluation_report(run_id: int, jobs: Jobs, database: Database) -> RunRep
 
 @router.post("/runs/{run_id}/resume")
 def resume_evaluation_run(
-    run_id: int, jobs: Jobs, database: Database, transport: Transport
+    run_id: int, jobs: Jobs, database: Database, transport: Transport, embedder: Embedder
 ) -> RunInfo:
     """Continua a rodada só com o que falta, com o modelo e os parâmetros que ela guardou."""
-    config = load_config_or_400()
+    config = load_runnable_config()
     with database.session() as session:
-        if session.get(EvalRun, run_id) is None:
+        run = session.get(EvalRun, run_id)
+        if run is None:
             raise HTTPException(status_code=404, detail="Rodada não encontrada.")
+        similar = run.similar_photos
+    # A frequência das tags e o índice das fotos parecidas saem da Biblioteca de agora.
+    source = EvalSource(embedder, read_library_or_400(config, with_items=True))
 
     # O que falta da rodada é o de quando a retomada começa.
     def prepare() -> Prepared:
@@ -142,8 +161,13 @@ def resume_evaluation_run(
             total=state.total_media,
             done=state.total_media - state.pending_media,
             subject_id=run_id,
+            phase=PHASE_CLASSIFY if similar else None,
             work=make_work(
-                database, run_id, timeout=config.model.timeout_seconds, transport=transport
+                database,
+                run_id,
+                timeout=config.model.timeout_seconds,
+                transport=transport,
+                source=source,
             ),
         )
 

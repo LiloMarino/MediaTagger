@@ -18,6 +18,7 @@ from . import llm
 from .browse import BrowseError, BrowseKind, BrowseListing, list_directory
 from .classification.calendar import CalendarEntry, CalendarIndex
 from .classification.events_branch import deduce_events_branch
+from .classification.evidence import build_candidates
 from .classification.group_call import (
     DEFAULT_OPTIONS,
     GroupRequest,
@@ -33,6 +34,8 @@ from .digikamrc import read_database_file
 from .inventory.photo import read_exif_date
 from .jobs import JobInfo, JobRunner, JobsOverview, PreviewChanged
 from .media import MediaError, jpeg_data_url, prepare_image
+from .similarity.embedder import EmbedderLoader
+from .similarity.index import Votes
 from .state import StateDatabase
 
 # O operation_id é o nome da função: ele vira o nome estável no schema.d.ts.
@@ -93,6 +96,10 @@ class ClassifyTestResponse(BaseModel):
 
 def get_transport(request: Request) -> httpx.BaseTransport | None:
     return request.app.state.transport
+
+
+def get_embedder_loader(request: Request) -> EmbedderLoader:
+    return request.app.state.embedder_loader
 
 
 def get_jobs(request: Request) -> JobRunner:
@@ -336,7 +343,12 @@ def classify_test_photo(
         source = Path(folder) / "photo.jpg"
         source.write_bytes(image_jpeg)
         result = ask_group(
-            GroupRequest(sources=[source], starts_at=taken_at, ends_at=taken_at, calendar=calendar),
+            GroupRequest(
+                sources=[source],
+                starts_at=taken_at,
+                ends_at=taken_at,
+                candidates=build_candidates(Votes(), calendar, {}),
+            ),
             TagChoices(
                 [tag.path for tag in library.suggestible_tags],
                 [tag.path for tag in library.branch_tags],

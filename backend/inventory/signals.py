@@ -26,6 +26,13 @@ _SCREENSHOT_NAME = re.compile(
 _SCREENSHOT_FOLDERS = frozenset({"screenshots", "capturas de tela"})
 _PNG_EXTENSION = ".png"
 
+# `IMG-20240131-WA0001.jpg`, `VID-20240131-WA0002.mp4`, `WhatsApp Image 2024-01-31 at 15.30.jpg`,
+# `telegram_2024.jpg`, `signal-2024-01-31.jpg`: o nome que os aplicativos de mensagem dão ao que
+# recebem, sem diferenciar maiúsculas.
+_MESSAGING_NAME = re.compile(
+    r"(-wa\d+\.|^whatsapp[_ ](image|video)|^telegram|^signal-)", re.IGNORECASE
+)
+
 
 def sharpness_of(thumbnail: bytes | Path) -> float:
     """A variância do laplaciano da miniatura em tons de cinza: quanto mais borrada a foto, menos
@@ -49,6 +56,12 @@ def is_screenshot_by_name(relative_path: str) -> bool:
     if _SCREENSHOT_NAME.match(name):
         return True
     return any(folder.casefold() in _SCREENSHOT_FOLDERS for folder in folders)
+
+
+def is_messaging_by_name(relative_path: str) -> bool:
+    """O nome do arquivo é o que um aplicativo de mensagem dá ao que baixa."""
+    name = re.split(r"[\\/]", relative_path)[-1]
+    return _MESSAGING_NAME.search(name) is not None
 
 
 def premark_reason(

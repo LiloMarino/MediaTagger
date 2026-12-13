@@ -7,13 +7,21 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 import httpx
 from pydantic import BaseModel
 
 from .. import llm
 from ..llm import NONE_OF_THESE, REASON_OUTSIDE_SCHEMA
-from .calendar import CalendarEntry
+from .evidence import (
+    ORIGIN_TEXT,
+    AnswerKind,
+    Candidate,
+    Confidence,
+    Origin,
+    attention_reason,
+)
 from .mosaic import CellSource, build_mosaic, grid_columns, split_evenly
 
 # Quantas mídias do grupo vão em cada chamada: 1 (cada mídia sozinha, com o contexto do grupo),
@@ -27,9 +35,15 @@ USE_CALENDAR = True
 VIDEO_MOSAIC_COLUMNS = 3
 VIDEO_MOSAIC_FRAMES = 6
 
-# A resposta que propõe uma tag nova num ramo da árvore (D4).
-NEW_TAG = "novo"
+# O tipo da resposta: uma tag da lista (`existing`), o tipo certo de uma tag que pede complemento
+# (`needs_complement`) ou uma tag nova num ramo da árvore (`new`, D4).
+KIND_EXISTING: AnswerKind = "existing"
+KIND_COMPLEMENT: AnswerKind = "needs_complement"
+KIND_NEW: AnswerKind = "new"
+CONFIDENCES: tuple[Confidence, ...] = ("high", "medium", "low")
 MAX_NEW_TAG_NAME_LENGTH = 60
+MAX_GUESSES = 3
+MAX_ALTERNATIVES = 3
 GROUP_SCHEMA_NAME = "group_classification"
 NO_THUMBNAIL_REASON = "Nenhuma imagem do grupo está disponível."
 REASON_INVALID_NEW_TAG = (
@@ -85,9 +99,17 @@ class Outlier(BaseModel):
 class CallAnswer(BaseModel):
     """A resposta válida de uma chamada."""
 
-    # Uma tag da lista, `NEW_TAG` ou `NONE_OF_THESE`.
-    group_tag: str
+    kind: AnswerKind
+    # Uma tag da lista ou `NONE_OF_THESE`; nula em `new`. Em `needs_complement`, o tipo.
+    tag: str | None
+    # O que falta para fechar a instância e os nomes prováveis do complemento.
+    missing: str
+    guesses: list[str]
     new_tag: NewTag | None
+    alternatives: list[str]
+    confidence: Confidence
+    # O motivo de atenção que o modelo vê; vazio quando não há.
+    attention: str
     outliers: list[Outlier]
     description: str
 
@@ -95,13 +117,14 @@ class CallAnswer(BaseModel):
 def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dict[str, object]:
     """O JSON Schema da resposta de um mosaico de `cells` mídias. No mosaico de quadros de um
     vídeo, os quadros não são mídias diferentes e não há "destoantes"."""
-    group_options = [*choices.tag_paths, NONE_OF_THESE]
-    if choices.branches:
-        group_options.append(NEW_TAG)
+    kinds = [KIND_EXISTING, KIND_COMPLEMENT, *([KIND_NEW] if choices.branches else [])]
     return {
         "type": "object",
         "properties": {
-            "group_tag": {"type": "string", "enum": group_options},
+            "kind": {"type": "string", "enum": kinds},
+            "tag": {"type": "string", "enum": [*choices.tag_paths, NONE_OF_THESE, ""]},
+            "missing": {"type": "string"},
+            "guesses": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_GUESSES},
             "new_tag": {
                 "type": "object",
                 "properties": {
@@ -111,6 +134,13 @@ def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dic
                 "required": ["branch", "name"],
                 "additionalProperties": False,
             },
+            "alternatives": {
+                "type": "array",
+                "items": {"type": "string", "enum": list(choices.tag_paths)},
+                "maxItems": MAX_ALTERNATIVES,
+            },
+            "confidence": {"type": "string", "enum": list(CONFIDENCES)},
+            "attention": {"type": "string"},
             "outliers": {
                 "type": "array",
                 "items": {
@@ -126,7 +156,18 @@ def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dic
             },
             "description": {"type": "string"},
         },
-        "required": ["group_tag", "new_tag", "outliers", "description"],
+        "required": [
+            "kind",
+            "tag",
+            "missing",
+            "guesses",
+            "new_tag",
+            "alternatives",
+            "confidence",
+            "attention",
+            "outliers",
+            "description",
+        ],
         "additionalProperties": False,
     }
 
@@ -143,18 +184,19 @@ def _when(starts_at: datetime | None, ends_at: datetime | None, *, video: bool =
     return f" Foram tiradas de {starts_at:%d/%m/%Y %H:%M} a {ends_at:%d/%m/%Y %H:%M}."
 
 
-def _calendar_text(calendar: Sequence[CalendarEntry]) -> str:
-    if not calendar:
-        return ""
-    lines = [
-        f"- {entry.tag}: {entry.media} {'mídia' if entry.media == 1 else 'mídias'}, "
-        f"em {', '.join(str(year) for year in entry.years)}"
-        for entry in calendar
-    ]
-    return (
-        "\n\nPerto deste dia do ano, em outros anos, o acervo deu estas tags de evento:\n"
-        + "\n".join(lines)
-    )
+def _evidence_text(candidates: Sequence[Candidate], origin: Origin | None) -> str:
+    lines: list[str] = []
+    if origin is not None:
+        lines.append(f"Origem dos arquivos: {ORIGIN_TEXT[origin]}.")
+    if candidates:
+        lines.append(
+            "Candidatos reunidos sem olhar a imagem, cada um com o motivo. São pistas: a imagem "
+            "decide."
+        )
+        lines.extend(
+            f"- {candidate.tag}: {'; '.join(candidate.reasons)}" for candidate in candidates
+        )
+    return "\n\n" + "\n".join(lines) if lines else ""
 
 
 def group_message(
@@ -163,23 +205,38 @@ def group_message(
     cells: int,
     starts_at: datetime | None,
     ends_at: datetime | None,
-    calendar: Sequence[CalendarEntry],
+    candidates: Sequence[Candidate] = (),
+    origin: Origin | None = None,
     video: bool = False,
 ) -> str:
-    """A instrução fixa da chamada: o mosaico numerado, as datas, o calendário e a lista de tags.
-    Com `video`, a imagem é um vídeo só e os `cells` números são quadros dele."""
-    new_tag_rule = (
-        f'Se nenhuma serve mas o grupo merece uma tag nova, responda "{NEW_TAG}" e preencha '
-        '"new_tag" com um dos ramos listados e um nome curto, em português, sem o ano. '
+    """A instrução fixa da chamada: o mosaico numerado, as datas, o protocolo da resposta, os
+    candidatos com o motivo e a lista de tags. Com `video`, a imagem é um vídeo só e os `cells`
+    números são quadros dele."""
+    new_rule = (
+        f'"{KIND_NEW}" quando nenhuma tag serve e o grupo merece uma tag nova: preencha "new_tag" '
+        "com um dos ramos listados e um nome curto, em português, no nível do tipo e sem o ano. "
         if choices.branches
         else ""
+    )
+    protocol = (
+        'Em "kind", diga o tipo da resposta: '
+        f'"{KIND_EXISTING}" quando uma tag da lista serve ao grupo inteiro, com a instância '
+        "incluída; "
+        f'"{KIND_COMPLEMENT}" quando a tag da lista é o tipo certo mas a instância (de quem é, '
+        'de onde é) não aparece na imagem nem nos candidatos: ponha o tipo em "tag", diga em '
+        '"missing" o que falta e dê em "guesses" até 3 nomes prováveis para o complemento; '
+        f"{new_rule}"
+        f'Se nada serve, responda "tag" com "{NONE_OF_THESE}". Fora do caso "{KIND_NEW}", deixe '
+        '"branch" e "name" vazios. Em "alternatives", dê até 3 outras tags da lista que também '
+        'poderiam servir. Em "confidence", diga "high", "medium" ou "low" conforme a evidência. '
+        'Em "attention", escreva em poucas palavras o que a pessoa que revisa deve olhar, ou '
+        "deixe vazio. "
     )
     if video:
         opening = (
             f"A imagem é um mosaico de {cells} quadros de UM vídeo só, em ordem de tempo e "
             "espalhados pela duração dele, cada um com o número no canto. Os números são quadros "
             f"do mesmo vídeo, não mídias diferentes.{_when(starts_at, ends_at, video=True)} "
-            'Em "group_tag", escolha a tag da lista que serve ao vídeo. '
         )
         closing = (
             'Em "outliers", deixe a lista vazia. Em "description", escreva uma frase curta, em '
@@ -190,7 +247,7 @@ def group_message(
         opening = (
             f"A imagem é um mosaico de {cells} {noun} do mesmo grupo, em ordem de tempo, cada uma "
             f"com o número no canto.{_when(starts_at, ends_at)} As mídias de um grupo costumam "
-            'ter a mesma tag. Em "group_tag", escolha a tag da lista que serve ao grupo inteiro. '
+            "ter a mesma tag. "
         )
         closing = (
             'Em "outliers", liste só as mídias que destoam do grupo, cada uma com o número e a '
@@ -198,10 +255,8 @@ def group_message(
             'vazia. Em "description", escreva uma frase curta, em português, sobre o grupo.'
         )
     return (
-        f"{opening}{new_tag_rule}"
-        f'Se nada serve, responda "{NONE_OF_THESE}". Com qualquer outra resposta, deixe "branch" '
-        f'e "name" vazios. {closing}'
-        f"{_calendar_text(calendar)}"
+        f"{opening}{protocol}{closing}"
+        f"{_evidence_text(candidates, origin)}"
         "\n\nTags:\n"
         + "\n".join(choices.tag_paths)
         + ("\n\nRamos para a tag nova:\n" + "\n".join(choices.branches) if choices.branches else "")
@@ -212,6 +267,15 @@ def _outside_schema(text: str) -> llm.Failure:
     return llm.Failure(kind="failure", reason=REASON_OUTSIDE_SCHEMA, raw_text=text)
 
 
+def _text_list(value: object, limit: int) -> list[str] | None:
+    """Os textos não vazios e sem repetição de uma lista, no máximo `limit`; `None` quando o valor
+    não é uma lista de textos."""
+    if not isinstance(value, list) or not all(isinstance(entry, str) for entry in value):
+        return None
+    texts = list(dict.fromkeys(entry.strip() for entry in value if entry.strip()))
+    return texts[:limit]
+
+
 def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | llm.Failure:
     """Confere a resposta contra o esquema, mesmo que o servidor tenha ignorado o enum."""
     try:
@@ -220,27 +284,53 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
         return _outside_schema(text)
     if not isinstance(answer, dict):
         return _outside_schema(text)
-    group_tag, description = answer.get("group_tag"), answer.get("description")
-    outliers, new_tag = answer.get("outliers"), answer.get("new_tag")
-    allowed = {*choices.tag_paths, NONE_OF_THESE, *([NEW_TAG] if choices.branches else [])}
-    if not isinstance(group_tag, str) or group_tag not in allowed:
+    kind, tag = answer.get("kind"), answer.get("tag")
+    description, outliers, new_tag = (
+        answer.get("description"),
+        answer.get("outliers"),
+        answer.get("new_tag"),
+    )
+    missing, attention, confidence = (
+        answer.get("missing"),
+        answer.get("attention"),
+        answer.get("confidence"),
+    )
+    kinds = {KIND_EXISTING, KIND_COMPLEMENT, *([KIND_NEW] if choices.branches else [])}
+    if not isinstance(kind, str) or kind not in kinds:
         return _outside_schema(text)
     if not isinstance(description, str) or not isinstance(outliers, list):
         return _outside_schema(text)
+    if not isinstance(missing, str) or not isinstance(attention, str):
+        return _outside_schema(text)
+    if not isinstance(confidence, str) or confidence not in CONFIDENCES:
+        return _outside_schema(text)
+    guesses = _text_list(answer.get("guesses"), MAX_GUESSES)
+    alternatives = _text_list(answer.get("alternatives"), MAX_ALTERNATIVES)
+    if guesses is None or alternatives is None:
+        return _outside_schema(text)
+    if any(alternative not in choices.tag_paths for alternative in alternatives):
+        return _outside_schema(text)
+
+    chosen_tag: str | None = None
+    if kind != KIND_NEW:
+        valid = {*choices.tag_paths, *([NONE_OF_THESE] if kind == KIND_EXISTING else [])}
+        if not isinstance(tag, str) or tag not in valid:
+            return _outside_schema(text)
+        chosen_tag = tag
 
     # O número repetido vale uma vez, o da primeira ocorrência.
     found: dict[int, str] = {}
     for entry in outliers:
         number = entry.get("number") if isinstance(entry, dict) else None
-        tag = entry.get("tag") if isinstance(entry, dict) else None
+        outlier_tag = entry.get("tag") if isinstance(entry, dict) else None
         if not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= cells:
             return _outside_schema(text)
-        if not isinstance(tag, str) or tag not in choices.tag_paths:
+        if not isinstance(outlier_tag, str) or outlier_tag not in choices.tag_paths:
             return _outside_schema(text)
-        found.setdefault(number, tag)
+        found.setdefault(number, outlier_tag)
 
     chosen_new: NewTag | None = None
-    if group_tag == NEW_TAG:
+    if kind == KIND_NEW:
         branch = new_tag.get("branch") if isinstance(new_tag, dict) else None
         name = new_tag.get("name") if isinstance(new_tag, dict) else None
         name = name.strip() if isinstance(name, str) else ""
@@ -249,8 +339,17 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
             return llm.Failure(kind="failure", reason=REASON_INVALID_NEW_TAG, raw_text=text)
         chosen_new = NewTag(branch=branch, name=name)
     return CallAnswer(
-        group_tag=group_tag,
+        kind=cast(AnswerKind, kind),
+        tag=chosen_tag,
+        missing=missing.strip(),
+        # O complemento é um nome de tag filha: sem "/" e com o tamanho do nome da tag nova.
+        guesses=[
+            guess for guess in guesses if len(guess) <= MAX_NEW_TAG_NAME_LENGTH and "/" not in guess
+        ],
         new_tag=chosen_new,
+        alternatives=[alternative for alternative in alternatives if alternative != chosen_tag],
+        confidence=cast(Confidence, confidence),
+        attention=attention.strip(),
         outliers=[Outlier(number=number, tag=tag) for number, tag in found.items()],
         description=description.strip(),
     )
@@ -260,12 +359,19 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
 class GroupAnswer:
     """A resposta do grupo, depois do voto das chamadas."""
 
-    # A tag da lista; nula em "novo" e em "nenhuma destas".
+    kind: AnswerKind
+    # A tag da lista (o tipo, em `needs_complement`); nula em `new` e em "nenhuma destas".
     tag: str | None
     new_tag: NewTag | None
     description: str
     # A tag de conteúdo de cada mídia que destoa, pela posição dela no grupo.
     content_tags: dict[int, str]
+    missing: str
+    guesses: list[str]
+    alternatives: list[str]
+    confidence: Confidence
+    # O motivo de atenção que o modelo escreveu.
+    attention: str
 
 
 @dataclass(frozen=True)
@@ -280,23 +386,24 @@ class GroupResult:
 
 
 def _vote(answers: Sequence[CallAnswer]) -> CallAnswer:
-    """A resposta mais votada pela `group_tag`; no empate vence a que apareceu primeiro, a da
+    """A resposta mais votada pelo tipo e pela tag; no empate vence a que apareceu primeiro, a da
     primeira chamada entre as empatadas."""
-    votes = Counter(answer.group_tag for answer in answers)
+    votes = Counter((answer.kind, answer.tag) for answer in answers)
     top = max(votes.values())
-    return next(answer for answer in answers if votes[answer.group_tag] == top)
+    return next(answer for answer in answers if votes[(answer.kind, answer.tag)] == top)
 
 
 @dataclass(frozen=True)
 class GroupRequest:
-    """O grupo a perguntar: as imagens em ordem de tempo (`None` é a que não existe), as datas e o
-    calendário. `single_video` marca o grupo de um vídeo só: as imagens são `VIDEO_MOSAIC_FRAMES`
-    quadros dele, e vão num único mosaico."""
+    """O grupo a perguntar: as imagens em ordem de tempo (`None` é a que não existe), as datas, os
+    candidatos com o motivo e a origem dos arquivos. `single_video` marca o grupo de um vídeo só:
+    as imagens são `VIDEO_MOSAIC_FRAMES` quadros dele, e vão num único mosaico."""
 
     sources: Sequence[CellSource]
     starts_at: datetime | None
     ends_at: datetime | None
-    calendar: Sequence[CalendarEntry]
+    candidates: Sequence[Candidate] = ()
+    origin: Origin | None = None
     single_video: bool = False
 
 
@@ -322,7 +429,8 @@ def _ask_mosaic(
                 cells=len(sources),
                 starts_at=request.starts_at,
                 ends_at=request.ends_at,
-                calendar=request.calendar if options.use_calendar else (),
+                candidates=request.candidates,
+                origin=request.origin,
                 video=video,
             ),
             image_jpeg=mosaic,
@@ -377,23 +485,38 @@ def ask_group(
             outliers.append({})
         elif len(chunk) == 1:
             # A mídia que vai sozinha tem a resposta só dela: a tag da chamada é a tag dela.
-            own = outcome.group_tag
-            outliers.append({} if own in (NEW_TAG, NONE_OF_THESE) else {chunk.start: own})
+            own = outcome.tag
+            outliers.append({} if own is None or own == NONE_OF_THESE else {chunk.start: own})
         else:
             outliers.append({chunk.start + item.number - 1: item.tag for item in outcome.outliers})
 
     winner = _vote(answers)
     # A tag de conteúdo é a de quem destoa do grupo: a mídia que já tem a tag do grupo não destoa.
     content_tags = {
-        position: tag
-        for found in outliers
-        for position, tag in found.items()
-        if tag != winner.group_tag
+        position: tag for found in outliers for position, tag in found.items() if tag != winner.tag
     }
     answer = GroupAnswer(
-        tag=None if winner.group_tag in (NEW_TAG, NONE_OF_THESE) else winner.group_tag,
+        kind=winner.kind,
+        tag=None if winner.tag in (None, NONE_OF_THESE) else winner.tag,
         new_tag=winner.new_tag,
         description=winner.description,
         content_tags=content_tags,
+        missing=winner.missing,
+        guesses=winner.guesses,
+        alternatives=winner.alternatives,
+        confidence=winner.confidence,
+        attention=winner.attention,
     )
     return GroupResult(calls=len(answers), seconds=time.monotonic() - started, answer=answer)
+
+
+def answer_attention(answer: GroupAnswer, candidates: Sequence[Candidate]) -> str | None:
+    """Por que o grupo respondido precisa de atenção na Revisão, ou `None` quando está pronto."""
+    return attention_reason(
+        kind=answer.kind,
+        tag=answer.tag,
+        confidence=answer.confidence,
+        missing=answer.missing,
+        model_note=answer.attention,
+        candidates=candidates,
+    )

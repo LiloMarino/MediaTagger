@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from io import BytesIO
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple, cast
 from urllib.parse import quote
 
 import httpx
@@ -32,6 +32,8 @@ from backend.llm import NONE_OF_THESE
 from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
+    FakeEmbedder,
+    FakeEmbedderLoader,
     add_album,
     add_duplicate_mark,
     add_image,
@@ -41,6 +43,7 @@ from helpers import (
     create_digikam_db,
     digikam_connection,
     fake_model_server,
+    group_answer,
     image_bytes,
     lm_studio_model,
     make_video,
@@ -162,19 +165,9 @@ def reply(
     *,
     outliers: Sequence[tuple[int, str]] = (),
     new_tag: tuple[str, str] | None = None,
+    **protocol: Any,
 ) -> httpx.Response:
-    content = json.dumps(
-        {
-            "group_tag": group_tag,
-            "new_tag": {
-                "branch": new_tag[0] if new_tag else "",
-                "name": new_tag[1] if new_tag else "",
-            },
-            "outliers": [{"number": number, "tag": tag} for number, tag in outliers],
-            "description": description,
-        },
-        ensure_ascii=False,
-    )
+    content = group_answer(group_tag, description, outliers=outliers, new_tag=new_tag, **protocol)
     return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
 
 
@@ -1085,9 +1078,11 @@ def test_the_request_carries_the_calendar_of_the_other_years_near_the_group_day(
     wait_for_job(client)
 
     text = sent_text(requests[0])
-    assert "Evento/Natal: 2 mídias, em 2022, 2023" in text
+    assert "- Evento/Natal: perto desta data em 2022 e 2023" in text
     group = results(client)["a.jpg"].group
-    assert group.calendar == [{"tag": NATAL, "media": 2, "years": [2022, 2023]}]
+    assert group.candidates is not None
+    (candidate,) = [c for c in group.candidates if c["tag"] == NATAL]
+    assert cast(list[str], candidate["reasons"])[0] == "perto desta data em 2022 e 2023"
 
 
 def test_the_events_branch_in_the_config_survives_a_run(make_client, inbox: Inbox) -> None:
@@ -1127,3 +1122,96 @@ def test_the_events_branch_route_deduces_the_branch_with_the_most_media_per_day(
 
     body = client.get("/api/classification/events-branch").json()
     assert (body["confirmed"], body["deduced"], body["effective"]) == ("Lugar", "Evento", "Lugar")
+
+
+# --- as fotos parecidas ---------------------------------------------------------------------
+
+
+def library_photos(inbox: Inbox, count: int) -> None:
+    """`count` fotos de Natal na Biblioteca, com arquivo, longe do dia da entrada."""
+    library = inbox.folder.parent / "Biblioteca"
+    library.mkdir(exist_ok=True)
+    for _ in range(count):
+        inbox.add_to_library(2, "2022-12-24T10:00:00.000")
+        (library / f"b{inbox._library_images}.jpg").write_bytes(image_bytes((80, 60)))
+
+
+def test_the_group_goes_to_the_model_with_the_candidates_of_the_similar_photos(
+    make_client, inbox: Inbox
+) -> None:
+    library_photos(inbox, 3)
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return reply(NATAL)
+
+    embedder = FakeEmbedder()
+    client = make_client(handler, embedder_loader=FakeEmbedderLoader(embedder))
+    inbox.add(database_of(client), "a.jpg", taken_at=DAY)
+
+    start(client)
+    wait_for_job(client)
+
+    assert "- Evento/Natal: 3 de 3 fotos parecidas têm esta tag" in sent_text(requests[0])
+    group = results(client)["a.jpg"].group
+    assert group.candidates is not None
+    assert group.candidates[0]["tag"] == NATAL
+    assert group.attention is None
+    assert last_job(client).notice is None
+    # As 3 fotos da Biblioteca entram no índice e a mídia do grupo vira a consulta.
+    assert len(embedder.embedded) == 4
+
+
+def test_the_answer_that_contradicts_the_similar_photos_asks_for_attention(
+    make_client, inbox: Inbox
+) -> None:
+    library_photos(inbox, 3)
+    client = make_client(lambda request: reply(PRAIA), embedder_loader=FakeEmbedderLoader())
+    inbox.add(database_of(client), "a.jpg", taken_at=DAY)
+
+    start(client)
+    wait_for_job(client)
+
+    group = results(client)["a.jpg"].group
+    assert group.tag == PRAIA
+    assert group.attention == "As fotos parecidas apontam para Evento/Natal (100% do voto)"
+
+
+def test_without_the_embedding_model_the_job_goes_on_and_keeps_the_reason(
+    make_client, inbox: Inbox
+) -> None:
+    library_photos(inbox, 3)
+    client = make_client(lambda request: reply(NATAL))
+    inbox.add(database_of(client), "a.jpg", taken_at=DAY)
+
+    start(client)
+    wait_for_job(client)
+
+    job = last_job(client)
+    assert job.status == "done"
+    assert job.notice == (
+        "Fotos parecidas indisponíveis: modelo indisponível no teste. "
+        "O trabalho seguiu sem esse sinal."
+    )
+    group = results(client)["a.jpg"].group
+    assert group.tag == NATAL and not group.candidates
+
+
+def test_with_the_similar_photos_off_the_embedding_model_is_not_loaded(
+    make_client, inbox: Inbox
+) -> None:
+    library_photos(inbox, 3)
+    config = load_config()
+    config.classification = ClassificationConfig(similar_photos=False)
+    save_config(config)
+    embedder = FakeEmbedder()
+    client = make_client(lambda request: reply(NATAL), embedder_loader=FakeEmbedderLoader(embedder))
+    inbox.add(database_of(client), "a.jpg", taken_at=DAY)
+
+    start(client)
+    wait_for_job(client)
+
+    assert embedder.embedded == []
+    assert last_job(client).notice is None
+    assert not results(client)["a.jpg"].group.candidates

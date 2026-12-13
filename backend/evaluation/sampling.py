@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 
 from ..classification.grouping import split_by_gap
 from ..digikam.db import DigikamLibrary, MediaItem
+from ..similarity.index import labeled_photos
 
 LibraryGroup = tuple[MediaItem, ...]
 
@@ -20,16 +21,7 @@ TagMoments = dict[str, list[tuple[int, datetime | None]]]
 def library_groups(library: DigikamLibrary, suggestible: Collection[str]) -> list[LibraryGroup]:
     """Os grupos pelo tempo (a mesma regra da entrada) das fotos visíveis com o arquivo no disco e
     ao menos uma tag sugerível."""
-    candidates = sorted(
-        (
-            item
-            for item in library.items
-            if item.kind == "photo"
-            and any(tag in suggestible for tag in item.tags)
-            and item.path.is_file()
-        ),
-        key=lambda item: item.id,
-    )
+    candidates = labeled_photos(library.items, suggestible)
     return [tuple(group) for group in split_by_gap(candidates, lambda item: item.taken_at)]
 
 

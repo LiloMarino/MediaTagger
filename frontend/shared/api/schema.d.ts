@@ -608,6 +608,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/group-tag": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Swap Group Tag
+         * @description Troca a tag que o modelo deu ao grupo por outra da árvore do digiKam, na posição dela; as
+         *     outras tags das fotos ficam.
+         */
+        post: operations["swap_group_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/tags/present": {
         parameters: {
             query?: never;
@@ -1306,6 +1327,16 @@ export interface components {
             /** New Tag Name */
             new_tag_name?: string | null;
         };
+        /**
+         * AttentionReport
+         * @description Os grupos que a Revisão marcaria como "precisa de atenção" e se a marca separa o que o modelo
+         *     erra do que ele acerta.
+         */
+        AttentionReport: {
+            groups: components["schemas"]["Rate"];
+            flagged_exact: components["schemas"]["Rate"];
+            unflagged_exact: components["schemas"]["Rate"];
+        };
         /** Body_classify_test_photo */
         Body_classify_test_photo: {
             /**
@@ -1358,6 +1389,18 @@ export interface components {
             /** Years */
             years: number[];
         };
+        /**
+         * Candidate
+         * @description Uma tag que o acervo sugere para o grupo e por quê.
+         */
+        Candidate: {
+            /** Tag */
+            tag: string;
+            /** Reasons */
+            reasons: string[];
+            /** Share */
+            share?: number | null;
+        };
         /** ChangeReferenceRequest */
         ChangeReferenceRequest: {
             /** Item Id */
@@ -1376,8 +1419,8 @@ export interface components {
         };
         /**
          * ClassificationConfig
-         * @description Os dois limites opcionais do lote, que ficam salvos com o último valor usado, e o ramo de
-         *     eventos que quem usa confirmou no primeiro uso.
+         * @description Os dois limites opcionais do lote, que ficam salvos com o último valor usado, o ramo de
+         *     eventos que quem usa confirmou no primeiro uso e a chave das fotos parecidas.
          */
         ClassificationConfig: {
             /** Max Items */
@@ -1386,6 +1429,11 @@ export interface components {
             stop_at: string | null;
             /** Events Branch */
             events_branch: string | null;
+            /**
+             * Similar Photos
+             * @default true
+             */
+            similar_photos: boolean;
         };
         /**
          * ClassificationSummary
@@ -1991,6 +2039,8 @@ export interface components {
             error: string | null;
             /** Stop Reason */
             stop_reason: string | null;
+            /** Notice */
+            notice: string | null;
             /**
              * Started At
              * Format: date-time
@@ -2243,6 +2293,7 @@ export interface components {
             unseen: components["schemas"]["UnseenEvents"];
             name_quality: components["schemas"]["NameQuality"];
             one_click: components["schemas"]["Rate"];
+            attention: components["schemas"]["AttentionReport"];
             groups: components["schemas"]["GroupOutcomes"];
             /** Calls */
             calls: number;
@@ -2326,8 +2377,20 @@ export interface components {
             description: string | null;
             /** Failure Reason */
             failure_reason: string | null;
-            /** Calendar */
-            calendar: components["schemas"]["CalendarEntry"][];
+            /** Kind */
+            kind: ("existing" | "needs_complement" | "new") | null;
+            /** Missing */
+            missing: string | null;
+            /** Guesses */
+            guesses: string[];
+            /** Alternatives */
+            alternatives: string[];
+            /** Confidence */
+            confidence: ("high" | "medium" | "low") | null;
+            /** Attention */
+            attention: string | null;
+            /** Candidates */
+            candidates: components["schemas"]["Candidate"][];
             /** To Review */
             to_review: number;
             /** Edited */
@@ -2482,6 +2545,12 @@ export interface components {
             use_calendar: boolean;
             /** Events Branch */
             events_branch: string | null;
+            /** Similar Photos */
+            similar_photos: boolean;
+            /** Index Photos */
+            index_photos: number | null;
+            /** Similar Note */
+            similar_note: string | null;
             /**
              * Status
              * @enum {string}
@@ -2591,6 +2660,12 @@ export interface components {
              * @default true
              */
             use_calendar: boolean;
+        };
+        /** SwapGroupTagRequest */
+        SwapGroupTagRequest: {
+            target: components["schemas"]["ReviewTarget"];
+            /** Tag */
+            tag: string;
         };
         /** TagStat */
         TagStat: {
@@ -3583,6 +3658,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangeTagsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewTagsResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    swap_group_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwapGroupTagRequest"];
             };
         };
         responses: {

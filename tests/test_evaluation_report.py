@@ -39,6 +39,7 @@ def group(
     raw_text: str | None = None,
     hidden: str | None = None,
     similarity: float | None = None,
+    attention: str | None = None,
 ) -> GroupRows:
     return GroupRows(
         EvalGroup(
@@ -53,6 +54,7 @@ def group(
             raw_text=raw_text,
             hidden_tag=hidden,
             name_similarity=similarity,
+            attention=attention,
         ),
         items,
     )
@@ -102,6 +104,20 @@ def test_accuracy_and_ceiling_in_a_case_worked_by_hand() -> None:
     assert (by_tag[NATAL].with_tag, by_tag[NATAL].given, by_tag[NATAL].hits) == (8, 4, 4)
     assert (by_tag[COMIDA].with_tag, by_tag[COMIDA].given, by_tag[COMIDA].hits) == (4, 6, 3)
     assert [stat.tag for stat in report.tags] == [COMIDA, NATAL]
+
+
+def test_the_attention_row_counts_the_flagged_groups_and_splits_the_exact_hit_rate() -> None:
+    # Pede atenção e erra; pede atenção e acerta uma de duas; não pede e acerta as 3.
+    flagged_wrong = group([media([NATAL])], tag=COMIDA, attention="Pouca confiança")
+    flagged_half = group([media([NATAL]), media([COMIDA])], tag=NATAL, attention="Tag nova")
+    clean = group([media([NATAL]), media([NATAL]), media([NATAL])], tag=NATAL)
+    failed = group([media([NATAL])], status="failed", reason="fora do esquema")
+
+    report = compute_report([flagged_wrong, flagged_half, clean, failed])
+
+    assert (report.attention.groups.hits, report.attention.groups.total) == (2, 3)
+    assert (report.attention.flagged_exact.hits, report.attention.flagged_exact.total) == (1, 3)
+    assert (report.attention.unflagged_exact.hits, report.attention.unflagged_exact.total) == (3, 3)
 
 
 def test_the_ceiling_counts_the_most_common_tag_among_the_media_of_the_group() -> None:

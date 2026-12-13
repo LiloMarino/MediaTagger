@@ -37,6 +37,12 @@ class ChangeTagsRequest(BaseModel):
     tags: list[str]
 
 
+class SwapGroupTagRequest(BaseModel):
+    target: ReviewTarget
+    # A tag da árvore do digiKam que passa a ser a do grupo (uma alternativa do modelo).
+    tag: str
+
+
 class RestoreTagsRequest(BaseModel):
     # O `previous` que a troca de tags devolveu.
     previous: list[ReviewPhotoDraft]
@@ -47,8 +53,9 @@ class ActionRequest(BaseModel):
 
 
 class ApproveRequest(ActionRequest):
-    # O nome do filho novo, exigido ao aprovar fotos a revisar de um grupo com tag nova: o caminho
-    # da tag é o ramo que o modelo propôs mais este nome.
+    # O nome do filho novo: exigido ao aprovar fotos a revisar de um grupo com tag nova, onde o
+    # caminho da tag é o ramo que o modelo propôs mais este nome; opcional num grupo que pede
+    # complemento, onde o filho nasce sob a tag do tipo.
     new_tag_name: str | None = None
 
 
@@ -138,6 +145,22 @@ def change_photo_tags(body: ChangeTagsRequest, database: Database) -> ReviewTags
     try:
         with database.session() as session:
             return service.change_tags(session, body.target, body.mode, body.tags)
+    except ReviewError as error:
+        raise _bad_request(error) from error
+
+
+@router.post("/group-tag")
+def swap_group_tag(body: SwapGroupTagRequest, database: Database) -> ReviewTagsResult:
+    """Troca a tag que o modelo deu ao grupo por outra da árvore do digiKam, na posição dela; as
+    outras tags das fotos ficam."""
+    known = {tag.path for tag in _suggestible_tags(load_config_or_400())}
+    if body.tag not in known:
+        raise HTTPException(
+            status_code=400, detail=f'A tag "{body.tag}" não existe na árvore do digiKam.'
+        )
+    try:
+        with database.session() as session:
+            return service.swap_group_tag(session, body.target, body.tag)
     except ReviewError as error:
         raise _bad_request(error) from error
 

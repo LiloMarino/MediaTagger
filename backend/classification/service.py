@@ -1,5 +1,6 @@
 """A fila, o trabalho em segundo plano e o resumo da classificação em lote, por grupo."""
 
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -11,6 +12,7 @@ from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.orm import Session
 
 from .. import llm
+from ..digikam.db import MediaItem
 from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
 from ..inventory.models import InventoryItem
@@ -18,9 +20,13 @@ from ..inventory.video import middle_frame, spread_frames
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
 from ..media import MediaError
 from ..mediafiles import relative_to_inbox
+from ..similarity.embedder import EmbedderLoader
+from ..similarity.index import Votes
+from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
 from .calendar import CalendarIndex
+from .evidence import Candidate, build_candidates, file_origin, query_vectors
 from .group_call import (
     DEFAULT_OPTIONS,
     VIDEO_MOSAIC_FRAMES,
@@ -29,6 +35,7 @@ from .group_call import (
     GroupResult,
     ModelSettings,
     TagChoices,
+    answer_attention,
     ask_group,
 )
 from .grouping import group_signature, split_by_gap
@@ -239,8 +246,8 @@ def drop_failures(session: Session) -> None:
 
 @dataclass(frozen=True)
 class BatchSettings:
-    """O que cada chamada ao modelo usa; a lista de tags e o calendário são lidos uma vez por
-    lote."""
+    """O que cada chamada ao modelo usa; a lista de tags, o calendário e a frequência das tags no
+    acervo são lidos uma vez por lote."""
 
     base_url: str
     model: str
@@ -248,6 +255,7 @@ class BatchSettings:
     timeout: float
     choices: TagChoices
     calendar_index: CalendarIndex
+    usage: Mapping[str, int]
     options: CallOptions = DEFAULT_OPTIONS
 
 
@@ -257,14 +265,14 @@ def _store_answer(
     item_ids: list[int],
     result: GroupResult,
     settings: BatchSettings,
-    calendar: list[dict[str, object]],
+    candidates: Sequence[Candidate],
 ) -> None:
     group = session.get(ClassificationGroup, group_id)
     if group is None:
         return
     group.model = settings.model
     group.calls = result.calls
-    group.calendar = calendar
+    group.candidates = [candidate.model_dump() for candidate in candidates]
     group.answered_at = utc_now()
     content_tags: dict[int, str] = {}
     group_tag: str | None = None
@@ -277,6 +285,12 @@ def _store_answer(
         answer = result.answer
         content_tags = answer.content_tags
         group.description = answer.description
+        group.kind = answer.kind
+        group.missing = answer.missing or None
+        group.guesses = answer.guesses
+        group.alternatives = answer.alternatives
+        group.confidence = answer.confidence
+        group.attention = answer_attention(answer, candidates)
         group_tag = answer.tag
         if answer.tag is not None:
             group.outcome = "tag"
@@ -313,6 +327,7 @@ def _classify_group(
     database: StateDatabase,
     queued: QueuedGroup,
     settings: BatchSettings,
+    signal: SimilarSignal,
     transport: httpx.BaseTransport | None,
 ) -> llm.Failure | None:
     """Pergunta o grupo e grava a resposta. Devolve a falha do modelo quando houve; com o servidor
@@ -335,11 +350,6 @@ def _classify_group(
             .order_by(InventoryItem.taken_at, InventoryItem.id)
         ).all()
     item_ids = [row.id for row in rows]
-    calendar = (
-        settings.calendar_index.for_span(starts_at, ends_at)
-        if settings.options.use_calendar
-        else []
-    )
     # Um vídeo sozinho no grupo vai em quadros espalhados pela duração; a foto vai pelo arquivo e o
     # vídeo de um grupo com outras mídias, pelo quadro do meio.
     single_video = len(rows) == 1 and rows[0].kind == "video" and bool(rows[0].duration_seconds)
@@ -350,12 +360,25 @@ def _classify_group(
         if single_video
         else [_cell_source(row.path, row.kind, row.duration_seconds) for row in rows]
     )
+    # Os candidatos saem sem o modelo de visão: o voto das fotos parecidas, o calendário e a
+    # frequência das tags no acervo.
+    calendar = (
+        settings.calendar_index.for_span(starts_at, ends_at)
+        if settings.options.use_calendar
+        else []
+    )
+    votes = Votes()
+    if signal.embedder is not None and signal.index is not None:
+        queries = query_vectors(signal.embedder, sources, single_video=single_video)
+        votes = signal.index.vote(queries)
+    candidates = build_candidates(votes, calendar, settings.usage)
     result = ask_group(
         GroupRequest(
             sources=sources,
             starts_at=starts_at,
             ends_at=ends_at,
-            calendar=calendar,
+            candidates=candidates,
+            origin=file_origin([Path(row.path) for row in rows]),
             single_video=single_video,
         ),
         settings.choices,
@@ -370,16 +393,22 @@ def _classify_group(
     # A resposta vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
     # em curso.
     with database.session() as session:
-        _store_answer(
-            session,
-            queued.id,
-            item_ids,
-            result,
-            settings,
-            [entry.model_dump() for entry in calendar],
-        )
+        _store_answer(session, queued.id, item_ids, result, settings, candidates)
         session.commit()
     return failure
+
+
+@dataclass(frozen=True)
+class SimilarSource:
+    """O que o sinal das fotos parecidas precisa para nascer: o carregador do modelo de embedding,
+    as mídias da Biblioteca e as tags que o modelo pode sugerir."""
+
+    loader: EmbedderLoader
+    items: Sequence[MediaItem]
+    suggestible: Collection[str]
+
+
+PHASE_CLASSIFY = "Classificando os grupos"
 
 
 def make_work(
@@ -390,16 +419,26 @@ def make_work(
     *,
     clock: Clock,
     transport: httpx.BaseTransport | None,
+    similar: SimilarSource | None = None,
 ) -> Work:
-    """O trabalho do lote: os grupos da fila, um por vez, com a parada conferida entre eles."""
+    """O trabalho do lote: o sinal das fotos parecidas (quando ligado) e depois os grupos da fila,
+    um por vez, com a parada conferida entre eles."""
 
     def work(context: JobContext) -> None:
+        signal = SimilarSignal()
+        if similar is not None:
+            signal = prepare_signal(
+                context, database, similar.loader, similar.items, similar.suggestible
+            )
+            if signal.stopped:
+                return
+            context.begin_phase(PHASE_CLASSIFY, done=plan.done, total=plan.total)
         guard = BatchGuard(context, limits, clock)
         done = plan.done
         for queued in plan.queue:
             if guard.must_stop():
                 return
-            failure = _classify_group(database, queued, settings, transport)
+            failure = _classify_group(database, queued, settings, signal, transport)
             if guard.server_unreachable(failure, GROUPS):
                 return
             done += queued.size

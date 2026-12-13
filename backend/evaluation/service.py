@@ -1,7 +1,8 @@
 """Criar, rodar e resumir as rodadas da avaliação (Medir acerto)."""
 
 import secrets
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import cast
@@ -13,23 +14,35 @@ from sqlalchemy.orm import Session
 
 from ..classification.calendar import CalendarEntry, CalendarIndex
 from ..classification.events_branch import deduce_events_branch
+from ..classification.evidence import build_candidates, file_origin
 from ..classification.group_call import (
     DEFAULT_OPTIONS,
     CallOptions,
     GroupRequest,
     ModelSettings,
     TagChoices,
+    answer_attention,
     ask_group,
 )
+from ..classification.service import PHASE_CLASSIFY
 from ..config import AppConfig
 from ..digikam.db import DigikamLibrary
 from ..jobs import Job, JobContext, JobStatus, Work
 from ..llm import first_embedding_model
+from ..similarity.embedder import EmbedderLoader
+from ..similarity.index import SimilarIndex, Votes
+from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .models import EvalGroup, EvalItem, EvalRun
 from .names import name_similarity
 from .report import GroupRows, Report, compute_report
-from .sampling import draw_groups, index_tag_moments, library_groups, unseen_event_tag
+from .sampling import (
+    UNSEEN_WINDOW,
+    draw_groups,
+    index_tag_moments,
+    library_groups,
+    unseen_event_tag,
+)
 
 DEFAULT_SAMPLE_SIZE = 200
 SEED_LIMIT = 2**31
@@ -53,6 +66,11 @@ class RunInfo(BaseModel):
     mosaic_size: int
     use_calendar: bool
     events_branch: str | None
+    # Se a rodada usou as fotos parecidas, quantas fotos o índice tinha e, quando o sinal faltou, o
+    # motivo.
+    similar_photos: bool
+    index_photos: int | None
+    similar_note: str | None
     status: JobStatus
     # Grupos já processados (com resposta ou falha) e o total sorteado.
     processed: int
@@ -103,6 +121,7 @@ def create_run(
         mosaic_size=options.mosaic_size,
         use_calendar=options.use_calendar,
         events_branch=branch,
+        similar_photos=config.classification.similar_photos,
     )
     session.add(run)
     session.flush()
@@ -165,6 +184,18 @@ class _RunSettings:
     model: ModelSettings
     choices: TagChoices
     options: CallOptions
+    # O índice das fotos parecidas (nulo sem o sinal) e a frequência de cada tag no acervo.
+    index: SimilarIndex | None
+    usage: Mapping[str, int]
+
+
+@dataclass(frozen=True)
+class EvalSource:
+    """O que o sinal das fotos parecidas precisa para nascer: o carregador do modelo de embedding
+    e a Biblioteca de agora."""
+
+    loader: EmbedderLoader
+    library: DigikamLibrary
 
 
 def _embedding_model(
@@ -203,16 +234,38 @@ def _process_group(
             )
         ]
         hidden = group.hidden_tag
-        request = GroupRequest(
-            sources=paths,
-            starts_at=group.starts_at,
-            ends_at=group.ends_at,
-            calendar=[CalendarEntry.model_validate(entry) for entry in group.calendar],
+        starts_at, ends_at = group.starts_at, group.ends_at
+        calendar = (
+            [CalendarEntry.model_validate(entry) for entry in group.calendar]
+            if settings.options.use_calendar
+            else []
         )
-    # O modelo recebe só as imagens, as datas, o calendário e a lista de tags: as tags verdadeiras
-    # ficam de fora, e a tag escondida do grupo inédito sai da lista.
+    # O modelo recebe só as imagens, as datas, os candidatos e a lista de tags: as tags
+    # verdadeiras ficam de fora, e a tag escondida do grupo inédito sai da lista.
     choices = TagChoices(
         [tag for tag in settings.choices.tag_paths if tag != hidden], settings.choices.branches
+    )
+    # O voto das fotos parecidas nunca vê o próprio evento: as fotos do grupo e as tiradas a até
+    # `UNSEEN_WINDOW` dele ficam de fora do índice.
+    votes = Votes()
+    if settings.index is not None:
+        span = None if starts_at is None or ends_at is None else (starts_at, ends_at)
+        group_paths = [str(path) for path in paths]
+        votes = settings.index.vote(
+            settings.index.vectors_of(group_paths),
+            exclude_paths=group_paths,
+            exclude_span=span,
+            window=UNSEEN_WINDOW,
+        )
+    candidates = build_candidates(
+        votes, calendar, settings.usage, allowed=set(choices.tag_paths), hidden_tag=hidden
+    )
+    request = GroupRequest(
+        sources=paths,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        candidates=candidates,
+        origin=file_origin(paths),
     )
     result = ask_group(request, choices, settings.model, settings.options, transport)
     similarity = None
@@ -235,6 +288,7 @@ def _process_group(
         assert group is not None
         group.calls = result.calls
         group.seconds = result.seconds
+        group.candidates = [candidate.model_dump() for candidate in candidates]
         if result.answer is None:
             failure = result.failure
             assert failure is not None
@@ -251,6 +305,12 @@ def _process_group(
                 else {"branch": answer.new_tag.branch, "name": answer.new_tag.name}
             )
             group.description = answer.description
+            group.kind = answer.kind
+            group.missing = answer.missing or None
+            group.guesses = answer.guesses
+            group.alternatives = answer.alternatives
+            group.confidence = answer.confidence
+            group.attention = answer_attention(answer, candidates)
             group.name_similarity = similarity
             items = session.scalars(
                 select(EvalItem).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
@@ -266,19 +326,26 @@ def make_work(
     *,
     timeout: float,
     transport: httpx.BaseTransport | None,
+    source: EvalSource | None = None,
 ) -> Work:
-    """O trabalho que processa os grupos pendentes da rodada, na ordem do sorteio; o andamento
-    conta mídias."""
+    """O trabalho que processa os grupos pendentes da rodada, na ordem do sorteio: primeiro o sinal
+    das fotos parecidas, quando a rodada o usa, e depois os grupos. O andamento conta mídias."""
 
     def work(context: JobContext) -> None:
         with database.session() as session:
             run = session.get(EvalRun, run_id)
             if run is None:
                 return
+            similar = run.similar_photos
+            tag_paths = list(run.tag_paths)
             settings = _RunSettings(
                 ModelSettings(run.base_url, run.model, run.max_side, timeout),
-                TagChoices(list(run.tag_paths), list(run.branches)),
+                TagChoices(tag_paths, list(run.branches)),
                 CallOptions(run.mosaic_size, run.use_calendar),
+                index=None,
+                usage={}
+                if source is None
+                else {tag.path: tag.usage for tag in source.library.suggestible_tags},
             )
             pending = session.execute(
                 select(EvalGroup.id, func.count(EvalItem.id))
@@ -289,6 +356,15 @@ def make_work(
             ).all()
             state = progress(session, run_id)
         done = state.total_media - state.pending_media
+        if similar and source is not None:
+            signal = prepare_signal(
+                context, database, source.loader, source.library.items, set(tag_paths)
+            )
+            if signal.stopped:
+                return
+            _record_signal(database, run_id, signal)
+            settings = replace(settings, index=signal.index)
+            context.begin_phase(PHASE_CLASSIFY, done=done, total=state.total_media)
         for group_id, size in pending:
             # A parada vale depois do grupo em curso.
             if context.stop_requested:
@@ -298,6 +374,16 @@ def make_work(
             context.advance(done)
 
     return work
+
+
+def _record_signal(database: StateDatabase, run_id: int, signal: SimilarSignal) -> None:
+    """A rodada guarda quantas fotos o índice tinha, ou por que o sinal faltou."""
+    with database.session() as session:
+        run = session.get(EvalRun, run_id)
+        assert run is not None
+        run.index_photos = signal.photos
+        run.similar_note = signal.note
+        session.commit()
 
 
 def _latest_job_status(session: Session, run_id: int) -> JobStatus:
@@ -353,6 +439,9 @@ def summarize(
         mosaic_size=run.mosaic_size,
         use_calendar=run.use_calendar,
         events_branch=run.events_branch,
+        similar_photos=run.similar_photos,
+        index_photos=run.index_photos,
+        similar_note=run.similar_note,
         status=_run_status(session, run.id, queued=queued),
         processed=sum(1 for row in rows if row.group.status != "pending"),
         total=len(rows),

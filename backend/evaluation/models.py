@@ -37,6 +37,11 @@ class EvalRun(Base):
     # O modelo de embedding de texto que mediu a qualidade do nome novo; nulo quando o servidor não
     # oferecia nenhum.
     embedding_model: Mapped[str | None]
+    # Se a rodada usou as fotos parecidas, quantas fotos o índice tinha quando ela começou e, quando
+    # o sinal faltou, por quê.
+    similar_photos: Mapped[bool]
+    index_photos: Mapped[int | None]
+    similar_note: Mapped[str | None]
 
 
 class EvalGroup(Base):
@@ -56,6 +61,15 @@ class EvalGroup(Base):
     # A tag nova que o modelo propôs: `{branch, name}`.
     new_tag: Mapped[dict[str, str] | None] = mapped_column(JSON)
     description: Mapped[str | None]
+    # O protocolo da resposta, como no grupo da classificação, com o motivo de atenção e os
+    # candidatos que foram no pedido.
+    kind: Mapped[str | None]
+    missing: Mapped[str | None]
+    guesses: Mapped[list[str] | None] = mapped_column(JSON)
+    alternatives: Mapped[list[str] | None] = mapped_column(JSON)
+    confidence: Mapped[str | None]
+    attention: Mapped[str | None]
+    candidates: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
     # A tag escondida da lista deste grupo (evento inédito simulado); nula nos grupos com a lista
     # inteira.
     hidden_tag: Mapped[str | None]
