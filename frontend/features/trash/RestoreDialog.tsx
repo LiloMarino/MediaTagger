@@ -79,7 +79,7 @@ function RestoreBody({ operationIds, onDone }: RestoreBodyProps) {
         {preview.steps.map((step) => (
           <li key={step.operation_id} className="text-xs">
             <p className="break-all">
-              {step.destination}
+              {step.source}
               {ROLE_SUFFIX[step.role]}
             </p>
             <p className="text-muted-foreground">{step.message}</p>
