@@ -1,19 +1,31 @@
+import json
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
-from alembic import command
+import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, text
+from sqlalchemy import inspect
 
+from backend.config import config_path
 from backend.state import (
     MIGRATIONS_DIR,
     Base,
     StateDatabase,
+    UnknownStateDatabaseError,
     create_state_engine,
+    state_database_path,
     upgrade_to_head,
 )
+from helpers import make_database_with_revision
+from schema import describe_schema
+
+# O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
+SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
+INITIAL_REVISION = "v1_0001"
 
 
 def head_revision() -> str:
@@ -30,6 +42,16 @@ def test_migrations_apply_to_an_empty_database(tmp_path: Path) -> None:
 
     tables = set(inspect(engine).get_table_names())
     assert {"job", "eval_run", "eval_item", "inventory_item", "alembic_version"} <= tables
+    engine.dispose()
+
+
+def test_the_initial_migration_creates_the_snapshot_schema(tmp_path: Path) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_head(engine)
+
+    expected = json.loads(SCHEMA_SNAPSHOT.read_text(encoding="utf-8"))
+    # Passa pelo JSON para comparar do mesmo jeito que o snapshot foi gravado.
+    assert json.loads(json.dumps(describe_schema(engine))) == expected
     engine.dispose()
 
 
@@ -65,34 +87,56 @@ def test_opening_the_state_database_creates_the_file_in_the_state_dir(app_dirs: 
     assert (app_dirs / "localappdata" / "mediatagger" / "state.sqlite").is_file()
 
 
-def test_the_head_adds_the_sidecar_backup_to_the_journal_and_keeps_old_operations(
-    tmp_path: Path,
-) -> None:
-    engine = create_state_engine(tmp_path / "state.sqlite")
+def test_the_initial_migration_is_the_only_revision_and_the_head() -> None:
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
-    with engine.begin() as connection:
-        config.attributes["connection"] = connection
-        command.upgrade(config, "0007")
-        connection.execute(
-            text(
-                "INSERT INTO journal_run (id, kind, status, started_at) "
-                "VALUES (1, 'move_duplicates', 'done', '2024-01-01 00:00:00')"
-            )
-        )
-        connection.execute(
-            text(
-                "INSERT INTO journal_operation (id, run_id, role, source, destination, status) "
-                "VALUES (1, 1, 'media', 'a', 'b', 'done')"
-            )
-        )
+    script = ScriptDirectory.from_config(config)
 
-    upgrade_to_head(engine)
+    assert [item.revision for item in script.walk_revisions()] == [INITIAL_REVISION]
+    assert head_revision() == INITIAL_REVISION
 
-    assert head_revision() == "0012"
-    columns = {column["name"] for column in inspect(engine).get_columns("journal_operation")}
-    assert "backup_path" in columns
-    with engine.connect() as connection:
-        row = connection.execute(text("SELECT status, backup_path FROM journal_operation")).one()
-        assert tuple(row) == ("done", None)
-    engine.dispose()
+
+def test_a_database_with_an_unknown_revision_is_refused_and_nothing_is_deleted(
+    app_dirs: Path,
+) -> None:
+    path = state_database_path()
+    make_database_with_revision(path, "0012")
+    (path.parent / "mediatagger.log").write_text("log", encoding="utf-8")
+    trash_file = path.parent / "trash" / "1" / "a.jpg"
+    trash_file.parent.mkdir(parents=True)
+    trash_file.write_bytes(b"media")
+
+    database = StateDatabase()
+    with pytest.raises(UnknownStateDatabaseError) as refusal:
+        database.open()
+
+    message = str(refusal.value)
+    assert "versão de teste" in message
+    assert "0012" in message
+    assert str(path.parent) in message
+    assert str(config_path()) in message
+    # Nada foi apagado nem alterado: o banco, a lixeira e o log seguem como estavam.
+    assert trash_file.read_bytes() == b"media"
+    assert (path.parent / "mediatagger.log").is_file()
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT version_num FROM alembic_version").fetchall() == [
+            ("0012",)
+        ]
+        assert connection.execute("SELECT kind FROM job").fetchall() == [("evaluation",)]
+    # O banco recusado não fica aberto: o app não chega a servir nada em cima dele.
+    with pytest.raises(RuntimeError):
+        _ = database.engine
+
+
+def test_the_server_does_not_start_on_a_database_with_an_unknown_revision(
+    app_dirs: Path,
+) -> None:
+    make_database_with_revision(state_database_path(), "0012")
+
+    from fastapi.testclient import TestClient
+
+    from backend.server import create_app
+    from helpers import PORT
+
+    with pytest.raises(UnknownStateDatabaseError), TestClient(create_app(PORT)):
+        pass

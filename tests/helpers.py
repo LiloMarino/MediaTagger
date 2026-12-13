@@ -362,3 +362,14 @@ def make_video(
         check=True,
     )
     return path
+
+
+def make_database_with_revision(path: Path, revision: str) -> None:
+    """Um banco do estado de outra versão: a tabela do Alembic com a revision e uma com dados."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+        connection.execute("INSERT INTO alembic_version VALUES (?)", (revision,))
+        connection.execute("CREATE TABLE job (id INTEGER PRIMARY KEY, kind VARCHAR)")
+        connection.execute("INSERT INTO job VALUES (1, 'evaluation')")
+        connection.commit()

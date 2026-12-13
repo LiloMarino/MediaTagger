@@ -12,8 +12,8 @@ from PIL import Image
 from backend import app as app_module
 from backend.config import state_dir
 from backend.jobs import JobContext, JobRunner
-from backend.state import StateDatabase
-from helpers import start_job
+from backend.state import StateDatabase, state_database_path
+from helpers import make_database_with_revision, start_job
 
 
 class FakeEvent:
@@ -137,6 +137,58 @@ def test_state_folder_and_database_are_created_on_start(app_dirs) -> None:
     state = app_dirs / "localappdata" / "mediatagger"
     assert state.is_dir()
     assert (state / "state.sqlite").is_file()
+
+
+def test_a_refused_state_database_shows_the_message_and_does_not_start_the_server(
+    app_dirs, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    make_database_with_revision(state_database_path(), "0012")
+    toolkit = FakeToolkit()
+    shown: list[str] = []
+    created: list[int] = []
+    monkeypatch.setattr(app_module, "create_app", lambda port: created.append(port))
+
+    app_module.run(
+        toolkit=toolkit, open_browser=lambda url: None, wait=lambda: None, show_error=shown.append
+    )
+
+    assert len(shown) == 1
+    assert "versão de teste" in shown[0]
+    assert str(state_database_path().parent) in shown[0]
+    assert created == []
+    assert toolkit.windows == []
+
+
+def test_a_known_state_database_shows_no_error(app_dirs) -> None:
+    shown: list[str] = []
+
+    app_module.run(
+        toolkit=FakeToolkit(),
+        open_browser=lambda url: None,
+        wait=lambda: None,
+        show_error=shown.append,
+    )
+
+    assert shown == []
+
+
+def test_the_error_dialog_uses_the_native_message_box(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[Any, ...]] = []
+
+    class FakeUser32:
+        def MessageBoxW(self, *args: Any) -> int:
+            calls.append(args)
+            return 1
+
+    class FakeWindll:
+        user32 = FakeUser32()
+
+    monkeypatch.setattr(app_module.sys, "platform", "win32")
+    monkeypatch.setattr(ctypes, "windll", FakeWindll(), raising=False)
+
+    app_module.show_error_dialog("Mensagem")
+
+    assert calls == [(None, "Mensagem", "MediaTagger", 0x10)]
 
 
 def test_wait_until_ready_gives_up(monkeypatch: pytest.MonkeyPatch) -> None:

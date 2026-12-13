@@ -18,8 +18,10 @@ from fastapi import FastAPI
 from .config import state_dir
 from .jobs import JobRunner
 from .server import create_app
+from .state import UnknownStateDatabaseError, check_state_database
 
 WINDOW_TITLE = "MediaTagger"
+MB_ICONERROR = 0x10
 APP_USER_MODEL_ID = "MediaTagger.App"
 WINDOW_SIZE = (1280, 820)
 # O mesmo desenho do favicon do `frontend/`, nos tamanhos de 16 a 256 px que o Windows usa.
@@ -137,6 +139,12 @@ def open_window(url: str, toolkit: WindowToolkit | None, jobs: JobRunner | None 
     return True
 
 
+def show_error_dialog(message: str) -> None:
+    """Mostra o erro numa caixa nativa do Windows, com o ícone de erro e o título do app."""
+    if sys.platform == "win32":
+        ctypes.windll.user32.MessageBoxW(None, message, WINDOW_TITLE, MB_ICONERROR)
+
+
 def wait_forever() -> None:
     with contextlib.suppress(KeyboardInterrupt):
         threading.Event().wait()
@@ -147,10 +155,18 @@ def run(
     toolkit: WindowToolkit | None = None,
     open_browser: Callable[[str], object] = webbrowser.open,
     wait: Callable[[], None] = wait_forever,
+    show_error: Callable[[str], object] = show_error_dialog,
 ) -> None:
     """Sobe o servidor, abre a janela e, quando ela fecha, encerra o servidor. Sem WebView2, o
-    navegador padrão abre a mesma URL e o servidor segue vivo até o processo ser interrompido."""
+    navegador padrão abre a mesma URL e o servidor segue vivo até o processo ser interrompido.
+    Um banco do estado de outra versão é recusado antes de o servidor subir: o motivo aparece
+    em `show_error` e o app encerra."""
     state_dir()
+    try:
+        check_state_database()
+    except UnknownStateDatabaseError as error:
+        show_error(str(error))
+        return
     sock = bind_free_port()
     app = create_app(sock.getsockname()[1])
     server = LocalServer(app, sock)

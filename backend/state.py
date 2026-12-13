@@ -10,10 +10,12 @@ from typing import Any
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import DateTime, Engine, MetaData, TypeDecorator, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session
 
-from .config import state_dir
+from .config import config_path, state_dir
 
 STATE_DB_NAME = "state.sqlite"
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
@@ -71,10 +73,55 @@ def create_state_engine(path: Path) -> Engine:
     return engine
 
 
+class UnknownStateDatabaseError(Exception):
+    """O banco do estado tem uma revision que este app não conhece."""
+
+
+def _unknown_database_message(path: Path, revision: str) -> str:
+    return (
+        f"O banco do estado ({path}) é de uma versão de teste do MediaTagger: a revisão "
+        f"{revision} não existe nesta versão. Nada foi apagado. Para recomeçar do zero, feche "
+        f"o app, esvazie a lixeira se houver mídia nela (a lixeira e o diário moram na pasta de "
+        f"estado), apague a pasta {path.parent} e a configuração {config_path()}, e abra o app: "
+        "o assistente de primeiro uso monta a configuração de novo."
+    )
+
+
+def _check_known_revision(engine: Engine, script: ScriptDirectory) -> None:
+    # Banco novo (sem revision) segue para a migração inicial; banco com revision fora do
+    # pacote é recusado sem ser alterado.
+    with engine.connect() as connection:
+        current = MigrationContext.configure(connection).get_current_revision()
+    known = {item.revision for item in script.walk_revisions()}
+    if current is not None and current not in known:
+        path = Path(str(engine.url.database))
+        raise UnknownStateDatabaseError(_unknown_database_message(path, current))
+
+
+def _script_directory() -> ScriptDirectory:
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    return ScriptDirectory.from_config(config)
+
+
+def check_state_database() -> None:
+    """Recusa o banco do estado de outra versão antes de o servidor subir: levanta
+    `UnknownStateDatabaseError`. Só lê a revision; um banco que ainda não existe passa."""
+    path = state_database_path()
+    if not path.is_file():
+        return
+    engine = create_state_engine(path)
+    try:
+        _check_known_revision(engine, _script_directory())
+    finally:
+        engine.dispose()
+
+
 def upgrade_to_head(engine: Engine) -> None:
     """Aplica as migrations que faltam. Elas moram dentro do pacote e rodam ao abrir o app."""
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    _check_known_revision(engine, _script_directory())
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "head")
@@ -91,7 +138,11 @@ class StateDatabase:
         with self._lock:
             if self._engine is None:
                 engine = create_state_engine(state_database_path())
-                upgrade_to_head(engine)
+                try:
+                    upgrade_to_head(engine)
+                except Exception:
+                    engine.dispose()
+                    raise
                 self._engine = engine
 
     def close(self) -> None:

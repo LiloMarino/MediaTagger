@@ -1,0 +1,1278 @@
+{
+  "classification_group": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "answered_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "calendar",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "calls",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "description",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "ends_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "failure_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "media_count",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "model",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "new_branch",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "new_name",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "outcome",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "raw_text",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "signature",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "starts_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_classification_group"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "signature"
+        ],
+        "name": "uq_classification_group_signature"
+      }
+    ]
+  },
+  "classification_group_member": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "content_hash",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "content_tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "group_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "item_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "suggested_tags",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "fk_classification_group_member_group_id_classification_group",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "classification_group"
+      },
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "fk_classification_group_member_item_id_inventory_item",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "inventory_item"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "ix_classification_group_member_group_id",
+        "unique": false
+      }
+    ],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_classification_group_member"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "uq_classification_group_member_item_id"
+      }
+    ]
+  },
+  "duplicate_group": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "key",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_duplicate_group"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "key"
+        ],
+        "name": "uq_duplicate_group_key"
+      }
+    ]
+  },
+  "duplicate_member": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "distance",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "group_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "item_id",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "location",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "role",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "fk_duplicate_member_group_id_duplicate_group",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "duplicate_group"
+      },
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "fk_duplicate_member_item_id_inventory_item",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "inventory_item"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "ix_duplicate_member_group_id",
+        "unique": false
+      }
+    ],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_duplicate_member"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "uq_duplicate_member_item_id"
+      }
+    ]
+  },
+  "duplicate_reference": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "group_key",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_duplicate_reference"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "group_key"
+        ],
+        "name": "uq_duplicate_reference_group_key"
+      }
+    ]
+  },
+  "duplicate_round": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "finished_at",
+        "nullable": false,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "library_compared",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_duplicate_round"
+    },
+    "unique_constraints": []
+  },
+  "eval_group": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "calendar",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "calls",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "description",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "ends_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "failure_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "group_tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "new_tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "raw_text",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "run_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "seconds",
+        "nullable": true,
+        "server_default": null,
+        "type": "DOUBLE"
+      },
+      {
+        "name": "starts_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "fk_eval_group_run_id_eval_run",
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "eval_run"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "ix_eval_group_run_id",
+        "unique": false
+      }
+    ],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_eval_group"
+    },
+    "unique_constraints": []
+  },
+  "eval_item": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "content_tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "digikam_image_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "group_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "true_tags",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "fk_eval_item_group_id_eval_group",
+        "options": {
+          "ondelete": "CASCADE"
+        },
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "eval_group"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "group_id"
+        ],
+        "name": "ix_eval_item_group_id",
+        "unique": false
+      }
+    ],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_eval_item"
+    },
+    "unique_constraints": []
+  },
+  "eval_run": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "base_url",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "branches",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "created_at",
+        "nullable": false,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "events_branch",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "max_side",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "model",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "mosaic_size",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "requested_size",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "seed",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "tag_paths",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "use_calendar",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_eval_run"
+    },
+    "unique_constraints": []
+  },
+  "inventory_item": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "cleanup_decision",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "cleanup_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "content_hash",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "date_source",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "duration_seconds",
+        "nullable": true,
+        "server_default": null,
+        "type": "FLOAT"
+      },
+      {
+        "name": "failure_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "has_camera_data",
+        "nullable": true,
+        "server_default": null,
+        "type": "BOOLEAN"
+      },
+      {
+        "name": "has_thumbnail",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      },
+      {
+        "name": "height",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "missing",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      },
+      {
+        "name": "mtime_ns",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "phash",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "sha256",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "sharpness",
+        "nullable": true,
+        "server_default": null,
+        "type": "FLOAT"
+      },
+      {
+        "name": "size",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "taken_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "width",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_inventory_item"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "path"
+        ],
+        "name": "uq_inventory_item_path"
+      }
+    ]
+  },
+  "job": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "done",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "error",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "finished_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "phase",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "started_at",
+        "nullable": false,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "stop_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "subject_id",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "total",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_job"
+    },
+    "unique_constraints": []
+  },
+  "journal_operation": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "backup_path",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "destination",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "reverts_id",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "role",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "run_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "sha256",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "source",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "reverts_id"
+        ],
+        "name": "fk_journal_operation_reverts_id_journal_operation",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "journal_operation"
+      },
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "fk_journal_operation_run_id_journal_run",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "journal_run"
+      }
+    ],
+    "indexes": [
+      {
+        "columns": [
+          "run_id"
+        ],
+        "name": "ix_journal_operation_run_id",
+        "unique": false
+      }
+    ],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_journal_operation"
+    },
+    "unique_constraints": []
+  },
+  "journal_run": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "finished_at",
+        "nullable": true,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "started_at",
+        "nullable": false,
+        "server_default": null,
+        "type": "DATETIME"
+      },
+      {
+        "name": "status",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "undoes_run_id",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "undoes_run_id"
+        ],
+        "name": "fk_journal_run_undoes_run_id_journal_run",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "journal_run"
+      }
+    ],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_journal_run"
+    },
+    "unique_constraints": []
+  },
+  "kept_duplicate": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "content_hash",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "item_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "fk_kept_duplicate_item_id_inventory_item",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "inventory_item"
+      }
+    ],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_kept_duplicate"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "uq_kept_duplicate_item_id"
+      }
+    ]
+  },
+  "library_hash": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "content_hash",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "failure_reason",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "height",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "kind",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "mtime_ns",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "path",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "phash",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "size",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "width",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_library_hash"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "path"
+        ],
+        "name": "uq_library_hash_path"
+      }
+    ]
+  },
+  "photo_review": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "answer_status",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "answer_tags",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      },
+      {
+        "name": "content_hash",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "item_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "state",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "tags",
+        "nullable": false,
+        "server_default": null,
+        "type": "JSON"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "fk_photo_review_item_id_inventory_item",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "inventory_item"
+      }
+    ],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_photo_review"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "uq_photo_review_item_id"
+      }
+    ]
+  }
+}
