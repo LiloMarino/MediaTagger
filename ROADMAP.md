@@ -29,7 +29,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
-| [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | 3 dias | Alto | ⏳ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | 1 dia | Alto | ⏳ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | 1 dia | Alto | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
@@ -38,7 +37,7 @@
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (44 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (45 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,6 +85,7 @@
 | [**F37**](#f37) | Performance | Executável mais leve | M3 | — | — | — | ✅ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | — | — | ✅ |
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | ✅ |
+| [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -98,10 +98,15 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 · 5º | 6 | 3 dias | Alto | ⏳ |
+| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 · 6º | 0 | 1 dia | Alto | ⏳ |
+| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 · 7º | 0 | 1 dia | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
+| [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
+| [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | 0 | — | — | 🔍 |
+| [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
+| [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | 0 | — | — | 🔍 |
 
 ---
 
@@ -164,7 +169,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 4/8 concluídos
+> **Progresso:** 5/8 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -172,7 +177,7 @@
 | 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ✅ Concluído |
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ✅ Concluído |
 | 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ✅ Concluído |
-| 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | [F41](#f41) | ⏳ Pendente |
+| 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | — | ✅ Concluído |
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | ⏳ Pendente |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | ⏳ Pendente |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
@@ -212,7 +217,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
-| **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 | [F41](#f41) | 3 dias | Médio | Alto | Alto |
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 | [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 
@@ -224,25 +228,6 @@
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
-
-<a id="f42"></a>
-**F42 — Sugestão por evidências: calendário, fotos parecidas e origem.** A ajuda contextual da D13. Antes da chamada ao modelo de visão, o app monta os candidatos de cada grupo sem o modelo, cada um com o motivo, e o modelo decide com eles na mão.
-
-Decidido em 12/12/2026, a partir de uma medição no acervo de teste:
-
-- **Fotos parecidas:** o embedding de imagem do CLIP ViT-B/32 (a parte de visão, em ONNX), rodando dentro do app pelo `onnxruntime` na CPU. O servidor do modelo (D8) serve só embedding de texto, então o de imagem fica no app. O arquivo do modelo (uns 350 MB) não entra no executável: é baixado no primeiro uso para a pasta de dados do app, conferido pelo hash, e o resto do fluxo funciona sem ele. O pré-processamento é o do CLIP (lado menor em 224, corte central, média e desvio do CLIP), em numpy.
-- **Medição que decidiu:** 986 fotos rotuladas do acervo indexadas em 203 s na CPU. Para cada grupo, as 10 fotos mais parecidas de outros eventos (tudo a até 2 dias do grupo fica de fora) votam pela tag, com peso pela semelhança. Na amostra fixa de 22 grupos (117 fotos), o voto sozinho acertou a tag exata em 24 (21%) e o ramo em 101 (86%), contra 16 (14%) e 85 (73%) do modelo de visão sozinho. No acervo inteiro (92 grupos, 986 fotos), 380 (39%) exatas e 956 (97%) no ramo. O teto é 57%: só 562 das 986 fotos têm a tag usada também fora do próprio evento. O resto é evento inédito, que fica com o modelo.
-- **Índice:** uma tabela no estado com o vetor de cada foto da Biblioteca que tem tag sugerível (caminho, tamanho, mtime, modelo, vetor). Ele é montado por um trabalho da fila ("Indexar o acervo") e atualizado de forma incremental: só a foto nova ou mudada é recalculada. A busca é força bruta em numpy (mil vetores de 512 números cabem em milissegundos).
-- **Candidatos do grupo:** o voto das fotos parecidas (as 3 tags mais votadas, com a parcela de cada uma), o calendário (já existe), a origem do arquivo (captura de tela, app de mensagem, câmera ou não, pelo nome e pelo EXIF) e a frequência da tag no acervo. Cada candidato leva o motivo em texto curto ("7 de 10 fotos parecidas têm esta tag", "a mesma data em 2022 e 2023").
-- **Pedido ao modelo:** o mosaico, a data, os candidatos com o motivo e a lista de tags. A resposta segue o protocolo da D13 num esquema JSON: o tipo de resposta (tag existente, tipo com "falta complemento" ou tag nova), a tag, o que falta e os palpites, ramo e nome da tag nova, até 3 alternativas, a confiança (alta, média, baixa) e o motivo de atenção. O raciocínio (thinking) fica ligado: na mesma amostra, desligado foi 2,5× mais rápido (1,4 contra 3,6 s por foto), mas o ramo certo caiu de 85 para 64 das 117 fotos e o modelo deixou de propor tag nova.
-- **Medir acerto:** a rodada usa o mesmo caminho, com o evento do grupo deixado de fora do índice (a janela de 2 dias), para o número não sair inflado por fotos do mesmo evento.
-- **Revisão:** o grupo com confiança baixa, com "falta complemento" ou com tag nova mostra "precisa de atenção" com o motivo. O campo do complemento já vem aberto, e as alternativas e os palpites ficam a um clique.
-- **Sinal que falta:** acervo sem foto rotulada, modelo de embedding não baixado ou foto que não abre deixam o candidato de fora sem quebrar o resto. Sem candidato nenhum, o pedido é o da classificação por grupo.
-- **Lugar pelo GPS:** fica para um card próprio. No acervo medido, nenhuma das 1224 fotos tem GPS, e nenhuma de 200 fotos sorteadas da entrada.
-
-O prompt é genérico, sem nada do acervo de ninguém.
-
-**Aceite:** na amostra fixa, o acerto no ramo e o exato com os candidatos ficam acima dos do modelo sozinho e dos do voto sozinho. Um teste com um embedder falso cobre o índice incremental, o voto com o evento deixado de fora e cada sinal ausente.
 
 <a id="f43"></a>
 **F43 — Índice que aprende com a Revisão.** O que alguém aprova ou corrige na Revisão entra na hora no índice de fotos parecidas da F42, com a tag aprovada: o próximo grupo parecido já vê aquela resposta como vizinha, e a entrada fica mais fácil conforme é revisada. Só o que alguém aprovou vira referência; a sugestão não revisada nunca entra.
@@ -369,6 +354,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F37** | Performance | Executável mais leve | N1 | — | M3 |
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 |
 | **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 |
+| **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -579,6 +565,25 @@ O que não muda por fora: o esquema e o comportamento. Conferência: um teste co
 - **Tempo por mídia,** no relógio de parede.
 
 A confiança e o "precisa de atenção" entram nesta mesma tela quando a sugestão por evidências (F42) passar a devolvê-los. A rodada guarda o que a explica (as tags escondidas de cada grupo inédito, o modelo de embedding), e o relatório de uma rodada antiga continua abrindo.
+
+<a id="f42"></a>
+**F42 — Sugestão por evidências: calendário, fotos parecidas e origem.** A ajuda contextual da D13. Antes da chamada ao modelo de visão, o app monta os candidatos de cada grupo sem o modelo, cada um com o motivo, e o modelo decide com eles na mão.
+
+Decidido em 12/12/2026, a partir de uma medição no acervo de teste:
+
+- **Fotos parecidas:** o embedding de imagem do CLIP ViT-B/32 (a parte de visão, em ONNX), rodando dentro do app pelo `onnxruntime` na CPU. O servidor do modelo (D8) serve só embedding de texto, então o de imagem fica no app. O arquivo do modelo (uns 350 MB) não entra no executável: é baixado no primeiro uso para a pasta de dados do app, conferido pelo hash, e o resto do fluxo funciona sem ele. O pré-processamento é o do CLIP (lado menor em 224, corte central, média e desvio do CLIP), em numpy.
+- **Medição que decidiu:** 986 fotos rotuladas do acervo indexadas em 203 s na CPU. Para cada grupo, as 10 fotos mais parecidas de outros eventos (tudo a até 2 dias do grupo fica de fora) votam pela tag, com peso pela semelhança. Na amostra fixa de 22 grupos (117 fotos), o voto sozinho acertou a tag exata em 24 (21%) e o ramo em 101 (86%), contra 16 (14%) e 85 (73%) do modelo de visão sozinho. No acervo inteiro (92 grupos, 986 fotos), 380 (39%) exatas e 956 (97%) no ramo. O teto é 57%: só 562 das 986 fotos têm a tag usada também fora do próprio evento. O resto é evento inédito, que fica com o modelo.
+- **Índice:** uma tabela no estado com o vetor de cada foto da Biblioteca que tem tag sugerível (caminho, tamanho, mtime, modelo, vetor). Ele é montado por um trabalho da fila ("Indexar o acervo") e atualizado de forma incremental: só a foto nova ou mudada é recalculada. A busca é força bruta em numpy (mil vetores de 512 números cabem em milissegundos).
+- **Candidatos do grupo:** o voto das fotos parecidas (as 3 tags mais votadas, com a parcela de cada uma), o calendário (já existe), a origem do arquivo (captura de tela, app de mensagem, câmera ou não, pelo nome e pelo EXIF) e a frequência da tag no acervo. Cada candidato leva o motivo em texto curto ("7 de 10 fotos parecidas têm esta tag", "a mesma data em 2022 e 2023").
+- **Pedido ao modelo:** o mosaico, a data, os candidatos com o motivo e a lista de tags. A resposta segue o protocolo da D13 num esquema JSON: o tipo de resposta (tag existente, tipo com "falta complemento" ou tag nova), a tag, o que falta e os palpites, ramo e nome da tag nova, até 3 alternativas, a confiança (alta, média, baixa) e o motivo de atenção. O raciocínio (thinking) fica ligado: na mesma amostra, desligado foi 2,5× mais rápido (1,4 contra 3,6 s por foto), mas o ramo certo caiu de 85 para 64 das 117 fotos e o modelo deixou de propor tag nova.
+- **Medir acerto:** a rodada usa o mesmo caminho, com o evento do grupo deixado de fora do índice (a janela de 2 dias), para o número não sair inflado por fotos do mesmo evento.
+- **Revisão:** o grupo com confiança baixa, com "falta complemento" ou com tag nova mostra "precisa de atenção" com o motivo. O campo do complemento já vem aberto, e as alternativas e os palpites ficam a um clique.
+- **Sinal que falta:** acervo sem foto rotulada, modelo de embedding não baixado ou foto que não abre deixam o candidato de fora sem quebrar o resto. Sem candidato nenhum, o pedido é o da classificação por grupo.
+- **Lugar pelo GPS:** fica para um card próprio. No acervo medido, nenhuma das 1224 fotos tem GPS, e nenhuma de 200 fotos sorteadas da entrada.
+
+O prompt é genérico, sem nada do acervo de ninguém.
+
+**Aceite:** na amostra fixa, o acerto no ramo e o exato com os candidatos ficam acima dos do modelo sozinho e dos do voto sozinho. Um teste com um embedder falso cobre o índice incremental, o voto com o evento deixado de fora e cada sinal ausente.
 
 ---
 
