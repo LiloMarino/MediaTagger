@@ -31,12 +31,20 @@ from .journal import (
     undo_fingerprint,
     undoable_operations,
 )
+from .review.service import sync_index_at
 from .state import StateDatabase
 
 router = APIRouter(prefix="/api/history", generate_unique_id_function=lambda route: route.name)
 
 Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
+
+
+def back_in_entry(database: StateDatabase, path: str) -> None:
+    """A mídia que o desfazer devolveu à entrada volta a estar presente e, se continua aprovada,
+    ao índice de fotos parecidas."""
+    mark_present(database, path)
+    sync_index_at(database, path)
 
 
 class JournalRunInfo(BaseModel):
@@ -255,7 +263,7 @@ def undo_run(
             total=len(steps),
             subject_id=undo_run_id,
             work=make_undo_work(
-                database, undo_run_id, steps, lambda path: mark_present(database, path)
+                database, undo_run_id, steps, lambda path: back_in_entry(database, path)
             ),
         )
 

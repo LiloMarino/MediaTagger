@@ -8,7 +8,9 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ..state import Base, UtcDateTime
 
-GroupStatus = Literal["pending", "done", "failed"]
+# `approved` é o grupo da metade que a simulação de aprovações dá como já revisada: ele não vai ao
+# modelo, e as tags verdadeiras dele são referência para a outra metade.
+GroupStatus = Literal["pending", "done", "failed", "approved"]
 
 
 class EvalRun(Base):
@@ -42,6 +44,9 @@ class EvalRun(Base):
     similar_photos: Mapped[bool]
     index_photos: Mapped[int | None]
     similar_note: Mapped[str | None]
+    # A rodada simulou a Revisão: a primeira metade dos grupos, em ordem de tempo, ficou como
+    # aprovada, e a outra metade foi medida duas vezes, sem e com essa aprovação.
+    simulate_approvals: Mapped[bool] = mapped_column(default=False)
 
 
 class EvalGroup(Base):
@@ -56,6 +61,9 @@ class EvalGroup(Base):
     # O calendário do grupo, sem o ano dele: uma lista de `{tag, media, years}`.
     calendar: Mapped[list[dict[str, object]]] = mapped_column(JSON)
     status: Mapped[str]
+    # Na simulação de aprovações, cada grupo medido existe duas vezes: o normal roda com a metade
+    # aprovada no índice e no calendário, e o `baseline` roda sem nenhuma foto da amostra.
+    baseline: Mapped[bool] = mapped_column(default=False)
     # A tag da lista que o modelo deu ao grupo; nula em "novo" e em "nenhuma destas".
     group_tag: Mapped[str | None]
     # A tag nova que o modelo propôs: `{branch, name}`.

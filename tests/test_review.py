@@ -886,6 +886,7 @@ def test_the_summary_counts_each_state(review: Review) -> None:
         "edited": 1,
         "approved": 1,
         "rejected": 1,
+        "attention_groups": 0,
     }
 
 

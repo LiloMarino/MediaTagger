@@ -460,6 +460,12 @@
         "type": "VARCHAR"
       },
       {
+        "name": "baseline",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      },
+      {
         "name": "calendar",
         "nullable": false,
         "server_default": null,
@@ -772,6 +778,12 @@
         "type": "BOOLEAN"
       },
       {
+        "name": "simulate_approvals",
+        "nullable": false,
+        "server_default": null,
+        "type": "BOOLEAN"
+      },
+      {
         "name": "tag_paths",
         "nullable": false,
         "server_default": null,
@@ -791,6 +803,26 @@
         "id"
       ],
       "name": "pk_eval_run"
+    },
+    "unique_constraints": []
+  },
+  "excluded_tag": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "tag",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      }
+    ],
+    "foreign_keys": [],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "tag"
+      ],
+      "name": "pk_excluded_tag"
     },
     "unique_constraints": []
   },
@@ -932,6 +964,75 @@
           "path"
         ],
         "name": "uq_inventory_item_path"
+      }
+    ]
+  },
+  "item_vector": {
+    "check_constraints": [],
+    "columns": [
+      {
+        "name": "id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "item_id",
+        "nullable": false,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
+        "name": "model",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
+        "name": "mtime_ns",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "size",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
+      },
+      {
+        "name": "vector",
+        "nullable": false,
+        "server_default": null,
+        "type": "BLOB"
+      }
+    ],
+    "foreign_keys": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "fk_item_vector_item_id_inventory_item",
+        "options": {},
+        "referred_columns": [
+          "id"
+        ],
+        "referred_table": "inventory_item"
+      }
+    ],
+    "indexes": [],
+    "primary_key": {
+      "columns": [
+        "id"
+      ],
+      "name": "pk_item_vector"
+    },
+    "unique_constraints": [
+      {
+        "columns": [
+          "item_id"
+        ],
+        "name": "uq_item_vector_item_id"
       }
     ]
   },
@@ -1405,6 +1506,12 @@
         "type": "INTEGER"
       },
       {
+        "name": "item_id",
+        "nullable": true,
+        "server_default": null,
+        "type": "INTEGER"
+      },
+      {
         "name": "model",
         "nullable": false,
         "server_default": null,
@@ -1417,10 +1524,22 @@
         "type": "BIGINT"
       },
       {
+        "name": "origin",
+        "nullable": false,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
         "name": "path",
         "nullable": false,
         "server_default": null,
         "type": "VARCHAR"
+      },
+      {
+        "name": "revision",
+        "nullable": false,
+        "server_default": null,
+        "type": "BIGINT"
       },
       {
         "name": "size",

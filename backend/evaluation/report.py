@@ -125,6 +125,22 @@ class Timing(BaseModel):
     projected_hours: float | None
 
 
+class Simulation(BaseModel):
+    """A simulação de aprovações: a primeira metade dos grupos, em ordem de tempo, entrou como
+    aprovada com as tags verdadeiras, e a outra metade foi medida duas vezes na mesma rodada. O
+    relatório inteiro vale para a passada com as aprovações."""
+
+    approved_groups: int
+    approved_media: int
+    # Os grupos da metade medida, e quantos deles já têm as duas passadas respondidas.
+    measured_groups: int
+    compared_groups: int
+    # O acerto dos grupos comparados com o índice e o calendário sem nenhuma foto da amostra...
+    without_approvals: Levels
+    # ...e com a metade aprovada e as tags verdadeiras dela.
+    with_approvals: Levels
+
+
 class Report(BaseModel):
     # A tag que a mídia receberia (a de conteúdo, se destoa; senão a do grupo) contra as tags dela
     # na Biblioteca, nos grupos com a lista inteira.
@@ -146,6 +162,8 @@ class Report(BaseModel):
     timing: Timing
     # Grupos que ainda esperam resposta.
     pending: int
+    # Preenchido pelas rodadas que simularam aprovações.
+    simulation: Simulation | None = None
 
 
 def received_tag(group: EvalGroup, item: EvalItem) -> str | None:

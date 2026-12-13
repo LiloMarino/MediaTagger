@@ -187,6 +187,116 @@ function AccuracySection({ runs }: ReportSectionsProps) {
   )
 }
 
+type Simulation = NonNullable<Report['simulation']>
+type LevelName = keyof Report['levels']
+
+const SIMULATION_HINT = (
+  <>
+    <p>
+      A simulação aprova a primeira metade dos grupos (em ordem de tempo) com as tags verdadeiras,
+      como se você os tivesse revisado, e mede a outra metade duas vezes na mesma rodada. Na passada
+      "sem aprovações", o índice de fotos parecidas e o calendário não têm nenhuma foto da amostra.
+      Na passada "com aprovações", eles ganham só a metade aprovada, com as tags verdadeiras dela.
+    </p>
+    <p>
+      A diferença entre as duas é o ganho de ter revisado a primeira metade. Ela é dada em pontos:
+      de 50% para 60% são 10 pontos. Positiva quer dizer que a revisão ajudou; perto de 0, que não
+      fez diferença.
+    </p>
+    <p>
+      Em cada grupo medido, uma foto aprovada a até 2 dias dele não entra no voto, porque ficaria
+      colada ao próprio evento. Só entram na comparação os grupos que já têm as duas respostas.
+    </p>
+  </>
+)
+
+// "+10 pontos" ou "−5 pontos": a diferença entre dois percentuais da mesma amostra.
+function gainText(without: Rate, withApprovals: Rate) {
+  if (without.total === 0 || withApprovals.total === 0) return 'sem comparação'
+  const points = Math.round(
+    (withApprovals.hits / withApprovals.total - without.hits / without.total) * 100,
+  )
+  if (points === 0) return 'sem diferença'
+  return `${points > 0 ? '+' : '−'}${Math.abs(points)} pontos`
+}
+
+type SimulationCellProps = {
+  level: LevelName
+  simulation: Simulation | null | undefined
+}
+
+function SimulationCell({ level, simulation }: SimulationCellProps) {
+  if (!simulation) return 'sem simulação'
+  const without = simulation.without_approvals[level]
+  const withApprovals = simulation.with_approvals[level]
+  return (
+    <div className="flex flex-col gap-0.5">
+      <span>Sem aprovações: {rateText(without, 'mídias')}</span>
+      <span>Com aprovações: {rateText(withApprovals, 'mídias')}</span>
+      <span className="text-xs text-muted-foreground">
+        Ganho da revisão: {gainText(without, withApprovals)}
+      </span>
+    </div>
+  )
+}
+
+function SimulationSection({ runs }: ReportSectionsProps) {
+  if (!runs.some(({ report }) => report.simulation)) return null
+  return (
+    <SectionCard
+      title="Simulação de aprovações"
+      description="A metade dos grupos que a simulação não aprovou, medida sem e com a outra metade aprovada no índice e no calendário. O ganho é o quanto revisar a primeira metade ajuda a acertar a segunda."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Grupos aprovados"
+        description="Quantos grupos entraram como aprovados e quantos foram medidos."
+        hint={SIMULATION_HINT}
+        cell={({ simulation }) =>
+          simulation
+            ? `${formatCount(simulation.approved_groups, 'grupo aprovado', 'grupos aprovados')} (${formatCount(simulation.approved_media, 'mídia', 'mídias')}) · ${formatProportion(simulation.compared_groups, simulation.measured_groups)} grupos medidos com as duas respostas`
+            : 'sem simulação'
+        }
+      />
+      <MetricRow
+        runs={runs}
+        label="Acerto exato (metade medida)"
+        description="Das mídias da metade não aprovada, em quantas a tag dada é uma das que o acervo já tem."
+        hint={
+          <>
+            <p>
+              Mesmo cálculo do acerto exato, só nos grupos medidos da simulação. Exemplo: "sem
+              aprovações: 30 de 50 mídias (60%)" e "com aprovações: 35 de 50 (70%)" querem dizer que
+              revisar a primeira metade fez 5 mídias a mais ficarem com a tag certa, um ganho de 10
+              pontos.
+            </p>
+            <p>
+              Quanto maior o ganho, mais vale revisar. Um ganho perto de 0 diz que as fotos
+              aprovadas não ajudam a segunda metade, por exemplo porque os eventos dela são outros.
+            </p>
+          </>
+        }
+        cell={({ simulation }) => <SimulationCell level="exact" simulation={simulation} />}
+      />
+      <MetricRow
+        runs={runs}
+        label="Acerto no tipo (metade medida)"
+        description="Como o exato, e também vale a tag-pai ou uma filha da tag certa."
+        hint={<p>O mesmo critério do acerto no tipo, só nos grupos medidos da simulação.</p>}
+        cell={({ simulation }) => <SimulationCell level="type" simulation={simulation} />}
+      />
+      <MetricRow
+        runs={runs}
+        label="Acerto no ramo (metade medida)"
+        description="Como o tipo, e também vale qualquer tag sob o mesmo primeiro nível da árvore."
+        hint={<p>O mesmo critério do acerto no ramo, só nos grupos medidos da simulação.</p>}
+        cell={({ simulation }) => <SimulationCell level="branch" simulation={simulation} />}
+      />
+    </SectionCard>
+  )
+}
+
 function UnseenSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
@@ -682,6 +792,7 @@ export function ReportSections({ runs }: ReportSectionsProps) {
   return (
     <div className="flex flex-col gap-4">
       <AccuracySection runs={runs} />
+      <SimulationSection runs={runs} />
       <UnseenSection runs={runs} />
       <NameQualitySection runs={runs} />
       <EffortSection runs={runs} />

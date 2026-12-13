@@ -1,7 +1,7 @@
 """Criar, rodar e resumir as rodadas da avaliação (Medir acerto)."""
 
 import secrets
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -35,9 +35,10 @@ from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .models import EvalGroup, EvalItem, EvalRun
 from .names import name_similarity
-from .report import GroupRows, Report, compute_report
+from .report import GroupRows, Report, Simulation, compute_report
 from .sampling import (
     UNSEEN_WINDOW,
+    approved_positions,
     draw_groups,
     index_tag_moments,
     library_groups,
@@ -71,6 +72,8 @@ class RunInfo(BaseModel):
     similar_photos: bool
     index_photos: int | None
     similar_note: str | None
+    # A rodada simulou a Revisão: metade dos grupos ficou aprovada e só a outra metade foi medida.
+    simulate_approvals: bool
     status: JobStatus
     # Grupos já processados (com resposta ou falha) e o total sorteado.
     processed: int
@@ -97,9 +100,14 @@ def create_run(
     model: str,
     options: CallOptions = DEFAULT_OPTIONS,
     seed: int | None = None,
+    simulate_approvals: bool = False,
 ) -> EvalRun:
     """Sorteia os grupos de agora e grava a rodada com tudo o que a explica e a retoma: o
-    calendário de cada grupo já sai sem o ano dele e sem a tag que o grupo esconde."""
+    calendário de cada grupo já sai sem o ano dele e sem a tag que o grupo esconde. Com
+    `simulate_approvals`, a primeira metade dos grupos (em ordem de tempo) entra como aprovada,
+    com as tags verdadeiras, e cada grupo da outra metade vira dois: o da passada sem aprovações
+    (`baseline`), cujo calendário não conta nenhuma foto da amostra, e o da passada com elas, cujo
+    calendário conta a metade aprovada."""
     suggestible = [tag.path for tag in library.suggestible_tags]
     groups = library_groups(library, suggestible)
     seed = secrets.randbelow(SEED_LIMIT) if seed is None else seed
@@ -108,7 +116,24 @@ def create_run(
         raise NoCandidatesError("O acervo não tem foto com tag sugerível no disco.")
 
     branch = deduce_events_branch(config.classification.events_branch, library).effective
-    calendar_index = CalendarIndex.build(library.items, branch)
+    approved = (
+        approved_positions([members[0].taken_at for members in sample])
+        if simulate_approvals
+        else set()
+    )
+    measured = {
+        item.id
+        for position, members in enumerate(sample)
+        if simulate_approvals and position not in approved
+        for item in members
+    }
+    in_sample = {item.id for members in sample for item in members} if simulate_approvals else set()
+    calendar_index = CalendarIndex.build(
+        (item for item in library.items if item.id not in measured), branch
+    )
+    baseline_calendar = CalendarIndex.build(
+        (item for item in library.items if item.id not in in_sample), branch
+    )
     run = EvalRun(
         created_at=utc_now(),
         base_url=config.model.base_url,
@@ -122,37 +147,43 @@ def create_run(
         use_calendar=options.use_calendar,
         events_branch=branch,
         similar_photos=config.classification.similar_photos,
+        simulate_approvals=simulate_approvals,
     )
     session.add(run)
     session.flush()
     known = set(suggestible)
     moments = index_tag_moments(library.items, known)
-    for members in sample:
+    for position, members in enumerate(sample):
         starts_at, ends_at = members[0].taken_at, members[-1].taken_at
         hidden = unseen_event_tag(members, moments, known)
-        group = EvalGroup(
-            run_id=run.id,
-            starts_at=starts_at,
-            ends_at=ends_at,
-            calendar=[
-                entry.model_dump()
-                for entry in calendar_index.for_span(starts_at, ends_at)
-                if entry.tag != hidden
-            ],
-            hidden_tag=hidden,
-            status="pending",
-        )
-        session.add(group)
-        session.flush()
-        session.add_all(
-            EvalItem(
-                group_id=group.id,
-                digikam_image_id=item.id,
-                path=str(item.path),
-                true_tags=[tag for tag in item.tags if tag in known],
+        passes = [(calendar_index, False, "approved" if position in approved else "pending")]
+        if simulate_approvals and position not in approved:
+            passes.append((baseline_calendar, True, "pending"))
+        for calendar, baseline, status in passes:
+            group = EvalGroup(
+                run_id=run.id,
+                starts_at=starts_at,
+                ends_at=ends_at,
+                calendar=[
+                    entry.model_dump()
+                    for entry in calendar.for_span(starts_at, ends_at)
+                    if entry.tag != hidden
+                ],
+                hidden_tag=hidden,
+                status=status,
+                baseline=baseline,
             )
-            for item in members
-        )
+            session.add(group)
+            session.flush()
+            session.add_all(
+                EvalItem(
+                    group_id=group.id,
+                    digikam_image_id=item.id,
+                    path=str(item.path),
+                    true_tags=[tag for tag in item.tags if tag in known],
+                )
+                for item in members
+            )
     session.commit()
     return run
 
@@ -187,6 +218,10 @@ class _RunSettings:
     # O índice das fotos parecidas (nulo sem o sinal) e a frequência de cada tag no acervo.
     index: SimilarIndex | None
     usage: Mapping[str, int]
+    # As fotos que não votam em nenhum grupo da passada: na simulação, a metade medida (passada
+    # com aprovações) ou a amostra inteira (passada sem aprovações). Elas seguem no índice, que é
+    # de onde saem os vetores de consulta de cada grupo.
+    withheld: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -253,7 +288,7 @@ def _process_group(
         group_paths = [str(path) for path in paths]
         votes = settings.index.vote(
             settings.index.vectors_of(group_paths),
-            exclude_paths=group_paths,
+            exclude_paths=[*group_paths, *settings.withheld],
             exclude_span=span,
             window=UNSEEN_WINDOW,
         )
@@ -348,40 +383,65 @@ def make_work(
                 else {tag.path: tag.usage for tag in source.library.suggestible_tags},
             )
             pending = session.execute(
-                select(EvalGroup.id, func.count(EvalItem.id))
+                select(EvalGroup.id, EvalGroup.baseline, func.count(EvalItem.id))
                 .join(EvalItem, EvalItem.group_id == EvalGroup.id)
                 .where(EvalGroup.run_id == run_id, EvalGroup.status == "pending")
                 .group_by(EvalGroup.id)
                 .order_by(EvalGroup.id)
             ).all()
             state = progress(session, run_id)
+            # Na simulação, a passada com aprovações deixa a metade medida fora do índice, e a
+            # passada sem aprovações deixa de fora toda a amostra.
+            measured: set[str] = set()
+            sampled: set[str] = set()
+            if run.simulate_approvals:
+                rows = session.execute(
+                    select(EvalItem.path, EvalGroup.status)
+                    .join(EvalGroup, EvalGroup.id == EvalItem.group_id)
+                    .where(EvalGroup.run_id == run_id, EvalGroup.baseline.is_(False))
+                ).all()
+                sampled = {path for path, _ in rows}
+                measured = {path for path, status in rows if status != "approved"}
         done = state.total_media - state.pending_media
         if similar and source is not None:
             signal = prepare_signal(
-                context, database, source.loader, source.library.items, set(tag_paths)
+                context,
+                database,
+                source.loader,
+                source.library.items,
+                set(tag_paths),
+                source.library.excluded_tags,
             )
             if signal.stopped:
                 return
-            _record_signal(database, run_id, signal)
-            settings = replace(settings, index=signal.index)
+            index = signal.index
+            references = None if index is None else index.size - len(measured & set(index.paths))
+            _record_signal(database, run_id, signal, references)
+            settings = replace(settings, index=index, withheld=frozenset(measured))
             context.begin_phase(PHASE_CLASSIFY, done=done, total=state.total_media)
-        for group_id, size in pending:
+        baseline_settings = replace(settings, withheld=frozenset(sampled))
+        for group_id, baseline, size in pending:
             # A parada vale depois do grupo em curso.
             if context.stop_requested:
                 return
-            _process_group(database, group_id, settings, transport)
+            _process_group(
+                database, group_id, baseline_settings if baseline else settings, transport
+            )
             done += size
             context.advance(done)
 
     return work
 
 
-def _record_signal(database: StateDatabase, run_id: int, signal: SimilarSignal) -> None:
-    """A rodada guarda quantas fotos o índice tinha, ou por que o sinal faltou."""
+def _record_signal(
+    database: StateDatabase, run_id: int, signal: SimilarSignal, references: int | None
+) -> None:
+    """A rodada guarda quantas fotos serviam de referência a ela (na simulação, sem a metade
+    medida), ou por que o sinal faltou."""
     with database.session() as session:
         run = session.get(EvalRun, run_id)
         assert run is not None
-        run.index_photos = signal.photos
+        run.index_photos = references
         run.similar_note = signal.note
         session.commit()
 
@@ -421,13 +481,18 @@ def load_rows(session: Session, run_id: int) -> list[GroupRows]:
 def summarize(
     session: Session, run: EvalRun, *, inbox_photos: int | None = None, queued: bool = False
 ) -> RunReport:
-    rows = load_rows(session, run.id)
+    all_rows = load_rows(session, run.id)
+    # O relatório vale para os grupos da passada principal; a passada sem aprovações entra só na
+    # comparação da simulação.
+    rows = [row for row in all_rows if not row.group.baseline]
     report = compute_report(
         rows,
         branches=run.branches,
         embedding_model=run.embedding_model,
         inbox_photos=inbox_photos,
     )
+    if run.simulate_approvals:
+        report.simulation = _simulation(all_rows, run.branches)
     info = RunInfo(
         id=run.id,
         created_at=run.created_at,
@@ -442,11 +507,38 @@ def summarize(
         similar_photos=run.similar_photos,
         index_photos=run.index_photos,
         similar_note=run.similar_note,
+        simulate_approvals=run.simulate_approvals,
         status=_run_status(session, run.id, queued=queued),
-        processed=sum(1 for row in rows if row.group.status != "pending"),
-        total=len(rows),
+        processed=sum(1 for row in all_rows if row.group.status != "pending"),
+        total=len(all_rows),
         hits=report.levels.exact.hits,
         counted=report.levels.exact.total,
         ceiling_hits=report.ceiling.hits,
     )
     return RunReport(run=info, report=report)
+
+
+def _pair_key(row: GroupRows) -> int:
+    """A identidade de um grupo da amostra, igual nas duas passadas: a menor imagem dele."""
+    return min(item.digikam_image_id for item in row.items)
+
+
+def _simulation(rows: Sequence[GroupRows], branches: Sequence[str]) -> Simulation:
+    """A metade medida nas duas passadas, sobre os grupos que já têm as duas respostas."""
+    approved = [row for row in rows if row.group.status == "approved"]
+    measured = [row for row in rows if row.group.status != "approved" and not row.group.baseline]
+    baselines = {_pair_key(row): row for row in rows if row.group.baseline and row.items}
+    pairs = [
+        (row, baselines[_pair_key(row)])
+        for row in measured
+        if row.items and _pair_key(row) in baselines
+    ]
+    both_done = [(a, b) for a, b in pairs if a.group.status == "done" == b.group.status]
+    return Simulation(
+        approved_groups=len(approved),
+        approved_media=sum(len(row.items) for row in approved),
+        measured_groups=len(measured),
+        compared_groups=len(both_done),
+        without_approvals=compute_report([b for _, b in both_done], branches=branches).levels,
+        with_approvals=compute_report([a for a, _ in both_done], branches=branches).levels,
+    )

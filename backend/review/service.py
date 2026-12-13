@@ -2,9 +2,10 @@
 gravação dos sidecars lê."""
 
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Literal, Self, cast
+from typing import Literal, NamedTuple, Self, cast
 
 from pydantic import BaseModel, computed_field, model_validator
 from sqlalchemy import ColumnElement, Label, Select, and_, case, delete, func, select
@@ -16,6 +17,7 @@ from ..classification.group_call import KIND_COMPLEMENT, MAX_NEW_TAG_NAME_LENGTH
 from ..classification.models import ClassificationGroup, GroupMember, GroupOutcome
 from ..inventory.models import InventoryItem
 from ..mediafiles import MediaKind, relative_to_inbox
+from ..similarity import learning
 from ..state import StateDatabase
 from .models import PhotoReview
 
@@ -28,6 +30,8 @@ TagMode = Literal["replace", "add", "remove"]
 
 GROUP_KEY_PREFIX = "group:"
 PHOTOS_PAGE_SIZE = 60
+# Quantos ids uma cláusula `IN` leva por vez.
+ID_CHUNK = 500
 
 
 class ReviewError(Exception):
@@ -108,6 +112,8 @@ class ReviewSummary(BaseModel):
     edited: int
     approved: int
     rejected: int
+    # Os grupos ainda a revisar em que o modelo pede atenção.
+    attention_groups: int
 
 
 def summarize(session: Session) -> ReviewSummary:
@@ -120,6 +126,14 @@ def summarize(session: Session) -> ReviewSummary:
     )
     counts = {state: count for state, count in rows}
     answered = sum(counts.values())
+    attention_groups = (
+        session.scalar(
+            _reviewable(select(func.count(func.distinct(ClassificationGroup.id)))).where(
+                ClassificationGroup.attention.is_not(None), _filter_condition("pending")
+            )
+        )
+        or 0
+    )
     return ReviewSummary(
         eligible=eligible,
         waiting=eligible - answered,
@@ -128,6 +142,7 @@ def summarize(session: Session) -> ReviewSummary:
         edited=counts.get("edited", 0),
         approved=counts.get("approved", 0),
         rejected=counts.get("rejected", 0),
+        attention_groups=attention_groups,
     )
 
 
@@ -197,8 +212,11 @@ def _group_matches(group: ReviewGroup, review_filter: ReviewFilter) -> bool:
             return group.rejected > 0
 
 
-def list_groups(session: Session, review_filter: ReviewFilter) -> ReviewGroups:
-    """Os grupos na ordem do tempo, o sem data por último."""
+def list_groups(
+    session: Session, review_filter: ReviewFilter, *, attention_only: bool = False
+) -> ReviewGroups:
+    """Os grupos na ordem do tempo, o sem data por último; com `attention_only`, só os grupos em
+    que o modelo pede atenção."""
     rows = session.execute(
         _reviewable(
             select(
@@ -240,7 +258,9 @@ def list_groups(session: Session, review_filter: ReviewFilter) -> ReviewGroups:
             approved=approved,
             rejected=rejected,
         )
-        if _group_matches(review_group, review_filter):
+        if _group_matches(review_group, review_filter) and (
+            not attention_only or review_group.attention is not None
+        ):
             found.append(review_group)
     found.sort(key=lambda g: (g.starts_at is None, g.starts_at or datetime.min, g.id))
     return ReviewGroups(groups=found)
@@ -449,25 +469,69 @@ def _write(session: Session, photo: _Photo, state: PhotoState, tags: list[str]) 
     photo.state = state
 
 
+def sync_index(session: Session, item_ids: Sequence[int]) -> None:
+    """Deixa o índice de fotos parecidas como a revisão está: a foto aprovada entra com as tags
+    dela, e a que não está aprovada sai. Só o aprovado é referência."""
+    approved: dict[int, list[str]] = {}
+    for start in range(0, len(item_ids), ID_CHUNK):
+        rows = session.execute(
+            _reviewable(select(InventoryItem.id, PhotoReview.tags)).where(
+                InventoryItem.id.in_(item_ids[start : start + ID_CHUNK]),
+                _photo_state() == "approved",
+            )
+        )
+        approved.update({item_id: tags for item_id, tags in rows})
+    learning.learn(session, approved, set(item_ids) - set(approved))
+    session.commit()
+
+
+def sync_index_at(database: StateDatabase, path: str) -> None:
+    """A mídia que voltou para a entrada em `path` volta ao índice quando continua aprovada."""
+    with database.session() as session:
+        item_ids = list(session.scalars(select(InventoryItem.id).where(InventoryItem.path == path)))
+        sync_index(session, item_ids)
+
+
+class ApprovedMedia(NamedTuple):
+    """Uma foto aprovada: a data e as tags finais."""
+
+    taken_at: datetime | None
+    tags: tuple[str, ...]
+
+
+def approved_media(session: Session) -> list[ApprovedMedia]:
+    """As fotos aprovadas da entrada: o calendário as conta como as da Biblioteca."""
+    rows = session.execute(
+        _reviewable(select(InventoryItem.taken_at, PhotoReview.tags)).where(
+            _photo_state() == "approved"
+        )
+    )
+    return [ApprovedMedia(taken_at, tuple(tags)) for taken_at, tags in rows]
+
+
 def reject(session: Session, target: ReviewTarget) -> ReviewActionResult:
     changed = 0
-    for photo in _load_photos(session, target):
+    photos = _load_photos(session, target)
+    for photo in photos:
         if photo.state != "rejected":
             _write(session, photo, "rejected", photo.tags)
             changed += 1
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewActionResult(changed=changed, skipped=0)
 
 
 def revert(session: Session, target: ReviewTarget) -> ReviewActionResult:
     """A foto volta a "a revisar": a decisão sai e a sugestão do modelo vale de novo."""
     changed = 0
-    for photo in _load_photos(session, target):
+    photos = _load_photos(session, target)
+    for photo in photos:
         if photo.review is None:
             continue
         changed += photo.state != "to_review"
         session.delete(photo.review)
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewActionResult(changed=changed, skipped=0)
 
 
@@ -501,7 +565,8 @@ def change_tags(
     como estava. O resultado leva o rascunho de antes de cada foto que mudou."""
     changed = skipped = 0
     previous: list[ReviewPhotoDraft] = []
-    for photo in _load_photos(session, target):
+    photos = _load_photos(session, target)
+    for photo in photos:
         if photo.state == "rejected":
             skipped += 1
             continue
@@ -517,6 +582,7 @@ def change_tags(
             _write(session, photo, "edited", new_tags)
             changed += 1
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewTagsResult(changed=changed, skipped=skipped, previous=previous)
 
 
@@ -526,7 +592,8 @@ def restore_tags(session: Session, previous: list[ReviewPhotoDraft]) -> ReviewAc
     `skipped`."""
     drafts = {draft.item_id: draft for draft in previous}
     changed = 0
-    for photo in _load_photos(session, ReviewTarget(item_ids=list(drafts))):
+    photos = _load_photos(session, ReviewTarget(item_ids=list(drafts)))
+    for photo in photos:
         draft = drafts[photo.item_id]
         if photo.state != "edited" or photo.review is None:
             continue
@@ -536,6 +603,7 @@ def restore_tags(session: Session, previous: list[ReviewPhotoDraft]) -> ReviewAc
             _write(session, photo, draft.state, draft.tags)
         changed += 1
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewActionResult(changed=changed, skipped=len(drafts) - changed)
 
 
@@ -545,7 +613,8 @@ def swap_group_tag(session: Session, target: ReviewTarget, tag: str) -> ReviewTa
     muda. O resultado leva o rascunho de antes de cada foto que mudou."""
     changed = skipped = 0
     previous: list[ReviewPhotoDraft] = []
-    for photo in _load_photos(session, target):
+    photos = _load_photos(session, target)
+    for photo in photos:
         if photo.state == "rejected":
             skipped += 1
             continue
@@ -571,6 +640,7 @@ def swap_group_tag(session: Session, target: ReviewTarget, tag: str) -> ReviewTa
             _write(session, photo, "edited", new_tags)
             changed += 1
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewTagsResult(changed=changed, skipped=skipped, previous=previous)
 
 
@@ -641,6 +711,7 @@ def approve(
             _write(session, photo, "approved", tags)
             changed += 1
     session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
     return ReviewActionResult(changed=changed, skipped=skipped)
 
 

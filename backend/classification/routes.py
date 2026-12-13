@@ -119,10 +119,11 @@ def start_classification(
             choices=TagChoices(tag_paths, [tag.path for tag in library.branch_tags]),
             calendar_index=CalendarIndex.build(library.items, branch),
             usage={tag.path: tag.usage for tag in library.suggestible_tags},
+            events_branch=branch,
             options=CallOptions(),
         )
         similar = (
-            SimilarSource(embedder, library.items, set(tag_paths))
+            SimilarSource(embedder, library.items, set(tag_paths), library.excluded_tags)
             if config.classification.similar_photos
             else None
         )

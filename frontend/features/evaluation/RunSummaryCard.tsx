@@ -32,6 +32,7 @@ export function RunSummaryCard({ run }: { run: RunInfo }) {
             ? `calendário de eventos do ramo ${run.events_branch}`
             : 'sem o calendário de eventos'}{' '}
           · {run.similar_photos ? 'com fotos parecidas' : 'sem fotos parecidas'}
+          {run.simulate_approvals && ' · com aprovações simuladas'}
         </p>
         <p className="text-muted-foreground">
           Servidor {run.base_url} · lado maior {formatNumber(run.max_side)} px · amostra pedida de{' '}

@@ -89,6 +89,12 @@ class DigikamLibrary:
     items: tuple[MediaItem, ...]
     warnings: tuple[str, ...]
 
+    @property
+    def excluded_tags(self) -> frozenset[str]:
+        """As tags da árvore que o modelo não sugere: as que a árvore tem e as sugeríveis não."""
+        suggestible = {tag.path for tag in self.suggestible_tags}
+        return frozenset(tag.path for tag in self.tags if tag.path not in suggestible)
+
 
 def snapshot_path() -> Path:
     return state_dir() / SNAPSHOT_NAME

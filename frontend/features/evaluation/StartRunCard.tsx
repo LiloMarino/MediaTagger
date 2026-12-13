@@ -44,6 +44,7 @@ export function StartRunCard({ job }: StartRunCardProps) {
   const [sampleSize, setSampleSize] = useState(DEFAULT_SAMPLE_SIZE)
   const [mosaicSize, setMosaicSize] = useState<StartRunRequest['mosaic_size']>(9)
   const [useCalendar, setUseCalendar] = useState(true)
+  const [simulateApprovals, setSimulateApprovals] = useState(false)
   const start = useStartRun()
 
   const size = Number(sampleSize)
@@ -116,6 +117,23 @@ export function StartRunCard({ job }: StartRunCardProps) {
               </FieldDescription>
             </div>
           </Field>
+          <Field orientation="horizontal" className="max-w-md">
+            <Checkbox
+              id="simulate-approvals"
+              checked={simulateApprovals}
+              onCheckedChange={(checked) => setSimulateApprovals(checked)}
+            />
+            <div className="flex flex-col gap-1">
+              <FieldLabel htmlFor="simulate-approvals">Simular aprovações</FieldLabel>
+              <FieldDescription>
+                A primeira metade dos grupos, em ordem de tempo, entra como aprovada, com as tags
+                verdadeiras, e a outra metade é medida duas vezes: sem nenhuma foto da amostra no
+                índice de fotos parecidas e no calendário, e com só a metade aprovada. A diferença é
+                o ganho de ter revisado a primeira metade. Custa perto de uma rodada normal. Uma
+                foto aprovada a até 2 dias do grupo medido continua fora do voto dele.
+              </FieldDescription>
+            </div>
+          </Field>
           <div className="flex flex-col items-start gap-2">
             <Button
               disabled={!validSize || start.isPending}
@@ -124,6 +142,7 @@ export function StartRunCard({ job }: StartRunCardProps) {
                   sample_size: size,
                   mosaic_size: mosaicSize,
                   use_calendar: useCalendar,
+                  simulate_approvals: simulateApprovals,
                 })
               }
             >

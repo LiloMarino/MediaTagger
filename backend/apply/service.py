@@ -20,6 +20,7 @@ from ..journal import SIDECAR_SUFFIX, Journal, JournalOperation, JournalRun, cop
 from ..mediafiles import relative_to_inbox
 from ..moves import Collision, collision_of, sha256_of
 from ..review.service import review_outcome
+from ..similarity.learning import follow_move, forget
 from ..state import StateDatabase
 from ..trash.service import send_to_trash, trash_destination
 from ..xmp import (
@@ -421,13 +422,21 @@ def make_apply_work(
                 "Fica na entrada: já existe um arquivo com esse nome e outro conteúdo.",
             )
             return
+        to_trash = destination == trash
         if collision == "same_content" and destination != trash:
             # A mesma mídia já está na Biblioteca: esta cópia sai do fluxo, para a lixeira.
             result = send_to_trash(journal, run_id, path, planned.relative)
+            to_trash = True
         else:
             result = journal.move_with_sidecar(run_id, path, destination)
         if result.status == "done":
             mark_moved(database, planned.item_id)
+            # A mídia aprovada que entra na Biblioteca leva a linha do índice com ela; a que vai
+            # para a lixeira sai do índice.
+            if to_trash:
+                forget(database, planned.item_id)
+            else:
+                follow_move(database, planned.item_id, destination)
 
     def work(context: JobContext) -> None:
         try:

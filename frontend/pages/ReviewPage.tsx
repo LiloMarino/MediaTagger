@@ -21,17 +21,25 @@ import { formatCount, formatProportion } from '@/shared/lib/format'
 // Os grupos vêm todos de uma vez, sem as mídias; a tela mostra uma página deles e abre mais a pedido.
 const GROUPS_PER_PAGE = 25
 
-const FILTERS: { value: ReviewFilter; label: string; empty: string }[] = [
+// A aba "Precisa de atenção" é o recorte "a revisar" só com os grupos marcados pela classificação.
+type ReviewTab = 'pending' | 'attention' | 'approved' | 'rejected'
+
+const TABS: { value: ReviewTab; label: string; empty: string }[] = [
   { value: 'pending', label: 'A revisar', empty: 'Nada a revisar agora.' },
+  { value: 'attention', label: 'Precisa de atenção', empty: 'Nenhum grupo pede atenção agora.' },
   { value: 'approved', label: 'Aprovadas', empty: 'Nenhuma foto aprovada ainda.' },
   { value: 'rejected', label: 'Rejeitadas', empty: 'Nenhuma foto rejeitada.' },
 ]
 
+const ATTENTION_NOTE =
+  'Grupos em que o modelo tem pouca confiança ou em que as fotos parecidas do acervo apontam para outra tag. O número entre parênteses conta grupos, não fotos.'
+
 export function ReviewPage() {
-  const [filter, setFilter] = useState<ReviewFilter>('pending')
+  const [tab, setTab] = useState<ReviewTab>('pending')
   const [visibleGroups, setVisibleGroups] = useState(GROUPS_PER_PAGE)
   const { data: summary, error: summaryError } = useReviewSummary()
-  const { data: groups, error: groupsError } = useReviewGroups(filter)
+  const filter: ReviewFilter = tab === 'attention' ? 'pending' : tab
+  const { data: groups, error: groupsError } = useReviewGroups(filter, tab === 'attention')
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,22 +125,25 @@ export function ReviewPage() {
 
       {/* Filtro */}
       <Tabs
-        value={filter}
+        value={tab}
         onValueChange={(value: string) => {
-          const chosen = FILTERS.find((option) => option.value === value)
+          const chosen = TABS.find((option) => option.value === value)
           if (!chosen) return
-          setFilter(chosen.value)
+          setTab(chosen.value)
           setVisibleGroups(GROUPS_PER_PAGE)
         }}
       >
         <TabsList aria-label="Filtro da revisão">
-          {FILTERS.map((option) => (
+          {TABS.map((option) => (
             <TabsTrigger key={option.value} value={option.value}>
-              {option.label}
+              {option.value === 'attention' && summary
+                ? `${option.label} (${summary.attention_groups})`
+                : option.label}
             </TabsTrigger>
           ))}
         </TabsList>
       </Tabs>
+      {tab === 'attention' && <p className="text-sm text-muted-foreground">{ATTENTION_NOTE}</p>}
 
       {/* Grupos */}
       {groupsError && (
@@ -144,12 +155,12 @@ export function ReviewPage() {
       {!groups && !groupsError && <Skeleton className="h-40 w-full" />}
       {groups && groups.groups.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          {FILTERS.find((option) => option.value === filter)?.empty}
+          {TABS.find((option) => option.value === tab)?.empty}
         </p>
       )}
       {groups?.groups.slice(0, visibleGroups).map((group, index) => (
         <ReviewGroupCard
-          key={`${filter}:${group.key}`}
+          key={`${tab}:${group.key}`}
           group={group}
           filter={filter}
           defaultOpen={index === 0}

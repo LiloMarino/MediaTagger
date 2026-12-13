@@ -76,10 +76,13 @@ def get_review_summary(database: Database) -> ReviewSummary:
 
 
 @router.get("/groups")
-def list_review_groups(database: Database, filter: ReviewFilter = "pending") -> ReviewGroups:
-    """Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página."""
+def list_review_groups(
+    database: Database, filter: ReviewFilter = "pending", attention_only: bool = False
+) -> ReviewGroups:
+    """Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página. Com
+    `attention_only`, só os grupos em que o modelo pede atenção."""
     with database.session() as session:
-        return service.list_groups(session, filter)
+        return service.list_groups(session, filter, attention_only=attention_only)
 
 
 @router.get("/photos")

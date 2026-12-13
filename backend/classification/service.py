@@ -20,12 +20,14 @@ from ..inventory.video import middle_frame, spread_frames
 from ..jobs import Job, JobContext, JobInfo, Work, info_of
 from ..media import MediaError
 from ..mediafiles import relative_to_inbox
+from ..review.service import approved_media, sync_index
 from ..similarity.embedder import EmbedderLoader
 from ..similarity.index import Votes
+from ..similarity.learning import ItemEmbedding, save_item_vectors
 from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
-from .calendar import CalendarIndex
+from .calendar import CalendarEntry, CalendarIndex
 from .evidence import Candidate, build_candidates, file_origin, query_vectors
 from .group_call import (
     DEFAULT_OPTIONS,
@@ -246,8 +248,9 @@ def drop_failures(session: Session) -> None:
 
 @dataclass(frozen=True)
 class BatchSettings:
-    """O que cada chamada ao modelo usa; a lista de tags, o calendário e a frequência das tags no
-    acervo são lidos uma vez por lote."""
+    """O que cada chamada ao modelo usa; a lista de tags, o calendário da Biblioteca e a frequência
+    das tags no acervo são lidos uma vez por lote. As fotos aprovadas na Revisão, que também são
+    referência, são lidas a cada grupo."""
 
     base_url: str
     model: str
@@ -256,6 +259,8 @@ class BatchSettings:
     choices: TagChoices
     calendar_index: CalendarIndex
     usage: Mapping[str, int]
+    # O ramo de eventos do calendário; o das fotos aprovadas segue o mesmo da Biblioteca.
+    events_branch: str | None = None
     options: CallOptions = DEFAULT_OPTIONS
 
 
@@ -344,6 +349,8 @@ def _classify_group(
                 InventoryItem.path,
                 InventoryItem.kind,
                 InventoryItem.duration_seconds,
+                InventoryItem.size,
+                InventoryItem.mtime_ns,
             )
             .join(GroupMember, GroupMember.item_id == InventoryItem.id)
             .where(GroupMember.group_id == queued.id)
@@ -360,17 +367,28 @@ def _classify_group(
         if single_video
         else [_cell_source(row.path, row.kind, row.duration_seconds) for row in rows]
     )
-    # Os candidatos saem sem o modelo de visão: o voto das fotos parecidas, o calendário e a
-    # frequência das tags no acervo.
-    calendar = (
-        settings.calendar_index.for_span(starts_at, ends_at)
-        if settings.options.use_calendar
-        else []
-    )
+    # Os candidatos saem sem o modelo de visão: o voto das fotos parecidas (o índice de agora, com
+    # o que a Revisão aprovou até este grupo), o calendário e a frequência das tags no acervo.
+    calendar: list[CalendarEntry] = []
+    if settings.options.use_calendar:
+        with database.session() as session:
+            approved = CalendarIndex.build(approved_media(session), settings.events_branch)
+        calendar = settings.calendar_index.for_span(starts_at, ends_at, also=approved)
     votes = Votes()
-    if signal.embedder is not None and signal.index is not None:
+    embeddings: list[ItemEmbedding] = []
+    index = signal.current_index()
+    if signal.embedder is not None and index is not None:
         queries = query_vectors(signal.embedder, sources, single_video=single_video)
-        votes = signal.index.vote(queries)
+        votes = index.vote([vector for _, vector in queries])
+        # Os quadros do vídeo sozinho não são mídias do grupo: só a foto guarda o vetor dela.
+        if not single_video:
+            embeddings = [
+                ItemEmbedding(
+                    rows[position].id, rows[position].size, rows[position].mtime_ns, vector
+                )
+                for position, vector in queries
+                if rows[position].kind == "photo"
+            ]
     candidates = build_candidates(votes, calendar, settings.usage)
     result = ask_group(
         GroupRequest(
@@ -394,7 +412,11 @@ def _classify_group(
     # em curso.
     with database.session() as session:
         _store_answer(session, queued.id, item_ids, result, settings, candidates)
+        if signal.embedder is not None:
+            save_item_vectors(session, signal.embedder.model_name, embeddings)
         session.commit()
+        # A resposta nova pode ter vencido uma aprovação antiga das mesmas mídias.
+        sync_index(session, item_ids)
     return failure
 
 
@@ -406,6 +428,8 @@ class SimilarSource:
     loader: EmbedderLoader
     items: Sequence[MediaItem]
     suggestible: Collection[str]
+    # As tags da árvore que o modelo não sugere: o índice as grava para a Revisão deixá-las fora.
+    excluded: Collection[str] = ()
 
 
 PHASE_CLASSIFY = "Classificando os grupos"
@@ -428,7 +452,12 @@ def make_work(
         signal = SimilarSignal()
         if similar is not None:
             signal = prepare_signal(
-                context, database, similar.loader, similar.items, similar.suggestible
+                context,
+                database,
+                similar.loader,
+                similar.items,
+                similar.suggestible,
+                similar.excluded,
             )
             if signal.stopped:
                 return

@@ -87,6 +87,7 @@ def upgrade() -> None:
         sa.Column("similar_photos", sa.Boolean(), nullable=False),
         sa.Column("index_photos", sa.Integer(), nullable=True),
         sa.Column("similar_note", sa.String(), nullable=True),
+        sa.Column("simulate_approvals", sa.Boolean(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_eval_run")),
     )
     op.create_table(
@@ -124,6 +125,9 @@ def upgrade() -> None:
         sa.Column("vector", sa.LargeBinary(), nullable=False),
         sa.Column("tags", sa.JSON(), nullable=False),
         sa.Column("taken_at", sa.DateTime(), nullable=True),
+        sa.Column("origin", sa.String(), nullable=False),
+        sa.Column("item_id", sa.Integer(), nullable=True),
+        sa.Column("revision", sa.BigInteger(), nullable=False),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_photo_vector")),
         sa.UniqueConstraint("path", name=op.f("uq_photo_vector_path")),
     )
@@ -234,6 +238,7 @@ def upgrade() -> None:
         sa.Column("ends_at", sa.DateTime(), nullable=True),
         sa.Column("calendar", sa.JSON(), nullable=False),
         sa.Column("status", sa.String(), nullable=False),
+        sa.Column("baseline", sa.Boolean(), nullable=False),
         sa.Column("group_tag", sa.String(), nullable=True),
         sa.Column("new_tag", sa.JSON(), nullable=True),
         sa.Column("description", sa.String(), nullable=True),
@@ -313,6 +318,25 @@ def upgrade() -> None:
         sa.UniqueConstraint("item_id", name=op.f("uq_photo_review_item_id")),
     )
     op.create_table(
+        "item_vector",
+        sa.Column("id", sa.Integer(), nullable=False),
+        sa.Column("item_id", sa.Integer(), nullable=False),
+        sa.Column("size", sa.BigInteger(), nullable=False),
+        sa.Column("mtime_ns", sa.BigInteger(), nullable=False),
+        sa.Column("model", sa.String(), nullable=False),
+        sa.Column("vector", sa.LargeBinary(), nullable=False),
+        sa.ForeignKeyConstraint(
+            ["item_id"], ["inventory_item.id"], name=op.f("fk_item_vector_item_id_inventory_item")
+        ),
+        sa.PrimaryKeyConstraint("id", name=op.f("pk_item_vector")),
+        sa.UniqueConstraint("item_id", name=op.f("uq_item_vector_item_id")),
+    )
+    op.create_table(
+        "excluded_tag",
+        sa.Column("tag", sa.String(), nullable=False),
+        sa.PrimaryKeyConstraint("tag", name=op.f("pk_excluded_tag")),
+    )
+    op.create_table(
         "eval_item",
         sa.Column("id", sa.Integer(), nullable=False),
         sa.Column("group_id", sa.Integer(), nullable=False),
@@ -334,6 +358,8 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index(op.f("ix_eval_item_group_id"), table_name="eval_item")
     op.drop_table("eval_item")
+    op.drop_table("excluded_tag")
+    op.drop_table("item_vector")
     op.drop_table("photo_review")
     op.drop_table("kept_duplicate")
     op.drop_index(op.f("ix_journal_operation_run_id"), table_name="journal_operation")

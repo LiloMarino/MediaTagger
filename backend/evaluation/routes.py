@@ -51,6 +51,9 @@ class StartRunRequest(BaseModel):
     # Os parâmetros da chamada que esta rodada mede: mídias por mosaico e calendário no pedido.
     mosaic_size: Literal[1, 4, 9] = 9
     use_calendar: bool = True
+    # A primeira metade dos grupos (em ordem de tempo) entra como aprovada, com as tags verdadeiras,
+    # e só a outra metade é medida.
+    simulate_approvals: bool = False
 
 
 def _run_info(database: StateDatabase, jobs: JobRunner, run_id: int) -> RunInfo:
@@ -82,6 +85,7 @@ def start_evaluation_run(
                 body.sample_size,
                 model=model.name,
                 options=CallOptions(body.mosaic_size, body.use_calendar),
+                simulate_approvals=body.simulate_approvals,
             )
         except NoCandidatesError as error:
             raise HTTPException(status_code=400, detail=str(error)) from error

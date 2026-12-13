@@ -495,7 +495,8 @@ export interface paths {
         };
         /**
          * List Review Groups
-         * @description Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página.
+         * @description Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página. Com
+         *     `attention_only`, só os grupos em que o modelo pede atenção.
          */
         get: operations["list_review_groups"];
         put?: never;
@@ -2303,6 +2304,7 @@ export interface components {
             timing: components["schemas"]["Timing"];
             /** Pending */
             pending: number;
+            simulation?: components["schemas"]["Simulation"] | null;
         };
         /** ResolvedModel */
         ResolvedModel: {
@@ -2491,6 +2493,8 @@ export interface components {
             approved: number;
             /** Rejected */
             rejected: number;
+            /** Attention Groups */
+            attention_groups: number;
         };
         /** ReviewTagsResult */
         ReviewTagsResult: {
@@ -2551,6 +2555,8 @@ export interface components {
             index_photos: number | null;
             /** Similar Note */
             similar_note: string | null;
+            /** Simulate Approvals */
+            simulate_approvals: boolean;
             /**
              * Status
              * @enum {string}
@@ -2630,6 +2636,24 @@ export interface components {
             /** Is New */
             is_new: boolean;
         };
+        /**
+         * Simulation
+         * @description A simulação de aprovações: a primeira metade dos grupos, em ordem de tempo, entrou como
+         *     aprovada com as tags verdadeiras, e a outra metade foi medida duas vezes na mesma rodada. O
+         *     relatório inteiro vale para a passada com as aprovações.
+         */
+        Simulation: {
+            /** Approved Groups */
+            approved_groups: number;
+            /** Approved Media */
+            approved_media: number;
+            /** Measured Groups */
+            measured_groups: number;
+            /** Compared Groups */
+            compared_groups: number;
+            without_approvals: components["schemas"]["Levels"];
+            with_approvals: components["schemas"]["Levels"];
+        };
         /** StartClassificationRequest */
         StartClassificationRequest: {
             /** Max Items */
@@ -2660,6 +2684,11 @@ export interface components {
              * @default true
              */
             use_calendar: boolean;
+            /**
+             * Simulate Approvals
+             * @default false
+             */
+            simulate_approvals: boolean;
         };
         /** SwapGroupTagRequest */
         SwapGroupTagRequest: {
@@ -3488,6 +3517,7 @@ export interface operations {
         parameters: {
             query?: {
                 filter?: "pending" | "approved" | "rejected";
+                attention_only?: boolean;
             };
             header?: never;
             path?: never;

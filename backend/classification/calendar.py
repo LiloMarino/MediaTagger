@@ -1,14 +1,13 @@
-"""O calendário de um grupo: as tags de evento que a Biblioteca deu a mídias perto do mesmo dia do
-ano, em outros anos."""
+"""O calendário de um grupo: as tags de evento que a Biblioteca, e as mídias aprovadas na Revisão,
+deram a mídias perto do mesmo dia do ano, em outros anos."""
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from typing import Protocol
 
 from pydantic import BaseModel
-
-from ..digikam.db import MediaItem
 
 # Quantos dias para cada lado do dia do grupo a janela alcança.
 CALENDAR_WINDOW_DAYS = 7
@@ -35,14 +34,24 @@ def day_of_year(day: date) -> int:
     return day.replace(year=_REFERENCE_YEAR).timetuple().tm_yday
 
 
+class DatedTags(Protocol):
+    """Uma mídia com a data e as tags: a da Biblioteca ou a aprovada na Revisão."""
+
+    @property
+    def taken_at(self) -> datetime | None: ...
+
+    @property
+    def tags(self) -> Collection[str]: ...
+
+
 @dataclass(frozen=True)
 class CalendarIndex:
-    """As mídias da Biblioteca com tag do ramo de eventos, separadas por dia do ano."""
+    """As mídias com tag do ramo de eventos, separadas por dia do ano."""
 
     by_day: dict[int, list[tuple[int, str]]]
 
     @classmethod
-    def build(cls, items: Iterable[MediaItem], branch: str | None) -> "CalendarIndex":
+    def build(cls, items: Iterable[DatedTags], branch: str | None) -> "CalendarIndex":
         """Cada mídia com data entra uma vez por tag que ela tem abaixo de `branch`; sem ramo, o
         índice fica vazio."""
         by_day: dict[int, list[tuple[int, str]]] = defaultdict(list)
@@ -56,11 +65,19 @@ class CalendarIndex:
                         by_day[day_of_year(item.taken_at.date())].append((item.taken_at.year, tag))
         return cls(dict(by_day))
 
-    def for_span(self, starts_at: datetime | None, ends_at: datetime | None) -> list[CalendarEntry]:
+    def for_span(
+        self,
+        starts_at: datetime | None,
+        ends_at: datetime | None,
+        *,
+        also: "CalendarIndex | None" = None,
+    ) -> list[CalendarEntry]:
         """As tags dadas a mídias a até 7 dias de algum dia entre `starts_at` e `ends_at`, em anos
         fora dos que o grupo cobre: o grupo da própria Biblioteca nunca entra no calendário dele.
-        As mais numerosas primeiro, no máximo 5."""
-        if starts_at is None or ends_at is None or not self.by_day:
+        As mídias de `also` contam como as deste calendário. As mais numerosas primeiro, no
+        máximo 5."""
+        indexes = [index for index in (self, also) if index is not None and index.by_day]
+        if starts_at is None or ends_at is None or not indexes:
             return []
         group_years = set(range(starts_at.year, ends_at.year + 1))
         span_days = min((ends_at.date() - starts_at.date()).days, DAYS_IN_YEAR)
@@ -72,9 +89,10 @@ class CalendarIndex:
 
         years_by_tag: dict[str, list[int]] = defaultdict(list)
         for day in window:
-            for year, tag in self.by_day.get(day, ()):
-                if year not in group_years:
-                    years_by_tag[tag].append(year)
+            for index in indexes:
+                for year, tag in index.by_day.get(day, ()):
+                    if year not in group_years:
+                        years_by_tag[tag].append(year)
         entries = [
             CalendarEntry(tag=tag, media=len(years), years=sorted(set(years)))
             for tag, years in years_by_tag.items()

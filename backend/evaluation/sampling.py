@@ -31,6 +31,17 @@ def draw_groups(groups: Sequence[LibraryGroup], size: int, seed: int) -> list[Li
     return random.Random(seed).sample(ordered, min(size, len(ordered)))
 
 
+def approved_positions(starts: Sequence[datetime | None]) -> set[int]:
+    """As posições da metade que a simulação de aprovações dá como revisada: a primeira metade dos
+    grupos em ordem de tempo, o sem data por último. A mesma amostra dá sempre as mesmas
+    posições, e as posições seguem a ordem do sorteio."""
+    order = sorted(
+        range(len(starts)),
+        key=lambda position: (starts[position] is None, starts[position] or datetime.min, position),
+    )
+    return set(order[: len(starts) // 2])
+
+
 def index_tag_moments(items: Iterable[MediaItem], tags: Set[str]) -> TagMoments:
     """As mídias de cada uma das `tags`, com o momento delas."""
     moments: TagMoments = defaultdict(list)

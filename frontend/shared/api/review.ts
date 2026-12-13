@@ -26,10 +26,12 @@ export function useReviewSummary() {
   })
 }
 
-export function useReviewGroups(filter: ReviewFilter) {
+// Com `attentionOnly`, só os grupos que a classificação marcou como "precisa de atenção".
+export function useReviewGroups(filter: ReviewFilter, attentionOnly: boolean) {
   return useQuery({
-    queryKey: ['review', 'groups', filter],
-    queryFn: () => apiFetch<ReviewGroups>(`/review/groups?filter=${filter}`),
+    queryKey: ['review', 'groups', filter, attentionOnly],
+    queryFn: () =>
+      apiFetch<ReviewGroups>(`/review/groups?filter=${filter}&attention_only=${attentionOnly}`),
   })
 }
 

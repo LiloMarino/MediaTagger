@@ -48,24 +48,23 @@ class Candidate(BaseModel):
 
 def query_vectors(
     embedder: ImageEmbedder, sources: Sequence[CellSource], *, single_video: bool
-) -> list[np.ndarray]:
-    """Os vetores que representam o grupo na busca: o quadro do meio do vídeo sozinho, ou até
-    `QUERY_LIMIT` mídias espaçadas pelo grupo. A mídia que não abre fica de fora, e o modelo de
-    embedding que falha encerra a lista."""
+) -> list[tuple[int, np.ndarray]]:
+    """Os vetores que representam o grupo na busca, cada um com a posição da mídia em `sources`:
+    o quadro do meio do vídeo sozinho, ou até `QUERY_LIMIT` mídias espaçadas pelo grupo. A mídia
+    que não abre fica de fora, e o modelo de embedding que falha encerra a lista."""
     if single_video:
-        chosen = [sources[len(sources) // 2]]
+        chosen = [len(sources) // 2]
     elif len(sources) <= QUERY_LIMIT:
-        chosen = list(sources)
+        chosen = list(range(len(sources)))
     else:
-        chosen = [
-            sources[position * len(sources) // QUERY_LIMIT] for position in range(QUERY_LIMIT)
-        ]
-    vectors: list[np.ndarray] = []
-    for source in chosen:
+        chosen = [position * len(sources) // QUERY_LIMIT for position in range(QUERY_LIMIT)]
+    vectors: list[tuple[int, np.ndarray]] = []
+    for position in chosen:
+        source = sources[position]
         if source is None:
             continue
         try:
-            vectors.append(embedder.embed(source))
+            vectors.append((position, embedder.embed(source)))
         except MediaError:
             continue
         except EmbeddingError:

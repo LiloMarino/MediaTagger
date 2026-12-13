@@ -15,7 +15,7 @@ from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal, UndoStep, make_undo_work
 from ..media import MediaError
 from ..mediafiles import media_kind
-from ..review.service import revert_rejected_at
+from ..review.service import revert_rejected_at, sync_index_at
 from ..state import StateDatabase
 from .service import (
     EmptyPreview,
@@ -107,10 +107,11 @@ def get_trash_thumbnail(operation_id: int, database: Database) -> FileResponse:
 
 
 def back_to_flow(database: StateDatabase, path: str) -> None:
-    """A mídia restaurada pela Lixeira volta ao fluxo: presente no inventário e, se tinha sido
-    rejeitada, a revisar."""
+    """A mídia restaurada pela Lixeira volta ao fluxo: presente no inventário, a revisar se tinha
+    sido rejeitada e, se continua aprovada, de volta ao índice de fotos parecidas."""
     mark_present(database, path)
     revert_rejected_at(database, path)
+    sync_index_at(database, path)
 
 
 @router.post("/restore/preview")

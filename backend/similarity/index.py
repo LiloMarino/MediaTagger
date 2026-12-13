@@ -1,22 +1,28 @@
 """O índice de fotos parecidas (D13): os vetores da Biblioteca com tag sugerível, atualizados de
-forma incremental, e a busca dos vizinhos mais próximos por força bruta em numpy."""
+forma incremental, os das fotos aprovadas na Revisão, e a busca dos vizinhos mais próximos por
+força bruta em numpy."""
 
 from collections import Counter, defaultdict
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import numpy as np
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
 
 from ..digikam.db import MediaItem
 from ..jobs import JobContext
 from ..media import MediaError
 from ..state import StateDatabase
 from .embedder import EmbeddingError, ImageEmbedder
-from .models import PhotoVector
+from .models import ExcludedTag, PhotoVector, VectorOrigin
 
 PHASE_INDEX = "Indexando as fotos do acervo"
+
+ORIGIN_LIBRARY: VectorOrigin = "library"
+ORIGIN_REVIEW: VectorOrigin = "review"
 
 # Quantas vizinhas de cada foto votam.
 SIMILAR_NEIGHBORS = 10
@@ -57,8 +63,33 @@ def _chunks(values: list[int]) -> list[list[int]]:
     return [values[start : start + CHUNK] for start in range(0, len(values), CHUNK)]
 
 
+def _become_library(row: PhotoVector) -> None:
+    """A linha passa a ser da Biblioteca: o digiKam já lista a foto."""
+    row.origin = ORIGIN_LIBRARY
+    row.item_id = None
+
+
+def _library_rows(rows: dict[str, PhotoVector]) -> int:
+    return sum(1 for row in rows.values() if row.origin == ORIGIN_LIBRARY)
+
+
 def _tags_of(item: MediaItem, suggestible: Collection[str]) -> list[str]:
     return sorted({tag for tag in item.tags if tag in suggestible})
+
+
+def save_excluded_tags(session: Session, excluded: Collection[str]) -> None:
+    """Deixa gravado o conjunto de tags que o modelo não sugere, no lugar do que havia."""
+    wanted = set(excluded)
+    stored = set(session.scalars(select(ExcludedTag.tag)))
+    if stored - wanted:
+        session.execute(delete(ExcludedTag).where(ExcludedTag.tag.in_(stored - wanted)))
+    session.add_all(ExcludedTag(tag=tag) for tag in wanted - stored)
+
+
+def excluded_tags(session: Session) -> set[str]:
+    """As tags que o modelo não sugere, como a última atualização do índice as gravou; vazio
+    enquanto nenhum índice foi montado."""
+    return set(session.scalars(select(ExcludedTag.tag)))
 
 
 def update_index(
@@ -67,15 +98,26 @@ def update_index(
     embedder: ImageEmbedder,
     photos: Sequence[MediaItem],
     suggestible: Collection[str],
+    excluded: Collection[str] = (),
 ) -> IndexUpdate:
     """Deixa no índice as `photos` de agora: a foto nova ou mudada (caminho, tamanho ou mtime) é
     recalculada, a que saiu do acervo sai do índice, e as tags e a data de todas seguem as do
-    digiKam. A foto que não abre fica de fora. `EmbeddingError` quando o modelo falha."""
+    digiKam. A foto que não abre fica de fora. `EmbeddingError` quando o modelo falha.
+
+    A linha `review` (foto aprovada na Revisão) é de outro dono: só sai quando o arquivo some, e
+    vira linha da Biblioteca, com o vetor que já tem, quando o digiKam passa a listar o mesmo
+    caminho. As tags `excluded` (as da árvore que o modelo não sugere) ficam gravadas no estado:
+    é o que a Revisão consulta para não levar pessoa nem ramo interno ao índice."""
     wanted = {str(item.path): item for item in photos}
     to_compute: list[tuple[MediaItem, int, int]] = []
     with database.session() as session:
+        save_excluded_tags(session, excluded)
         rows = {row.path: row for row in session.scalars(select(PhotoVector))}
-        gone = [row.id for path, row in rows.items() if path not in wanted]
+        gone = [
+            row.id
+            for path, row in rows.items()
+            if path not in wanted and (row.origin == ORIGIN_LIBRARY or not Path(path).is_file())
+        ]
         for chunk in _chunks(gone):
             session.execute(delete(PhotoVector).where(PhotoVector.id.in_(chunk)))
         skipped = 0
@@ -94,6 +136,7 @@ def update_index(
             ):
                 row.tags = _tags_of(item, suggestible)
                 row.taken_at = item.taken_at
+                _become_library(row)
             else:
                 to_compute.append((item, stat.st_size, stat.st_mtime_ns))
         session.commit()
@@ -106,7 +149,7 @@ def update_index(
         for position, (item, size, mtime_ns) in enumerate(to_compute, start=1):
             if context.stop_requested:
                 session.commit()
-                return IndexUpdate(len(rows) - skipped, computed, skipped, stopped=True)
+                return IndexUpdate(_library_rows(rows) - skipped, computed, skipped, stopped=True)
             try:
                 vector = embedder.embed(item.path)
             except MediaError:
@@ -126,6 +169,7 @@ def update_index(
             row.vector = np.asarray(vector, dtype=np.float32).tobytes()
             row.tags = _tags_of(item, suggestible)
             row.taken_at = item.taken_at
+            _become_library(row)
             computed += 1
             if position % COMMIT_EVERY == 0:
                 session.commit()
@@ -244,3 +288,15 @@ def load_index(database: StateDatabase, model_name: str) -> SimilarIndex:
             else np.zeros((0, 0), dtype=np.float32)
         )
     return SimilarIndex(paths, vectors, tags, taken)
+
+
+def index_marker(database: StateDatabase, model_name: str) -> tuple[int, int]:
+    """A marca barata do índice gravado: quantas linhas ele tem e o maior contador de mudanças.
+    Uma aprovação ou uma retirada muda a marca; a cópia em memória com outra marca está velha."""
+    with database.session() as session:
+        count, revision = session.execute(
+            select(func.count(), func.coalesce(func.max(PhotoVector.revision), 0)).where(
+                PhotoVector.model == model_name
+            )
+        ).one()
+    return count, revision
