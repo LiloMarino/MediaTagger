@@ -27,7 +27,6 @@
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
-| [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🔍 |
@@ -36,7 +35,7 @@
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (47 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (48 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -83,6 +82,7 @@
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | — | — | ✅ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 | — | — | — | ✅ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | — | — | ✅ |
+| [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | — | — | ✅ |
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | ✅ |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
@@ -99,7 +99,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -169,7 +168,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 7/8 concluídos
+> **Progresso:** 8/8 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -180,7 +179,7 @@
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | — | ✅ Concluído |
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | — | ✅ Concluído |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | — | ✅ Concluído |
-| 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
+| 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ✅ Concluído |
 
 ### M4 — HD
 
@@ -217,16 +216,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f39"></a>
-**F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
 
 ---
 
@@ -329,6 +324,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F36** | Correção | Correções da Revisão | N1 | — | M2 |
 | **F37** | Performance | Executável mais leve | N1 | — | M3 |
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 |
+| **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 |
 | **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 |
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 |
@@ -532,6 +528,21 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 Decidido em 2026-12-12: o banco de quem testou o retrabalho não é migrado. Quem usa recomeça do zero, apagando a pasta de estado e a configuração, e refaz a Entrada; o assistente de primeiro uso (F30) monta a configuração de novo. Por isso não há adoção da cabeça antiga: um banco com uma revision que o app não conhece é recusado na abertura, com uma mensagem que diz que ele é de uma versão de teste e mostra o caminho da pasta de estado, sem apagar nada sozinho, porque a lixeira e o diário moram ali.
 
 O que não muda por fora: o esquema e o comportamento. Conferência: um teste compara o esquema criado pela migração nova com o criado pela sequência antiga (tabelas, colunas, tipos, índices e chaves, pelo `inspect` do SQLAlchemy), e outro confere a recusa do banco com revision desconhecida. Gatilho: depois do executável mais leve (F37), com o esquema da versão fechado.
+
+<a id="f39"></a>
+**F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` numa pasta temporária; 205 mídias (200 fotos e 5 vídeos) copiadas da pasta de entrada para uma entrada temporária; uma Biblioteca temporária como destino; o banco do digiKam lido por snapshot; o modelo de visão e o de embedding de texto carregados no LM Studio. O fluxo foi conduzido pela API, lendo só tags, números e relatórios.
+
+Resultado (13/12/2026): todos os passos terminaram sem erro, sem nenhuma resposta 5xx e com o log do executável vazio.
+
+- **Entrada:** 205 mídias, 0 falhas, em 214 s, quase tudo o hash da Biblioteca de comparação (1224 arquivos).
+- **Duplicatas:** 164 grupos (161 exatos contra a Biblioteca, 3 perceptuais), as cópias movidas para a lixeira; os 5 vídeos eram cópias.
+- **Limpeza:** 11 prints marcados e descartados; nenhuma foto borrada.
+- **Classificação:** o modelo de imagem baixou em 6 s, o acervo (986 fotos) indexou em 98 s, e as 30 fotos restantes, em 9 grupos, classificaram sem falha. A parada pedida valeu no fim do grupo em curso, e rodar de novo continuou da foto 24 de 30, sem baixar nem indexar de novo.
+- **Medir acerto:** 8 grupos, 3,2 s por mídia, ramo em 46 de 47 fotos.
+- **Revisão, Aplicar, Histórico e Lixeira:** 28 aprovadas e 2 rejeitadas; os 28 sidecars chegaram à pasta do ano antes das mídias, com as tags aprovadas; desfazer a aplicação devolveu tudo e aplicar de novo funcionou; restaurar e esvaziar a lixeira funcionaram.
+- **Conferência:** cada um dos 205 arquivos terminou na Biblioteca temporária (28) ou na entrada temporária (1, restaurado), com o mesmo hash, ou saiu só pelo esvaziamento da lixeira (176, com o hash conferido antes). Os arquivos da Biblioteca e da entrada reais ficaram iguais: mesma quantidade, tamanho e data de modificação.
+- **Corrigido:** a prévia de restaurar da Lixeira mostrava o caminho dentro da lixeira em vez do lugar de origem.
+- **Fora do ensaio:** nenhum grupo pediu tag nova ou complemento, então criar a tag nova na Revisão ficou para a conferência na tela; a importação no digiKam é o teste da F12, porque a Biblioteca temporária não é coleção dele.
 
 <a id="f41"></a>
 **F41 — Medir acerto por nível e com evento inédito.** Hoje o Medir acerto conta só a tag exata, e isso mistura "o modelo errou" com "impossível adivinhar": um evento que só aconteceu uma vez não tem como sair da imagem. A medição passa a dar, numa rodada só, cada número com o tamanho da amostra e uma dica de como ler:
