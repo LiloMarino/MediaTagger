@@ -1,7 +1,8 @@
 import { Link } from 'react-router'
 
+import { BoxList } from '@/shared/components/BoxList'
 import { CountRow } from '@/shared/components/CountRow'
-import { InfoHint } from '@/shared/components/InfoHint'
+import { SectionHeading } from '@/shared/components/SectionHeading'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -9,6 +10,7 @@ import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
@@ -87,7 +89,7 @@ export function ApplySection({ busy }: ApplySectionProps) {
           <>
             {/* Sidecars */}
             <div className="flex flex-col gap-2">
-              <p className="font-medium">Sidecars</p>
+              <SectionHeading>Sidecars</SectionHeading>
               <CountRow
                 label="Sidecars novos"
                 count={sidecars.to_create}
@@ -139,18 +141,19 @@ export function ApplySection({ busy }: ApplySectionProps) {
             {/* Tags */}
             {sidecars.tags.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="flex items-center gap-1.5 font-medium">
-                  Tags a gravar
-                  <InfoHint>
+                <SectionHeading
+                  hint={
                     <p>
                       Cada linha é uma tag e quantas das fotos a gravar a recebem. Exemplo: 12 de 40
                       (30%) quer dizer que 12 das 40 fotos ganham essa tag. &quot;nova&quot; marca a
                       tag que ainda não existe na árvore do digiKam: ela passa a existir quando o
                       digiKam ler o sidecar.
                     </p>
-                  </InfoHint>
-                </p>
-                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  }
+                >
+                  Tags a gravar
+                </SectionHeading>
+                <BoxList scroll>
                   {sidecars.tags.map((entry) => (
                     <li key={entry.tag} className="flex items-center justify-between gap-4">
                       <span className="flex items-center gap-2 break-all">
@@ -162,13 +165,13 @@ export function ApplySection({ busy }: ApplySectionProps) {
                       </span>
                     </li>
                   ))}
-                </ul>
+                </BoxList>
               </div>
             )}
 
             {/* Biblioteca */}
             <div className="flex flex-col gap-2">
-              <p className="font-medium">Biblioteca</p>
+              <SectionHeading>Biblioteca</SectionHeading>
               <CountRow
                 label="Vão para a Biblioteca"
                 count={library.to_library}
@@ -184,7 +187,7 @@ export function ApplySection({ busy }: ApplySectionProps) {
                 }
               />
               {library.years.length > 0 && (
-                <ul className="flex flex-col gap-1 rounded-lg border p-2">
+                <BoxList>
                   {library.years.map((entry) => (
                     <li key={entry.year} className="flex items-center justify-between gap-4">
                       <span>{entry.year}</span>
@@ -193,7 +196,7 @@ export function ApplySection({ busy }: ApplySectionProps) {
                       </span>
                     </li>
                   ))}
-                </ul>
+                </BoxList>
               )}
               {library.without_date > 0 && (
                 <p className="text-muted-foreground">
@@ -215,18 +218,19 @@ export function ApplySection({ busy }: ApplySectionProps) {
             {/* Nomes que já existem no destino */}
             {library.collisions.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="flex items-center gap-1.5 font-medium">
-                  Nomes que já existem no destino
-                  <InfoHint>
+                <SectionHeading
+                  hint={
                     <p>
                       Nenhum arquivo é sobrescrito. Se o destino tem a mesma foto (mesmo conteúdo),
                       ela vai para a Lixeira; se tem outro arquivo com o mesmo nome, ela fica na
                       entrada. Exemplo: 3 de 40 (8%) quer dizer que 3 das 40 fotos batem num nome
                       que já existe.
                     </p>
-                  </InfoHint>
-                </p>
-                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  }
+                >
+                  Nomes que já existem no destino
+                </SectionHeading>
+                <BoxList scroll>
                   {library.collisions.map((collision) => (
                     <li key={collision.path} className="flex items-center justify-between gap-4">
                       <span className="break-all">{collision.relative}</span>
@@ -237,36 +241,37 @@ export function ApplySection({ busy }: ApplySectionProps) {
                       </Badge>
                     </li>
                   ))}
-                </ul>
+                </BoxList>
               </div>
             )}
-
-            {/* Confirmação */}
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                disabled={preview.photos === 0 || apply.isPending}
-                onClick={() => apply.mutate({ fingerprint: preview.fingerprint })}
-              >
-                {apply.isPending && <Spinner />}
-                Aplicar {formatCount(preview.photos, 'foto', 'fotos')}
-              </Button>
-              {preview.photos === 0 && sidecars.approved + library.rejected === 0 && (
-                <p className="text-muted-foreground">
-                  Nenhuma foto decidida ainda.
-                  <Button variant="link" nativeButton={false} render={<Link to="/review" />}>
-                    Abrir a Revisão
-                  </Button>
-                </p>
-              )}
-              {preview.photos === 0 && sidecars.approved + library.rejected > 0 && (
-                <p className="text-muted-foreground">
-                  Nada a aplicar: as fotos decididas não têm para onde ir agora.
-                </p>
-              )}
-            </div>
           </>
         )}
       </CardContent>
+      {/* Confirmação */}
+      {!busy && preview && sidecars && library && !isFetching && (
+        <CardFooter className="flex flex-wrap items-center gap-3 text-sm">
+          <Button
+            disabled={preview.photos === 0 || apply.isPending}
+            onClick={() => apply.mutate({ fingerprint: preview.fingerprint })}
+          >
+            {apply.isPending && <Spinner />}
+            Aplicar {formatCount(preview.photos, 'foto', 'fotos')}
+          </Button>
+          {preview.photos === 0 && sidecars.approved + library.rejected === 0 && (
+            <p className="text-muted-foreground">
+              Nenhuma foto decidida ainda.
+              <Button variant="link" nativeButton={false} render={<Link to="/review" />}>
+                Abrir a Revisão
+              </Button>
+            </p>
+          )}
+          {preview.photos === 0 && sidecars.approved + library.rejected > 0 && (
+            <p className="text-muted-foreground">
+              Nada a aplicar: as fotos decididas não têm para onde ir agora.
+            </p>
+          )}
+        </CardFooter>
+      )}
     </Card>
   )
 }

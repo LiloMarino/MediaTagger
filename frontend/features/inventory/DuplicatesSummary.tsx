@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 
 import type { InventorySummary } from '@/shared/api/inventory'
+import { SectionHeading } from '@/shared/components/SectionHeading'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { formatCount } from '@/shared/lib/format'
@@ -14,8 +15,8 @@ type DuplicatesSummaryProps = {
 export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
   if (duplicates === null) {
     return (
-      <div className="mt-3 flex flex-col gap-1">
-        <p className="font-medium text-foreground">Duplicatas</p>
+      <div className="flex flex-col gap-1">
+        <SectionHeading>Duplicatas</SectionHeading>
         <p>Falta buscar: a busca de duplicatas ainda não rodou para esta entrada.</p>
         <div>
           <Button variant="outline" nativeButton={false} render={<Link to="/duplicates" />}>
@@ -27,8 +28,8 @@ export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-1">
-      <p className="font-medium text-foreground">Duplicatas</p>
+    <div className="flex flex-col gap-1">
+      <SectionHeading>Duplicatas</SectionHeading>
       <p>
         {formatCount(duplicates.groups, 'grupo', 'grupos')}, com{' '}
         {formatCount(duplicates.copies, 'cópia que pode sair', 'cópias que podem sair')}.

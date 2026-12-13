@@ -8,6 +8,7 @@ import { DiscardDialog } from '@/features/cleanup/DiscardDialog'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -34,22 +35,17 @@ export function CleanupPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Limpeza</h1>
-        <p className="text-sm text-muted-foreground">
-          As fotos da entrada por dia, com os prints e as fotos tremidas já sugeridas para
-          descartar. Esta etapa é opcional: a foto marcada fica fora da Classificação até você
-          decidir, e descartar leva para a Lixeira, sem apagar nada.
-        </p>
-        <div className="flex gap-2">
-          <Button variant="link" nativeButton={false} render={<Link to="/duplicates" />}>
-            Voltar às Duplicatas
-          </Button>
-          <Button variant="link" nativeButton={false} render={<Link to="/classification" />}>
-            Ir para a Classificação
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Limpeza"
+        description="As fotos da entrada por dia, com os prints e as fotos tremidas já sugeridas para descartar. Esta etapa é opcional: a foto marcada fica fora da Classificação até você decidir, e descartar leva para a Lixeira, sem apagar nada."
+      >
+        <Button variant="link" nativeButton={false} render={<Link to="/duplicates" />}>
+          Voltar às Duplicatas
+        </Button>
+        <Button variant="link" nativeButton={false} render={<Link to="/classification" />}>
+          Ir para a Classificação
+        </Button>
+      </PageHeader>
 
       {/* Limite de nitidez */}
       {config && (

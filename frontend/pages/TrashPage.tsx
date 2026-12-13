@@ -8,6 +8,7 @@ import { RestoreDialog } from '@/features/trash/RestoreDialog'
 import { TrashGroupCard } from '@/features/trash/TrashGroupCard'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -23,19 +24,14 @@ export function TrashPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Lixeira</h1>
-        <p className="text-sm text-muted-foreground">
-          O que saiu do fluxo (duplicatas tiradas e mídia rejeitada) fica aqui, agrupado pela
-          execução que mandou. Restaure uma mídia ou a execução inteira; só ao esvaziar a lixeira os
-          arquivos são apagados de vez.
-        </p>
-        <div>
-          <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
-            Abrir o Histórico
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Lixeira"
+        description="O que saiu do fluxo (duplicatas tiradas e mídia rejeitada) fica aqui, agrupado pela execução que mandou. Restaure uma mídia ou a execução inteira; só ao esvaziar a lixeira os arquivos são apagados de vez."
+      >
+        <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
+          Abrir o Histórico
+        </Button>
+      </PageHeader>
 
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['restore', 'empty_trash']} />

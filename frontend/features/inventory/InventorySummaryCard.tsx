@@ -29,19 +29,24 @@ export function InventorySummaryCard({ summary }: InventorySummaryCardProps) {
             : formatMediaCounts(summary.photos, summary.videos)}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-1 text-sm text-muted-foreground">
-        {summary.others > 0 && <p>{formatOtherFiles(summary.others)}</p>}
-        {summary.failed > 0 && (
-          <p>
-            {formatCount(summary.failed, 'não pôde', 'não puderam')} ser lido por inteiro (lista
-            abaixo).
-          </p>
-        )}
-        {summary.missing > 0 && (
-          <p>
-            {formatCount(summary.missing, 'registrado sumiu', 'registrados sumiram')} da pasta e
-            fica fora da conta.
-          </p>
+      <CardContent className="flex flex-col gap-4 text-sm text-muted-foreground">
+        {/* O que merece atenção */}
+        {(summary.others > 0 || summary.failed > 0 || summary.missing > 0) && (
+          <div className="flex flex-col gap-1">
+            {summary.others > 0 && <p>{formatOtherFiles(summary.others)}</p>}
+            {summary.failed > 0 && (
+              <p>
+                {formatCount(summary.failed, 'não pôde', 'não puderam')} ser lido por inteiro (lista
+                abaixo).
+              </p>
+            )}
+            {summary.missing > 0 && (
+              <p>
+                {formatCount(summary.missing, 'registrado sumiu', 'registrados sumiram')} da pasta e
+                fica fora da conta.
+              </p>
+            )}
+          </div>
         )}
         {/* Duplicatas */}
         {media > 0 && <DuplicatesSummary duplicates={summary.duplicates} />}

@@ -1,5 +1,6 @@
 import { useDiagnostics } from '@/shared/api/diagnostics'
 import { DiagnosticCheckRow } from '@/shared/components/DiagnosticCheckRow'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
@@ -12,13 +13,16 @@ export function DiagnosticsPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-heading text-xl font-semibold">Diagnóstico</h1>
-        <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
-          {isFetching && <Spinner />}
-          Rodar de novo
-        </Button>
-      </div>
+      <PageHeader
+        title="Diagnóstico"
+        description="Confere se o ambiente está pronto: a configuração, o servidor do modelo, as ferramentas e o banco do digiKam."
+        action={
+          <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching && <Spinner />}
+            Rodar de novo
+          </Button>
+        }
+      />
 
       {isFetching && (
         <p className="text-sm text-muted-foreground">

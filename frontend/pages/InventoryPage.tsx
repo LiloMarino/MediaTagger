@@ -6,6 +6,7 @@ import { useConfig } from '@/shared/api/config'
 import { useInventorySummary } from '@/shared/api/inventory'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
@@ -17,13 +18,10 @@ export function InventoryPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Entrada</h1>
-        <p className="text-sm text-muted-foreground">
-          Registra o que chegou na pasta de entrada, para as próximas etapas trabalharem sobre esse
-          registro.
-        </p>
-      </div>
+      <PageHeader
+        title="Entrada"
+        description="Registra o que chegou na pasta de entrada, para as próximas etapas trabalharem sobre esse registro."
+      />
 
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['inventory']} />

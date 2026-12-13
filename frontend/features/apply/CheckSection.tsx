@@ -1,5 +1,6 @@
+import { BoxList } from '@/shared/components/BoxList'
 import { CountRow } from '@/shared/components/CountRow'
-import { InfoHint } from '@/shared/components/InfoHint'
+import { SectionHeading } from '@/shared/components/SectionHeading'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -67,46 +68,48 @@ export function CheckSection() {
             />
             {result.not_found.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="flex items-center gap-1.5 font-medium">
-                  Ainda não apareceram no digiKam:{' '}
-                  {formatProportion(result.not_found.length, result.checked)}
-                  <InfoHint>
+                <SectionHeading
+                  hint={
                     <p>
                       O digiKam só vê uma foto nova depois de varrer a pasta. No digiKam, use
                       &quot;Procurar itens novos&quot; e confira de novo.
                     </p>
-                  </InfoHint>
-                </p>
-                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  }
+                >
+                  Ainda não apareceram no digiKam:{' '}
+                  {formatProportion(result.not_found.length, result.checked)}
+                </SectionHeading>
+                <BoxList scroll>
                   {result.not_found.map((relative) => (
                     <li key={relative} className="break-all">
                       {relative}
                     </li>
                   ))}
-                </ul>
+                </BoxList>
               </div>
             )}
             {result.missing_tags.length > 0 && (
               <div className="flex flex-col gap-2">
-                <p className="flex items-center gap-1.5 font-medium">
-                  Apareceram sem alguma tag:{' '}
-                  {formatProportion(result.missing_tags.length, result.checked)}
-                  <InfoHint>
+                <SectionHeading
+                  hint={
                     <p>
                       O digiKam tem a foto, mas não tem alguma tag que o sidecar tem. Ele importa as
                       tags de um sidecar só na primeira leitura da foto: confira a configuração de
                       leitura de sidecars do digiKam.
                     </p>
-                  </InfoHint>
-                </p>
-                <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto rounded-lg border p-2">
+                  }
+                >
+                  Apareceram sem alguma tag:{' '}
+                  {formatProportion(result.missing_tags.length, result.checked)}
+                </SectionHeading>
+                <BoxList scroll>
                   {result.missing_tags.map((item) => (
                     <li key={item.relative_path} className="flex flex-col">
                       <span className="break-all">{item.relative_path}</span>
                       <span className="text-muted-foreground">sem: {item.tags.join(', ')}</span>
                     </li>
                   ))}
-                </ul>
+                </BoxList>
               </div>
             )}
           </>

@@ -12,6 +12,7 @@ import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
@@ -29,21 +30,17 @@ export function DuplicatesPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Duplicatas</h1>
-        <p className="text-sm text-muted-foreground">
-          Os grupos de fotos e vídeos iguais ou parecidos, cada um com a referência que fica e as
-          cópias que podem sair. Nada é apagado: o arquivo vai para a Lixeira, e o Histórico desfaz.
-        </p>
-        <div className="flex gap-2">
-          <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
-            Voltar à Entrada
-          </Button>
-          <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
-            Abrir o Histórico
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Duplicatas"
+        description="Os grupos de fotos e vídeos iguais ou parecidos, cada um com a referência que fica e as cópias que podem sair. Nada é apagado: o arquivo vai para a Lixeira, e o Histórico desfaz."
+      >
+        <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
+          Voltar à Entrada
+        </Button>
+        <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
+          Abrir o Histórico
+        </Button>
+      </PageHeader>
 
       {/* Tolerância */}
       {config && (

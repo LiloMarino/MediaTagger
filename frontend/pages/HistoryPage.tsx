@@ -1,6 +1,7 @@
 import { RunCard } from '@/features/history/RunCard'
 import { useRuns } from '@/shared/api/history'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
@@ -10,13 +11,10 @@ export function HistoryPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Histórico</h1>
-        <p className="text-sm text-muted-foreground">
-          As execuções que moveram arquivos, da mais nova para a mais antiga. Cada uma pode ser
-          desfeita por inteiro, a partir do diário.
-        </p>
-      </div>
+      <PageHeader
+        title="Histórico"
+        description="As execuções que moveram arquivos, da mais nova para a mais antiga. Cada uma pode ser desfeita por inteiro, a partir do diário."
+      />
 
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['undo']} />

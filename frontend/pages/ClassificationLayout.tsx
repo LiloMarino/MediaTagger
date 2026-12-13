@@ -2,6 +2,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router'
 
 import { AdvancedSettings } from '@/features/classification/AdvancedSettings'
 import { useConfig } from '@/shared/api/config'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
@@ -29,13 +30,10 @@ export function ClassificationLayout() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Classificação</h1>
-        <p className="text-sm text-muted-foreground">
-          O modelo de visão responde a cada grupo de mídias do inventário que ainda não tem
-          resposta.
-        </p>
-      </div>
+      <PageHeader
+        title="Classificação"
+        description="O modelo de visão responde a cada grupo de mídias do inventário que ainda não tem resposta."
+      />
 
       {/* Configuração do modelo e do ramo dos eventos */}
       {error && (

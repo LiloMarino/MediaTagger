@@ -1,5 +1,6 @@
 import { StageCard } from '@/features/home/StageCard'
 import { useFlow } from '@/shared/api/flow'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import {
@@ -17,10 +18,7 @@ export function HomePage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Início</h1>
-        <p className="text-sm text-muted-foreground">Quantas mídias há em cada etapa.</p>
-      </div>
+      <PageHeader title="Início" description="Quantas mídias há em cada etapa." />
 
       {/* Etapas */}
       {error && (
@@ -31,39 +29,41 @@ export function HomePage() {
       )}
       {!flow && !error && <Skeleton className="h-32 w-full" />}
       {flow && (
-        <StageCard
-          title="Inventariadas"
-          count={flow.inbox}
-          description={formatMediaCounts(flow.inbox_photos, flow.inbox_videos)}
-          note={flow.inbox_others > 0 ? formatOtherFiles(flow.inbox_others) : undefined}
-          to="/inventory"
-        />
-      )}
-      {flow?.duplicates != null && (
-        <StageCard
-          title="Duplicatas marcadas"
-          count={flow.duplicates}
-          description={`${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')}`}
-          to="/duplicates"
-        />
-      )}
-      {flow && flow.eligible > 0 && (
-        <StageCard
-          title="Classificadas"
-          count={flow.answered}
-          description={`${formatNumber(flow.suggestion)} com sugestão, ${formatNumber(flow.new_tag)} com tag nova e ${formatNumber(flow.none_of_these)} "nenhuma destas"`}
-          note={`${formatProportion(flow.answered, flow.eligible)} das fotos para classificar; ${formatCount(flow.waiting, 'espera', 'esperam')} resposta e ${formatCount(flow.failed, 'falhou', 'falharam')}.`}
-          to="/classification"
-        />
-      )}
-      {flow && flow.review_answered > 0 && (
-        <StageCard
-          title="Revisadas"
-          count={flow.ready}
-          description={`${formatNumber(flow.approved)} aprovadas e ${formatNumber(flow.rejected)} rejeitadas`}
-          note={`${formatProportion(flow.ready, flow.review_answered)} das fotos com resposta; ${formatCount(flow.to_review, 'espera', 'esperam')} a revisão.`}
-          to="/review"
-        />
+        <div className="flex flex-col gap-3">
+          <StageCard
+            title="Inventariadas"
+            count={flow.inbox}
+            description={formatMediaCounts(flow.inbox_photos, flow.inbox_videos)}
+            note={flow.inbox_others > 0 ? formatOtherFiles(flow.inbox_others) : undefined}
+            to="/inventory"
+          />
+          {flow.duplicates != null && (
+            <StageCard
+              title="Duplicatas marcadas"
+              count={flow.duplicates}
+              description={`${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')}`}
+              to="/duplicates"
+            />
+          )}
+          {flow.eligible > 0 && (
+            <StageCard
+              title="Classificadas"
+              count={flow.answered}
+              description={`${formatNumber(flow.suggestion)} com sugestão, ${formatNumber(flow.new_tag)} com tag nova e ${formatNumber(flow.none_of_these)} "nenhuma destas"`}
+              note={`${formatProportion(flow.answered, flow.eligible)} das fotos para classificar; ${formatCount(flow.waiting, 'espera', 'esperam')} resposta e ${formatCount(flow.failed, 'falhou', 'falharam')}.`}
+              to="/classification"
+            />
+          )}
+          {flow.review_answered > 0 && (
+            <StageCard
+              title="Revisadas"
+              count={flow.ready}
+              description={`${formatNumber(flow.approved)} aprovadas e ${formatNumber(flow.rejected)} rejeitadas`}
+              note={`${formatProportion(flow.ready, flow.review_answered)} das fotos com resposta; ${formatCount(flow.to_review, 'espera', 'esperam')} a revisão.`}
+              to="/review"
+            />
+          )}
+        </div>
       )}
     </div>
   )

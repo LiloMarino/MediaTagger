@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { ReviewGroupCard } from '@/features/review/ReviewGroupCard'
 import { type ReviewFilter, useReviewGroups, useReviewSummary } from '@/shared/api/review'
 import { CountRow } from '@/shared/components/CountRow'
+import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -14,6 +15,7 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { formatCount, formatProportion } from '@/shared/lib/format'
 
 // Os grupos vêm todos de uma vez, sem as mídias; a tela mostra uma página deles e abre mais a pedido.
@@ -34,14 +36,10 @@ export function ReviewPage() {
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-xl font-semibold">Revisão</h1>
-        <p className="text-sm text-muted-foreground">
-          Confira o que o modelo respondeu, grupo a grupo (as mídias feitas perto uma da outra):
-          aprove o grupo, troque as tags ou rejeite. A decisão fica guardada como rascunho; nenhum
-          arquivo é movido.
-        </p>
-      </div>
+      <PageHeader
+        title="Revisão"
+        description="Confira o que o modelo respondeu, grupo a grupo (as mídias feitas perto uma da outra): aprove o grupo, troque as tags ou rejeite. A decisão fica guardada como rascunho; nenhum arquivo é movido."
+      />
 
       {/* Fotos que ainda esperam resposta */}
       {summary && summary.waiting > 0 && (
@@ -118,21 +116,23 @@ export function ReviewPage() {
       )}
 
       {/* Filtro */}
-      <div className="flex items-center gap-1" role="group" aria-label="Filtro da revisão">
-        {FILTERS.map((option) => (
-          <Button
-            key={option.value}
-            variant={filter === option.value ? 'secondary' : 'ghost'}
-            aria-pressed={filter === option.value}
-            onClick={() => {
-              setFilter(option.value)
-              setVisibleGroups(GROUPS_PER_PAGE)
-            }}
-          >
-            {option.label}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        value={filter}
+        onValueChange={(value: string) => {
+          const chosen = FILTERS.find((option) => option.value === value)
+          if (!chosen) return
+          setFilter(chosen.value)
+          setVisibleGroups(GROUPS_PER_PAGE)
+        }}
+      >
+        <TabsList aria-label="Filtro da revisão">
+          {FILTERS.map((option) => (
+            <TabsTrigger key={option.value} value={option.value}>
+              {option.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {/* Grupos */}
       {groupsError && (

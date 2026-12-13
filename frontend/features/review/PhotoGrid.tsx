@@ -32,7 +32,7 @@ export function PhotoGrid({ photos, isSelected, onSelectedChange }: PhotoGridPro
       {photos.map((photo) => {
         const badge = STATE_BADGE[photo.state]
         return (
-          <li key={photo.item_id} className="flex flex-col gap-1.5">
+          <li key={photo.item_id} className="flex w-32 flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <Checkbox
                 checked={isSelected(photo.item_id)}
