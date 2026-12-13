@@ -30,8 +30,8 @@
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | 3 dias | Alto | ⏳ |
-| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | 🔍 |
-| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | 🔍 |
+| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | 1 dia | Alto | ⏳ |
+| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | 1 dia | Alto | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
@@ -173,8 +173,8 @@
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ✅ Concluído |
 | 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ✅ Concluído |
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | [F41](#f41) | ⏳ Pendente |
-| 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | 🔍 Em avaliação |
-| 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | 🔍 Em avaliação |
+| 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | ⏳ Pendente |
+| 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | ⏳ Pendente |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
 
 ### M4 — HD
@@ -213,6 +213,8 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 | [F41](#f41) | 3 dias | Médio | Alto | Alto |
+| **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 | [F42](#f42) | 1 dia | Baixo | Alto | Alto |
+| **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
@@ -242,6 +244,33 @@ O prompt é genérico, sem nada do acervo de ninguém.
 
 **Aceite:** na amostra fixa, o acerto no ramo e o exato com os candidatos ficam acima dos do modelo sozinho e dos do voto sozinho. Um teste com um embedder falso cobre o índice incremental, o voto com o evento deixado de fora e cada sinal ausente.
 
+<a id="f43"></a>
+**F43 — Índice que aprende com a Revisão.** O que alguém aprova ou corrige na Revisão entra na hora no índice de fotos parecidas da F42, com a tag aprovada: o próximo grupo parecido já vê aquela resposta como vizinha, e a entrada fica mais fácil conforme é revisada. Só o que alguém aprovou vira referência; a sugestão não revisada nunca entra.
+
+Decidido em 12/12/2026:
+
+- **Lote em andamento:** cada grupo monta os candidatos na hora da chamada, então o lote que está rodando já usa as aprovações feitas no meio dele. Quem revisa os primeiros grupos enquanto o resto classifica melhora o resto.
+- **Ordem da Revisão:** a ordem continua a do tempo, que é a que quem revisa segue. O filtro ganha a aba "Precisa de atenção", com a contagem, para abrir primeiro os grupos de que o modelo mais duvida, que são os que mais ensinam.
+- **Índice:** a foto aprovada da entrada entra no índice com o vetor que a classificação já calculou e com a tag aprovada, marcada como vinda da Revisão. Ao ser aplicada, a mídia passa a ser da Biblioteca e a entrada do índice segue o caminho novo, sem recalcular o vetor. Voltar uma foto para "a revisar" ou rejeitá-la a tira do índice.
+- **Calendário:** o evento aprovado entra no calendário (a mesma data em outros anos), do mesmo jeito que os da Biblioteca.
+- **Medição:** a mesma amostra rodada duas vezes no Medir acerto, sem e com metade dos grupos aprovados com a tag verdadeira antes, mostra o ganho na outra metade. É uma opção da rodada ("simular aprovações").
+
+**Aceite:** com aprovações simuladas, o acerto exato da metade não aprovada sobe na amostra fixa; teste com embedder falso cobre a entrada e a saída do índice por aprovar, voltar e rejeitar.
+
+<a id="f44"></a>
+**F44 — Testes rápidos do pedido ao modelo.** Pergunta: com a sugestão por evidências no lugar, qual forma de pedir rende mais? Cada variante roda na mesma amostra fixa do Medir acerto por nível (22 grupos, 117 fotos), uma variável por vez, com o tempo por mídia medido.
+
+Já medido antes da F42, no mesmo modelo e na mesma amostra: o raciocínio desligado foi 2,5× mais rápido, mas acertou o ramo em 64 de 117 fotos contra 85 e não propôs nenhuma tag nova, então ele fica ligado e sai da rodada.
+
+Decidido em 12/12/2026, a primeira rodada:
+
+1. Com e sem os candidatos da F42 (o ganho da sugestão por evidências).
+2. 4 ou 9 mídias por chamada, com os candidatos.
+3. 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido (exemplos visuais), além dos candidatos em texto.
+4. Perguntar 3 vezes e votar (autoconsistência), só se o custo de 3× couber; senão fica para depois.
+
+**Critério:** ganha quem acerta mais no ramo; depois, no exato; depois, a parecença do nome novo nos eventos inéditos. Diferença de até 3 fotos em 117 é empate, e no empate ganha a variante mais rápida. O resultado fixa o padrão de cada opção no app e fecha a D13.
+
 ---
 
 ## 🔍 Em avaliação
@@ -251,8 +280,6 @@ O prompt é genérico, sem nada do acervo de ninguém.
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
 | **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
-| **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 | [F42](#f42) | Se a Revisão reordena os grupos para mostrar primeiro os de mais dúvida, e se a classificação de um lote em andamento já usa as aprovações feitas no meio dele. |
-| **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | Quais variantes entram na primeira rodada e o critério de empate de cada uma. |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F46** | Spike | Grupos e lugares por semelhança | N1 | D13, D5 | — | [F42](#f42) | Se grupos misturados (o dia inteiro de uma viagem) são frequentes a ponto de valer dividir. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
@@ -266,12 +293,6 @@ O prompt é genérico, sem nada do acervo de ninguém.
 
 <a id="f21"></a>
 **F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
-
-<a id="f43"></a>
-**F43 — Índice que aprende com a Revisão.** O que alguém aprova ou corrige na Revisão entra na hora no índice de fotos parecidas, no calendário e no lugar, com a tag aprovada: o próximo grupo parecido já vê aquela resposta como vizinha, e a entrada fica mais fácil conforme é revisada. Só o que alguém aprovou vira referência; a sugestão não revisada nunca entra. Em aprendizado ativo, a Revisão também pode mostrar primeiro os grupos de que o modelo mais duvida, porque são os que mais ensinam. A medição confere o ganho rodando a mesma entrada duas vezes: sem as aprovações e com as primeiras aprovadas.
-
-<a id="f44"></a>
-**F44 — Testes rápidos do pedido ao modelo.** Pergunta: com a sugestão por evidências no lugar, qual forma de pedir rende mais? Cada variante roda uns 10 minutos na mesma amostra fixa do Medir acerto por nível, uma variável por vez, com o tempo por mídia medido: o raciocínio do modelo ligado ou desligado (o "pensar antes de responder", que custa tempo e pode acertar mais); 4 ou 9 mídias por chamada; mandar 2 ou 3 miniaturas das fotos rotuladas mais parecidas no próprio pedido (exemplos visuais); e perguntar 3 vezes e votar (autoconsistência). A rodada se estende só num empate apertado; no empate, ganha a variante mais barata. O resultado fecha a D13 e fixa o padrão de cada opção.
 
 <a id="f45"></a>
 **F45 — Meta-classificador da confiança.** Pergunta: combinar os sinais num classificador pequeno deixa a confiança mais honesta do que a que o modelo de visão declara? Entra uma linha por grupo: o modelo escolheu este candidato?, a confiança dele, a fração dos vizinhos com essa tag, o calendário bateu?, a distância do GPS e a frequência da tag; sai a probabilidade de a sugestão estar certa. Candidatos: regressão logística, árvore de decisão (dá regras legíveis para o "precisa de atenção"), random forest, gradient boosting e combinação bayesiana dos sinais. Também uma sonda linear (regressão logística sobre o embedding de imagem, treinada em segundos no acervo) como segundo voto ao lado dos vizinhos. Treino e teste no acervo, deixando o evento testado de fora. Critério: a confiança alta passa a acertar mais vezes do que a declarada pelo modelo, na mesma amostra.
