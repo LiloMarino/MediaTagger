@@ -20,7 +20,6 @@
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
-| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47) | — | — | 🔍 |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 | — | Médio | Bom | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
@@ -31,7 +30,7 @@
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
-| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | 🔍 |
+| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | 1 dia | Alto | ⏳ |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas, lugar e origem | M3 | — | — | — | 🔍 |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | 🔍 |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | 🔍 |
@@ -40,7 +39,7 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (41 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (42 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -55,6 +54,7 @@
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
 | **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39) | — | — | ✅ |
+| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -98,7 +98,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
-| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 · 4º | 6 | — | — | 🔍 |
+| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 · 4º | 6 | 1 dia | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -171,7 +171,7 @@
 | 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | — | ✅ Concluído |
 | 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ✅ Concluído |
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ✅ Concluído |
-| 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | 🔍 Em avaliação |
+| 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ⏳ Pendente |
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas, lugar e origem | [F41](#f41) | 🔍 Em avaliação |
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | 🔍 Em avaliação |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | 🔍 Em avaliação |
@@ -212,6 +212,7 @@
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
+| **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 | — | 1 dia | Baixo | Alto | Alto |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
@@ -225,6 +226,17 @@
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
 
+<a id="f41"></a>
+**F41 — Medir acerto por nível e com evento inédito.** Hoje o Medir acerto conta só a tag exata, e isso mistura "o modelo errou" com "impossível adivinhar": um evento que só aconteceu uma vez não tem como sair da imagem. A medição passa a dar, numa rodada só, cada número com o tamanho da amostra e uma dica de como ler:
+
+- **Acerto por nível:** exato; tipo (a tag recebida é a pai ou uma filha da certa); ramo (o primeiro nível da árvore bate). Exemplo: "exato 19 de 117, tipo 35, ramo 81".
+- **Evento inédito simulado:** um grupo é inédito quando a tag mais comum dele só aparece, fora dele, em mídias a até 2 dias do próprio grupo (o mesmo evento partido pelo intervalo). Nesses grupos, a tag sai da lista mandada ao modelo, e o acerto vira tag nova no ramo certo, mais o tipo certo quando a tag-pai da certa existe. O relatório mostra os inéditos à parte: "dos 6 inéditos, 5 viraram tag nova no ramo certo".
+- **Qualidade do nome novo:** a parecença entre o nome proposto e o nome da tag certa, pelo embedding de texto do servidor do modelo (rota `/v1/embeddings`, o primeiro modelo de embedding da lista), de 0, nada a ver, a 1, mesmo sentido. Sem modelo de embedding, o número sai como "não medido", com o motivo.
+- **Esforço na Revisão:** quantos grupos tiveram todas as mídias com a tag exata, ou seja, se aprovariam em um clique.
+- **Tempo por mídia,** no relógio de parede.
+
+A confiança e o "precisa de atenção" entram nesta mesma tela quando a sugestão por evidências (F42) passar a devolvê-los. A rodada guarda o que a explica (as tags escondidas de cada grupo inédito, o modelo de embedding), e o relatório de uma rodada antiga continua abrindo.
+
 ---
 
 ## 🔍 Em avaliação
@@ -234,7 +246,6 @@
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
 | **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
-| **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 | — | Como medir a qualidade do nome novo (parecença por embedding de texto, ou amostra julgada por quem usa) e a regra que decide quando um evento é inédito. |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas, lugar e origem | N1 | D13, D4, D5, D8 | M3 | [F41](#f41) | Qual modelo de embedding de imagem (SigLIP ou CLIP; tamanho no executável e tempo para indexar o acervo), se roda no servidor do modelo ou dentro do app, e a geocodificação offline (qual base e quanto pesa). |
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 | [F42](#f42) | Se a Revisão reordena os grupos para mostrar primeiro os de mais dúvida, e se a classificação de um lote em andamento já usa as aprovações feitas no meio dele. |
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | Quais variantes entram na primeira rodada e o critério de empate de cada uma. |
@@ -250,9 +261,6 @@
 
 <a id="f21"></a>
 **F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
-
-<a id="f41"></a>
-**F41 — Medir acerto por nível e com evento inédito.** Hoje o Medir acerto conta só a tag exata, e isso mistura "o modelo errou" com "impossível adivinhar": um evento que só aconteceu uma vez não tem como sair da imagem. A medição passa a dar, numa rodada só: o acerto por nível (exato; tipo, a tag-pai ou uma filha da certa; ramo); o **evento inédito simulado**, em que o grupo cujo evento só existe ali tem a tag tirada da lista e do índice, e o acerto vira tag nova no ramo e no tipo certos, ou o tipo com "falta complemento"; a **qualidade do nome novo**, pela parecença entre o nome proposto e o nome que quem usa deu (por embedding de texto, de 0, nada a ver, a 1, mesmo sentido); a **confiança honesta**, que diz quantas sugestões de confiança alta estavam certas e quantos erros vieram marcados para atenção; e o **esforço na Revisão**, quantos grupos se aprovam em um clique. O índice de fotos parecidas, o calendário e o lugar nunca enxergam o próprio evento da foto testada. O relatório sai por nível, cada número com o tamanho da amostra e uma dica de como ler. É a régua de toda a sugestão por evidências (D13): sem ela, nenhuma das variantes se compara.
 
 <a id="f42"></a>
 **F42 — Sugestão por evidências: calendário, fotos parecidas, lugar e origem.** A ajuda contextual da D13. Antes da chamada ao modelo de visão, o app monta os candidatos de cada grupo sem o modelo, cada um com o motivo: o calendário (a mesma data em outros anos, que já existe); as fotos mais parecidas do acervo, pelo embedding de imagem e pelos vizinhos mais próximos (as 10 fotos de vetor mais parecido e as tags delas); o lugar, pelo GPS perto de fotos rotuladas e pelo nome da cidade, por geocodificação offline, que também dá o nome de uma tag nova de viagem; a origem do arquivo; e a frequência da tag no acervo. O modelo recebe o mosaico, a data, os candidatos com o motivo e a lista de tags, e responde pelo protocolo da D13: a tag existente; o tipo com "falta complemento", o que falta e os palpites; ou uma tag nova com ramo e nome; mais as alternativas, a confiança e o motivo de atenção. A Revisão mostra "precisa de atenção" com o motivo, pede o complemento num campo já aberto e oferece as alternativas e os palpites em um clique. O prompt é genérico, sem nada do acervo de ninguém. Cada sinal que falta (acervo vazio, foto sem GPS, modelo de embedding ausente) sai sem quebrar o resto, e o fluxo volta ao da classificação por grupo.
