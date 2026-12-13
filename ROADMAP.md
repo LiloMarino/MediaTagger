@@ -27,7 +27,6 @@
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
-| [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | Médio | Bom | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | 1 dia | Alto | ⏳ |
@@ -39,7 +38,7 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (42 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (43 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -71,6 +70,7 @@
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | — | — | ✅ |
+| [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | — | — | ✅ |
 | [**F25**](#f25) | Melhoria | Ícone na janela e no executável | M2 | — | — | — | ✅ |
 | [**F26**](#f26) | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | M2 | — | — | — | ✅ |
 | [**F27**](#f27) | Performance | Testes rápidos | M2 | — | — | — | ✅ |
@@ -97,7 +97,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 · 25º | 1 | Médio | Bom | ⏳ |
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 · 4º | 6 | 1 dia | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -128,7 +127,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 23/25 concluídos
+> **Progresso:** 24/25 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -156,7 +155,7 @@
 | 22 | [**F34**](#f34) | Feature | Limpeza: descartar prints, fotos tremidas e o que não vai para o acervo | — | ✅ Concluído |
 | 23 | [**F35**](#f35) | Melhoria | Classificação por grupo com o contexto do acervo, e o acerto medido por grupo | — | ✅ Concluído |
 | 24 | [**F36**](#f36) | Correção | Correções da Revisão | — | ✅ Concluído |
-| 25 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | [F23](#f23) | ⏳ Pendente |
+| 25 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | — | ✅ Concluído |
 
 ### M3 — Primeira versão
 
@@ -210,7 +209,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 | [F23](#f23) | Médio | Baixo | Médio | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
 | **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 | — | 1 dia | Baixo | Alto | Alto |
 
@@ -219,9 +217,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f24"></a>
-**F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
@@ -327,6 +322,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 |
+| **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 |
 | **F25** | Melhoria | Ícone na janela e no executável | N1 | D6 | M2 |
 | **F26** | Manutenção | Estrutura em backend/ e frontend/, com pnpm dev na raiz | — | D6 | M2 |
 | **F27** | Performance | Testes rápidos | — | — | M2 |
@@ -405,6 +401,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 - cores e fontes moram só em variáveis CSS (os tokens), e os componentes usam os tokens: um tema alternativo é um conjunto de variáveis, sem tocar nos componentes.
 
 Fica com outros cards o que muda a forma das telas: a barra de cima com os passos do fluxo é o menu da F28; a lupa da Revisão (painel lateral com a foto grande, as tags e os atalhos) e as legendas de grupo vão com a F36 e a F24. A "Fichário", a outra variante, fica guardada como tema alternativo (F40).
+
+<a id="f24"></a>
+**F24 — Redesenho das telas restantes.** Os cards do retrabalho já fazem no design system da F23 as telas que eles criam ou mudam: o assistente, o painel de tarefas, Duplicatas, Limpeza, Classificação, Lixeira e a barra da Revisão. Sobram as que ficam como estão por dentro: Início, Entrada, a grade e os grupos da Revisão, Aplicar, Histórico, Configuração e Diagnóstico. Cada uma passa para os tokens e os componentes da F23, pela skill design-canvas: a crítica da tela de hoje e, na Revisão, que é onde se passa mais tempo, com milhares de fotos em grade, duas variantes ao lado do "Hoje" para quem usa escolher; nas outras, a forma segue o `DESIGN.md`, sem variantes. O fluxo de cada tela fica como está; muda a forma. Gatilho: depois das correções da Revisão (F36), com as telas novas prontas.
 
 <a id="f25"></a>
 **F25 — Ícone na janela e no executável.** O navegador mostra o favicon (`web/public/favicon.svg`), mas a janela do app e o executável mostram o ícone genérico do Python. O mesmo desenho do favicon vira um `.ico` com os tamanhos que o Windows usa (16 a 256 px), que entra no executável pelo PyInstaller (F20) e na janela do `pywebview`, também quando o app roda pelo `uv run`. Quando a identidade visual (F23) trouxer um ícone novo, ele substitui este arquivo nos três lugares de uma vez. Gatilho: junto da F20.
