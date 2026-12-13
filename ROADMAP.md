@@ -29,7 +29,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
-| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | 1 dia | Alto | ⏳ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | 1 dia | Alto | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🔍 |
@@ -37,7 +36,7 @@
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (45 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (46 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,6 +85,7 @@
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | — | — | ✅ |
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | ✅ |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
+| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -98,7 +98,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 · 6º | 0 | 1 dia | Alto | ⏳ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 · 7º | 0 | 1 dia | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -169,7 +168,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 5/8 concluídos
+> **Progresso:** 6/8 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -178,7 +177,7 @@
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ✅ Concluído |
 | 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ✅ Concluído |
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | — | ✅ Concluído |
-| 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | ⏳ Pendente |
+| 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | — | ✅ Concluído |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | ⏳ Pendente |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
 
@@ -217,7 +216,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
-| **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 | [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 
 <a id="f12"></a>
@@ -228,19 +226,6 @@
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
-
-<a id="f43"></a>
-**F43 — Índice que aprende com a Revisão.** O que alguém aprova ou corrige na Revisão entra na hora no índice de fotos parecidas da F42, com a tag aprovada: o próximo grupo parecido já vê aquela resposta como vizinha, e a entrada fica mais fácil conforme é revisada. Só o que alguém aprovou vira referência; a sugestão não revisada nunca entra.
-
-Decidido em 12/12/2026:
-
-- **Lote em andamento:** cada grupo monta os candidatos na hora da chamada, então o lote que está rodando já usa as aprovações feitas no meio dele. Quem revisa os primeiros grupos enquanto o resto classifica melhora o resto.
-- **Ordem da Revisão:** a ordem continua a do tempo, que é a que quem revisa segue. O filtro ganha a aba "Precisa de atenção", com a contagem, para abrir primeiro os grupos de que o modelo mais duvida, que são os que mais ensinam.
-- **Índice:** a foto aprovada da entrada entra no índice com o vetor que a classificação já calculou e com a tag aprovada, marcada como vinda da Revisão. Ao ser aplicada, a mídia passa a ser da Biblioteca e a entrada do índice segue o caminho novo, sem recalcular o vetor. Voltar uma foto para "a revisar" ou rejeitá-la a tira do índice.
-- **Calendário:** o evento aprovado entra no calendário (a mesma data em outros anos), do mesmo jeito que os da Biblioteca.
-- **Medição:** a mesma amostra rodada duas vezes no Medir acerto, sem e com metade dos grupos aprovados com a tag verdadeira antes, mostra o ganho na outra metade. É uma opção da rodada ("simular aprovações").
-
-**Aceite:** com aprovações simuladas, o acerto exato da metade não aprovada sobe na amostra fixa; teste com embedder falso cobre a entrada e a saída do índice por aprovar, voltar e rejeitar.
 
 <a id="f44"></a>
 **F44 — Testes rápidos do pedido ao modelo.** Pergunta: com a sugestão por evidências no lugar, qual forma de pedir rende mais? Cada variante roda na mesma amostra fixa do Medir acerto por nível (22 grupos, 117 fotos), uma variável por vez, com o tempo por mídia medido.
@@ -355,6 +340,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 |
 | **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 |
+| **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -584,6 +570,19 @@ Decidido em 12/12/2026, a partir de uma medição no acervo de teste:
 O prompt é genérico, sem nada do acervo de ninguém.
 
 **Aceite:** na amostra fixa, o acerto no ramo e o exato com os candidatos ficam acima dos do modelo sozinho e dos do voto sozinho. Um teste com um embedder falso cobre o índice incremental, o voto com o evento deixado de fora e cada sinal ausente.
+
+<a id="f43"></a>
+**F43 — Índice que aprende com a Revisão.** O que alguém aprova ou corrige na Revisão entra na hora no índice de fotos parecidas da F42, com a tag aprovada: o próximo grupo parecido já vê aquela resposta como vizinha, e a entrada fica mais fácil conforme é revisada. Só o que alguém aprovou vira referência; a sugestão não revisada nunca entra.
+
+Decidido em 12/12/2026:
+
+- **Lote em andamento:** cada grupo monta os candidatos na hora da chamada, então o lote que está rodando já usa as aprovações feitas no meio dele. Quem revisa os primeiros grupos enquanto o resto classifica melhora o resto.
+- **Ordem da Revisão:** a ordem continua a do tempo, que é a que quem revisa segue. O filtro ganha a aba "Precisa de atenção", com a contagem, para abrir primeiro os grupos de que o modelo mais duvida, que são os que mais ensinam.
+- **Índice:** a foto aprovada da entrada entra no índice com o vetor que a classificação já calculou e com a tag aprovada, marcada como vinda da Revisão. Ao ser aplicada, a mídia passa a ser da Biblioteca e a entrada do índice segue o caminho novo, sem recalcular o vetor. Voltar uma foto para "a revisar" ou rejeitá-la a tira do índice.
+- **Calendário:** o evento aprovado entra no calendário (a mesma data em outros anos), do mesmo jeito que os da Biblioteca.
+- **Medição:** a mesma amostra rodada duas vezes no Medir acerto, sem e com metade dos grupos aprovados com a tag verdadeira antes, mostra o ganho na outra metade. É uma opção da rodada ("simular aprovações").
+
+**Aceite:** com aprovações simuladas, o acerto exato da metade não aprovada sobe na amostra fixa; teste com embedder falso cobre a entrada e a saída do índice por aprovar, voltar e rejeitar.
 
 ---
 
