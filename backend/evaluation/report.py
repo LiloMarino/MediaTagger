@@ -2,7 +2,7 @@
 relatório."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel
@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from .models import EvalGroup, EvalItem
 
 SECONDS_PER_HOUR = 3600
+
+NO_EMBEDDING_MODEL_REASON = "O servidor não lista nenhum modelo de embedding de texto."
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,49 @@ class Rate(BaseModel):
 
     hits: int
     total: int
+
+
+class Levels(BaseModel):
+    """O acerto de cada nível, em mídias, sobre as mesmas mídias: quem acerta o nível de baixo
+    acerta o de cima."""
+
+    # A tag dada é uma das tags da mídia.
+    exact: Rate
+    # A tag dada é uma das da mídia, o pai direto ou uma filha direta de uma delas.
+    type: Rate
+    # A tag dada está no mesmo ramo (o primeiro segmento do caminho) de uma das da mídia.
+    branch: Rate
+
+
+class UnseenEvents(BaseModel):
+    """Os grupos de evento inédito simulado: a tag mais comum do grupo saiu da lista do modelo."""
+
+    # Os grupos simulados e as mídias deles; ficam fora do acerto por nível.
+    groups: int
+    media: int
+    # Como o modelo respondeu esses grupos.
+    new_tag: int
+    existing_tag: int
+    none_of_these: int
+    # Tag nova num ramo do mesmo primeiro segmento da tag escondida, de todos os grupos simulados.
+    branch: Rate
+    # Tag nova no ramo-pai da tag escondida, dos grupos simulados cuja tag escondida tem pai entre
+    # os ramos da lista.
+    type: Rate
+
+
+class NameQuality(BaseModel):
+    """A parecença entre o nome proposto e o da tag escondida, de 0 (nada a ver) a 1 (mesmo
+    sentido)."""
+
+    # Os grupos simulados em que o modelo propôs uma tag nova, e quantos tiveram o nome medido.
+    proposed: int
+    measured: int
+    mean_similarity: float | None
+    # O modelo de embedding que mediu; nulo quando a rodada não teve nenhum.
+    embedding_model: str | None
+    # Por que há nomes sem medida; nulo quando todos foram medidos.
+    reason: str | None
 
 
 class TagStat(BaseModel):
@@ -69,12 +114,17 @@ class Timing(BaseModel):
 
 
 class Report(BaseModel):
-    # A tag que a mídia receberia (a de conteúdo, se destoa; senão a do grupo) está entre as tags
-    # dela na Biblioteca.
-    accuracy: Rate
+    # A tag que a mídia receberia (a de conteúdo, se destoa; senão a do grupo) contra as tags dela
+    # na Biblioteca, nos grupos com a lista inteira.
+    levels: Levels
     # O teto sobre os mesmos grupos: o acerto se todo grupo recebesse a tag mais comum entre as
     # mídias dele.
     ceiling: Rate
+    unseen: UnseenEvents
+    name_quality: NameQuality
+    # Grupos com a lista inteira em que toda mídia recebeu uma das tags dela: os que a Revisão
+    # aprova com um clique.
+    one_click: Rate
     groups: GroupOutcomes
     # As chamadas ao modelo gastas nos grupos processados.
     calls: int
@@ -90,35 +140,131 @@ def received_tag(group: EvalGroup, item: EvalItem) -> str | None:
     return item.content_tag or group.group_tag
 
 
+def parent_path(tag: str) -> str | None:
+    """`Evento/Natal` tem como pai `Evento`; a tag de primeiro nível não tem pai."""
+    head, separator, _ = tag.rpartition("/")
+    return head if separator else None
+
+
+def first_segment(tag: str) -> str:
+    return tag.split("/", 1)[0]
+
+
+def is_same_type(received: str, true: str) -> bool:
+    """A tag dada é a certa, o pai direto dela ou uma filha direta dela."""
+    return received == true or parent_path(true) == received or parent_path(received) == true
+
+
+def is_same_branch(received: str, true: str) -> bool:
+    return first_segment(received) == first_segment(true)
+
+
+def _matches_any(
+    received: str | None, true_tags: Sequence[str], match: Callable[[str, str], bool]
+) -> bool:
+    return received is not None and any(match(received, true) for true in true_tags)
+
+
 def _ceiling_hits(items: Sequence[EvalItem]) -> int:
     """As mídias que acertam se o grupo recebesse a tag mais comum entre elas."""
     counts = Counter(tag for item in items for tag in set(item.true_tags))
     return max(counts.values(), default=0)
 
 
-def compute_report(rows: Sequence[GroupRows], *, inbox_photos: int | None = None) -> Report:
-    """As falhas e os grupos pendentes ficam fora das contas de acerto e de teto."""
+def _unseen_events(done: Sequence[GroupRows], branches: Sequence[str]) -> UnseenEvents:
+    """Os grupos de evento inédito julgados pela resposta de grupo: tag nova no ramo certo e no
+    tipo certo."""
+    unseen = [row for row in done if row.group.hidden_tag is not None]
+    branch_hits = 0
+    type_total = 0
+    type_hits = 0
+    for row in unseen:
+        hidden, new_tag = row.group.hidden_tag, row.group.new_tag
+        assert hidden is not None
+        parent = parent_path(hidden)
+        has_parent = parent is not None and parent in branches
+        type_total += has_parent
+        if new_tag is None:
+            continue
+        branch_hits += is_same_branch(new_tag["branch"], hidden)
+        type_hits += has_parent and new_tag["branch"] == parent
+    return UnseenEvents(
+        groups=len(unseen),
+        media=sum(len(row.items) for row in unseen),
+        new_tag=sum(1 for row in unseen if row.group.new_tag is not None),
+        existing_tag=sum(1 for row in unseen if row.group.group_tag is not None),
+        none_of_these=sum(
+            1 for row in unseen if row.group.group_tag is None and row.group.new_tag is None
+        ),
+        branch=Rate(hits=branch_hits, total=len(unseen)),
+        type=Rate(hits=type_hits, total=type_total),
+    )
+
+
+def _name_quality(done: Sequence[GroupRows], embedding_model: str | None) -> NameQuality:
+    proposed = [
+        row.group
+        for row in done
+        if row.group.hidden_tag is not None and row.group.new_tag is not None
+    ]
+    similarities = [
+        group.name_similarity for group in proposed if group.name_similarity is not None
+    ]
+    reason = None
+    if len(similarities) < len(proposed):
+        missing = len(proposed) - len(similarities)
+        reason = (
+            NO_EMBEDDING_MODEL_REASON
+            if embedding_model is None
+            else f"O servidor não devolveu o embedding de {missing} "
+            f"{'nome' if missing == 1 else 'nomes'}."
+        )
+    return NameQuality(
+        proposed=len(proposed),
+        measured=len(similarities),
+        mean_similarity=sum(similarities) / len(similarities) if similarities else None,
+        embedding_model=embedding_model,
+        reason=reason,
+    )
+
+
+def compute_report(
+    rows: Sequence[GroupRows],
+    *,
+    branches: Sequence[str] = (),
+    embedding_model: str | None = None,
+    inbox_photos: int | None = None,
+) -> Report:
+    """As falhas e os grupos pendentes ficam fora das contas de acerto e de teto, e os grupos de
+    evento inédito (a tag certa saiu da lista) só entram na própria seção."""
     done = [row for row in rows if row.group.status == "done"]
     failed = [row for row in rows if row.group.status == "failed"]
+    known = [row for row in done if row.group.hidden_tag is None]
 
-    hits = 0
+    exact = type_ = branch = 0
     media = 0
     ceiling = 0
+    one_click = 0
     with_tag: Counter[str] = Counter()
     given: Counter[str] = Counter()
     tag_hits: Counter[str] = Counter()
-    for row in done:
+    for row in known:
         ceiling += _ceiling_hits(row.items)
+        group_exact = 0
         for item in row.items:
             media += 1
             tag = received_tag(row.group, item)
             true = set(item.true_tags)
             with_tag.update(true)
+            type_ += _matches_any(tag, item.true_tags, is_same_type)
+            branch += _matches_any(tag, item.true_tags, is_same_branch)
             if tag is not None:
                 given[tag] += 1
                 if tag in true:
-                    hits += 1
+                    group_exact += 1
                     tag_hits[tag] += 1
+        exact += group_exact
+        one_click += bool(row.items) and group_exact == len(row.items)
 
     outcomes = GroupOutcomes(
         total=len(done),
@@ -161,8 +307,15 @@ def compute_report(rows: Sequence[GroupRows], *, inbox_photos: int | None = None
     )
 
     return Report(
-        accuracy=Rate(hits=hits, total=media),
+        levels=Levels(
+            exact=Rate(hits=exact, total=media),
+            type=Rate(hits=type_, total=media),
+            branch=Rate(hits=branch, total=media),
+        ),
         ceiling=Rate(hits=ceiling, total=media),
+        unseen=_unseen_events(done, branches),
+        name_quality=_name_quality(done, embedding_model),
+        one_click=Rate(hits=one_click, total=len(known)),
         groups=outcomes,
         calls=sum(row.group.calls or 0 for row in rows),
         tags=[

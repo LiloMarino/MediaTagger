@@ -24,10 +24,12 @@ from ..classification.group_call import (
 from ..config import AppConfig
 from ..digikam.db import DigikamLibrary
 from ..jobs import Job, JobContext, JobStatus, Work
+from ..llm import first_embedding_model
 from ..state import StateDatabase, utc_now
 from .models import EvalGroup, EvalItem, EvalRun
+from .names import name_similarity
 from .report import GroupRows, Report, compute_report
-from .sampling import draw_groups, library_groups
+from .sampling import draw_groups, index_tag_moments, library_groups, unseen_event_tag
 
 DEFAULT_SAMPLE_SIZE = 200
 SEED_LIMIT = 2**31
@@ -55,7 +57,8 @@ class RunInfo(BaseModel):
     # Grupos já processados (com resposta ou falha) e o total sorteado.
     processed: int
     total: int
-    # Mídias que receberiam uma tag da Biblioteca delas, de quantas foram contadas.
+    # Mídias dos grupos com a lista inteira que receberiam uma tag da Biblioteca delas, de quantas
+    # foram contadas.
     hits: int
     counted: int
     # As mídias que acertariam com a tag mais comum do grupo, sobre as mesmas contadas.
@@ -78,7 +81,7 @@ def create_run(
     seed: int | None = None,
 ) -> EvalRun:
     """Sorteia os grupos de agora e grava a rodada com tudo o que a explica e a retoma: o
-    calendário de cada grupo já sai sem o ano dele."""
+    calendário de cada grupo já sai sem o ano dele e sem a tag que o grupo esconde."""
     suggestible = [tag.path for tag in library.suggestible_tags]
     groups = library_groups(library, suggestible)
     seed = secrets.randbelow(SEED_LIMIT) if seed is None else seed
@@ -104,13 +107,20 @@ def create_run(
     session.add(run)
     session.flush()
     known = set(suggestible)
+    moments = index_tag_moments(library.items, known)
     for members in sample:
         starts_at, ends_at = members[0].taken_at, members[-1].taken_at
+        hidden = unseen_event_tag(members, moments, known)
         group = EvalGroup(
             run_id=run.id,
             starts_at=starts_at,
             ends_at=ends_at,
-            calendar=[entry.model_dump() for entry in calendar_index.for_span(starts_at, ends_at)],
+            calendar=[
+                entry.model_dump()
+                for entry in calendar_index.for_span(starts_at, ends_at)
+                if entry.tag != hidden
+            ],
+            hidden_tag=hidden,
             status="pending",
         )
         session.add(group)
@@ -157,6 +167,25 @@ class _RunSettings:
     options: CallOptions
 
 
+def _embedding_model(
+    database: StateDatabase,
+    group_id: int,
+    model: ModelSettings,
+    transport: httpx.BaseTransport | None,
+) -> str | None:
+    """O modelo de embedding da rodada: o primeiro que o servidor lista, procurado quando o
+    primeiro nome novo pede a medida e gravado na rodada, que o usa nas retomadas."""
+    with database.session() as session:
+        group = session.get(EvalGroup, group_id)
+        assert group is not None
+        run = session.get(EvalRun, group.run_id)
+        assert run is not None
+        if run.embedding_model is None:
+            run.embedding_model = first_embedding_model(model.base_url, transport=transport)
+            session.commit()
+        return run.embedding_model
+
+
 def _process_group(
     database: StateDatabase,
     group_id: int,
@@ -173,6 +202,7 @@ def _process_group(
                 select(EvalItem.path).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
             )
         ]
+        hidden = group.hidden_tag
         request = GroupRequest(
             sources=paths,
             starts_at=group.starts_at,
@@ -180,8 +210,23 @@ def _process_group(
             calendar=[CalendarEntry.model_validate(entry) for entry in group.calendar],
         )
     # O modelo recebe só as imagens, as datas, o calendário e a lista de tags: as tags verdadeiras
-    # ficam de fora.
-    result = ask_group(request, settings.choices, settings.model, settings.options, transport)
+    # ficam de fora, e a tag escondida do grupo inédito sai da lista.
+    choices = TagChoices(
+        [tag for tag in settings.choices.tag_paths if tag != hidden], settings.choices.branches
+    )
+    result = ask_group(request, choices, settings.model, settings.options, transport)
+    similarity = None
+    if hidden is not None and result.answer is not None and result.answer.new_tag is not None:
+        embedding_model = _embedding_model(database, group_id, settings.model, transport)
+        if embedding_model is not None:
+            similarity = name_similarity(
+                settings.model.base_url,
+                embedding_model=embedding_model,
+                proposed_name=result.answer.new_tag.name,
+                expected_tag=hidden,
+                timeout=settings.model.timeout,
+                transport=transport,
+            )
 
     # O resultado vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
     # em curso.
@@ -206,6 +251,7 @@ def _process_group(
                 else {"branch": answer.new_tag.branch, "name": answer.new_tag.name}
             )
             group.description = answer.description
+            group.name_similarity = similarity
             items = session.scalars(
                 select(EvalItem).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
             )
@@ -290,7 +336,12 @@ def summarize(
     session: Session, run: EvalRun, *, inbox_photos: int | None = None, queued: bool = False
 ) -> RunReport:
     rows = load_rows(session, run.id)
-    report = compute_report(rows, inbox_photos=inbox_photos)
+    report = compute_report(
+        rows,
+        branches=run.branches,
+        embedding_model=run.embedding_model,
+        inbox_photos=inbox_photos,
+    )
     info = RunInfo(
         id=run.id,
         created_at=run.created_at,
@@ -305,8 +356,8 @@ def summarize(
         status=_run_status(session, run.id, queued=queued),
         processed=sum(1 for row in rows if row.group.status != "pending"),
         total=len(rows),
-        hits=report.accuracy.hits,
-        counted=report.accuracy.total,
+        hits=report.levels.exact.hits,
+        counted=report.levels.exact.total,
         ceiling_hits=report.ceiling.hits,
     )
     return RunReport(run=info, report=report)

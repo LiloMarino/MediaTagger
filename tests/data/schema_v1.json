@@ -448,10 +448,22 @@
         "type": "VARCHAR"
       },
       {
+        "name": "hidden_tag",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
+      },
+      {
         "name": "id",
         "nullable": false,
         "server_default": null,
         "type": "INTEGER"
+      },
+      {
+        "name": "name_similarity",
+        "nullable": true,
+        "server_default": null,
+        "type": "DOUBLE"
       },
       {
         "name": "new_tag",
@@ -614,6 +626,12 @@
         "nullable": false,
         "server_default": null,
         "type": "DATETIME"
+      },
+      {
+        "name": "embedding_model",
+        "nullable": true,
+        "server_default": null,
+        "type": "VARCHAR"
       },
       {
         "name": "events_branch",

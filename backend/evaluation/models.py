@@ -34,6 +34,9 @@ class EvalRun(Base):
     use_calendar: Mapped[bool]
     # O ramo de eventos de onde saiu o calendário; nulo quando nenhum valeu.
     events_branch: Mapped[str | None]
+    # O modelo de embedding de texto que mediu a qualidade do nome novo; nulo quando o servidor não
+    # oferecia nenhum.
+    embedding_model: Mapped[str | None]
 
 
 class EvalGroup(Base):
@@ -53,6 +56,12 @@ class EvalGroup(Base):
     # A tag nova que o modelo propôs: `{branch, name}`.
     new_tag: Mapped[dict[str, str] | None] = mapped_column(JSON)
     description: Mapped[str | None]
+    # A tag escondida da lista deste grupo (evento inédito simulado); nula nos grupos com a lista
+    # inteira.
+    hidden_tag: Mapped[str | None]
+    # O cosseno entre o nome da tag nova e o nome da tag escondida, de -1 a 1; nulo quando não foi
+    # medido.
+    name_similarity: Mapped[float | None]
     calls: Mapped[int | None]
     seconds: Mapped[float | None]
     failure_reason: Mapped[str | None]

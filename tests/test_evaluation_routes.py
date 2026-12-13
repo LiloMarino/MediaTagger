@@ -20,7 +20,12 @@ from backend.config import (
 )
 from backend.digikam.db import read_library
 from backend.evaluation.models import EvalGroup, EvalItem, EvalRun
-from backend.evaluation.sampling import draw_groups, library_groups
+from backend.evaluation.sampling import (
+    draw_groups,
+    index_tag_moments,
+    library_groups,
+    unseen_event_tag,
+)
 from backend.evaluation.service import create_run, make_work
 from backend.jobs import Job
 from backend.llm import NONE_OF_THESE
@@ -44,6 +49,9 @@ RUNS = "/api/evaluation/runs"
 NATAL_PATH, COMIDA_PATH = "Evento/Natal", "Conteúdo/Comida"
 NATAL, COMIDA, ANA, INTERNAL, ANIVERSARIO = 2, 4, 6, 8, 9
 FIRST_DAY = datetime(2020, 1, 1, 10, 0)
+# Longe de todas as datas dos testes: a mídia-âncora mostra que a tag existe em outro momento do
+# acervo.
+ANCHOR_DAY = datetime(2010, 6, 15, 10, 0)
 
 
 class Collection:
@@ -57,6 +65,7 @@ class Collection:
         self.inbox = root / "Entrada"
         self.inbox.mkdir()
         self._next_id = 1
+        self._next_anchor_id = 10_000
         with digikam_connection(self.database) as connection:
             add_tag(connection, 1, 0, "Evento")
             add_tag(connection, NATAL, 1, "Natal")
@@ -98,6 +107,21 @@ class Collection:
             (self.library / name).write_bytes(image_bytes((80, 60)))
         return image_id
 
+    def anchor(self, *tag_ids: int) -> None:
+        """Uma mídia sem arquivo, longe no tempo, com as tags: a tag deixa de ser inédita, e a
+        mídia nunca entra no sorteio."""
+        anchor_id = self._next_anchor_id
+        self._next_anchor_id += 1
+        with digikam_connection(self.database) as connection:
+            add_image(
+                connection,
+                anchor_id,
+                1,
+                f"ancora{anchor_id}.jpg",
+                *tag_ids,
+                taken=ANCHOR_DAY.strftime("%Y-%m-%dT%H:%M:%S.000"),
+            )
+
     def save_config(self, *, model: str = "um-modelo", events_branch: str | None = None) -> None:
         save_config(
             AppConfig(
@@ -117,6 +141,7 @@ class Collection:
 @pytest.fixture
 def collection(app_dirs: Path) -> Collection:
     collection = Collection(app_dirs)
+    collection.anchor(NATAL, COMIDA)
     collection.save_config()
     return collection
 
@@ -195,6 +220,67 @@ def test_the_same_seed_over_the_same_groups_draws_the_same_sample(collection: Co
     assert draw_groups(groups, 4, seed=11) == sample
     assert draw_groups(list(reversed(groups)), 4, seed=11) == sample
     assert len(draw_groups(groups, 99, seed=11)) == 10
+
+
+# --- o evento inédito pela regra -------------------------------------------------------------
+
+
+def unseen_tag_of(collection: Collection, first: int) -> str | None:
+    """A tag inédita do grupo que começa na mídia `first`, pela regra de dois dias."""
+    library = read_library(collection.database, drives=dict)
+    suggestible = {tag.path for tag in library.suggestible_tags}
+    (group,) = (g for g in library_groups(library, suggestible) if g[0].id == first)
+    return unseen_event_tag(group, index_tag_moments(library.items, suggestible), suggestible)
+
+
+def test_a_tag_seen_only_within_two_days_of_the_group_is_unseen_and_beyond_that_it_is_not(
+    collection: Collection,
+) -> None:
+    day = datetime(2024, 5, 10, 19, 0)
+    group = collection.add("a.jpg", ANIVERSARIO, at=day)
+    # Exatamente 2 dias depois do fim do grupo ainda é o mesmo evento.
+    collection.add("b.jpg", ANIVERSARIO, at=day + timedelta(days=2))
+    assert unseen_tag_of(collection, group) == ANIVERSARIO_PATH
+
+    # Um minuto além: o acervo viu a tag em outro momento.
+    collection.add("c.jpg", ANIVERSARIO, at=day + timedelta(days=2, minutes=1))
+    assert unseen_tag_of(collection, group) is None
+
+
+def test_a_media_of_the_tag_without_a_date_elsewhere_in_the_library_makes_it_not_unseen(
+    collection: Collection,
+) -> None:
+    group = collection.add("a.jpg", ANIVERSARIO, at=datetime(2024, 5, 10, 19, 0))
+    assert unseen_tag_of(collection, group) == ANIVERSARIO_PATH
+
+    with digikam_connection(collection.database) as connection:
+        add_image(connection, 500, 1, "sem_data.jpg", ANIVERSARIO)
+
+    assert unseen_tag_of(collection, group) is None
+
+
+def test_the_most_common_tag_of_the_group_is_the_one_judged_and_the_deeper_wins_a_tie(
+    collection: Collection,
+) -> None:
+    day = datetime(2024, 5, 10, 19, 0)
+    with digikam_connection(collection.database) as connection:
+        add_tag(connection, 20, ANIVERSARIO, "Maria")
+    first = collection.add("a.jpg", COMIDA, at=day)
+    collection.add("b.jpg", ANIVERSARIO, 20, at=day + timedelta(minutes=10))
+    collection.add("c.jpg", ANIVERSARIO, 20, at=day + timedelta(minutes=20))
+    # Comida aparece em outro dia do acervo; Aniversário e Maria somam 2 cada no grupo.
+    collection.add("d.jpg", COMIDA, at=day + timedelta(days=30))
+
+    assert unseen_tag_of(collection, first) == f"{ANIVERSARIO_PATH}/Maria"
+
+
+def test_a_library_with_one_suggestible_tag_has_no_unseen_event(app_dirs: Path) -> None:
+    only = Collection(app_dirs)
+    with digikam_connection(only.database) as connection:
+        connection.execute("DELETE FROM Tags WHERE id NOT IN (1, ?)", (NATAL,))
+    first = only.add("a.jpg", NATAL, at=datetime(2024, 5, 10, 19, 0))
+
+    assert unseen_tag_of(only, first) is None
 
 
 # --- o calendário de cada grupo -------------------------------------------------------------
@@ -660,7 +746,7 @@ def test_accuracy_and_ceiling_come_out_right_in_a_case_worked_by_hand(
     body = client.get(f"{RUNS}/{run_id}").json()
 
     report = body["report"]
-    assert report["accuracy"] == {"hits": 7, "total": 11}
+    assert report["levels"]["exact"] == {"hits": 7, "total": 11}
     assert report["ceiling"] == {"hits": 9, "total": 11}
     assert report["groups"] == {"total": 5, "tag": 4, "new_tag": 0, "none_of_these": 1}
     assert report["calls"] == 6
@@ -697,7 +783,7 @@ def test_the_report_route_has_the_projection_from_the_inbox_now(
 
     assert body["run"]["id"] == run_id
     assert body["report"]["groups"]["total"] == 2
-    assert body["report"]["accuracy"] == {"hits": 1, "total": 2}
+    assert body["report"]["levels"]["exact"] == {"hits": 1, "total": 2}
     assert body["report"]["timing"]["inbox_photos"] == 3
     assert body["report"]["timing"]["projected_hours"] > 0
     assert (body["run"]["hits"], body["run"]["counted"]) == (1, 2)
@@ -719,7 +805,7 @@ def test_a_stopped_run_has_the_partial_report(make_client, collection: Collectio
 
     report = client.get(f"{RUNS}/{client.get(RUNS).json()[0]['id']}").json()["report"]
     assert (report["groups"]["total"], report["pending"]) == (1, 2)
-    assert report["accuracy"] == {"hits": 1, "total": 1}
+    assert report["levels"]["exact"] == {"hits": 1, "total": 1}
 
 
 def test_unknown_run_is_404_and_resuming_a_finished_run_has_nothing_to_do(
@@ -843,3 +929,269 @@ def test_the_running_job_becomes_interrupted_when_the_app_opens_and_can_be_resum
     wait_for_job(client)
     assert resumed.status_code == 200
     assert client.get(RUNS).json()[0]["status"] == "done"
+
+
+# --- o evento inédito simulado --------------------------------------------------------------
+
+EMBEDDING_MODEL = "modelo-de-embedding"
+ANIVERSARIO_PATH = "Evento/Aniversário"
+UNSEEN_DAY = datetime(2024, 5, 10, 19, 0)
+
+
+def tag_list_of(request: httpx.Request) -> list[str]:
+    return schema_of(request)["properties"]["group_tag"]["enum"]
+
+
+def embeddings_of(vectors: dict[str, list[float]]):
+    """O `/v1/embeddings` falso: o vetor de cada texto vem de `vectors`."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        texts = json.loads(request.content)["input"]
+        data = [{"index": number, "embedding": vectors[text]} for number, text in enumerate(texts)]
+        return httpx.Response(200, json={"data": data})
+
+    return handler
+
+
+def add_unseen_collection(collection: Collection) -> None:
+    """Um evento só do dia 10 de maio de 2024 (o grupo, e a mídia do dia seguinte), e um Natal que
+    o acervo já viu em outra época."""
+    collection.add("aniv1.jpg", ANIVERSARIO, at=UNSEEN_DAY)
+    collection.add("aniv2.jpg", ANIVERSARIO, at=UNSEEN_DAY + timedelta(minutes=30))
+    collection.add("natal1.jpg", NATAL, at=datetime(2024, 3, 1, 10, 0))
+    collection.add("natal2.jpg", NATAL, at=datetime(2024, 8, 1, 10, 0))
+
+
+def unseen_chat(request: httpx.Request) -> httpx.Response:
+    """O modelo que, sem a tag do aniversário na lista, propõe uma tag nova para ele."""
+    if ANIVERSARIO_PATH in text_of(request):
+        return reply(NATAL_PATH)
+    return reply("novo", new_tag=("Evento", "Festa de Maria"))
+
+
+def hidden_tags_of(client: TestClient, run_id: int) -> dict[str, str | None]:
+    """A tag escondida de cada grupo, pelo nome da primeira mídia dele."""
+    items = items_of(client, run_id)
+    return {
+        Path(
+            min((item for item in items if item.group_id == group.id), key=lambda i: i.id).path
+        ).name: group.hidden_tag
+        for group in groups_of(client, run_id)
+    }
+
+
+def run_report(client: TestClient, run_id: int) -> dict[str, Any]:
+    return client.get(f"{RUNS}/{run_id}").json()["report"]
+
+
+def test_the_most_common_tag_of_an_unseen_event_leaves_the_list_sent_to_the_model(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return reply(NATAL_PATH)
+
+    client = make_client(handler)
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    assert hidden_tags_of(client, run_id) == {
+        "aniv1.jpg": ANIVERSARIO_PATH,
+        "natal1.jpg": None,
+        "natal2.jpg": None,
+    }
+    # Uma chamada por grupo: a do evento inédito não leva a tag do aniversário em lugar nenhum.
+    lists = [tag_list_of(request) for request in seen]
+    assert sorted(ANIVERSARIO_PATH in tags for tags in lists) == [False, True, True]
+    unseen = next(request for request in seen if ANIVERSARIO_PATH not in tag_list_of(request))
+    assert ANIVERSARIO_PATH not in text_of(unseen)
+    content = schema_of(unseen)["properties"]["outliers"]["items"]["properties"]["tag"]["enum"]
+    assert ANIVERSARIO_PATH not in content
+
+
+def test_an_event_that_exists_far_away_in_the_library_is_not_unseen(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    # O aniversário da mesma pessoa, um ano antes: a tag já existe no acervo.
+    collection.add("aniv_antigo.jpg", ANIVERSARIO, at=UNSEEN_DAY - timedelta(days=365))
+    client = make_client(lambda request: reply(NATAL_PATH))
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    assert set(hidden_tags_of(client, run_id).values()) == {None}
+
+
+def test_a_media_next_to_the_group_in_another_year_does_not_bring_the_hidden_tag_back_by_calendar(
+    make_client, collection: Collection
+) -> None:
+    collection.save_config(events_branch="Evento")
+    # O mesmo aniversário, passando da meia-noite do ano novo: dois grupos, um em cada ano.
+    collection.add("aniv1.jpg", ANIVERSARIO, at=datetime(2024, 12, 31, 22, 0))
+    collection.add("aniv2.jpg", ANIVERSARIO, at=datetime(2025, 1, 1, 11, 0))
+    collection.add("natal1.jpg", NATAL, at=datetime(2024, 3, 1, 10, 0))
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return reply(NATAL_PATH)
+
+    client = make_client(handler)
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    hidden = hidden_tags_of(client, run_id)
+    assert (hidden["aniv1.jpg"], hidden["aniv2.jpg"]) == (ANIVERSARIO_PATH, ANIVERSARIO_PATH)
+    assert all(
+        ANIVERSARIO_PATH not in text_of(request)
+        for request in seen
+        if ANIVERSARIO_PATH not in tag_list_of(request)
+    )
+    stored = {group.hidden_tag: group.calendar for group in groups_of(client, run_id)}
+    assert stored[ANIVERSARIO_PATH] == []
+
+
+def test_a_new_tag_in_the_right_branch_is_a_hit_and_its_name_is_measured_by_embedding(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    requests: list[httpx.Request] = []
+    handler = fake_model_server(
+        lm_studio=[
+            lm_studio_model("um-modelo", "loaded"),
+            lm_studio_model(EMBEDDING_MODEL, "not-loaded", "embeddings"),
+        ],
+        chat=unseen_chat,
+        embeddings=embeddings_of({"Festa de Maria": [1.0, 0.0], "Aniversário": [1.0, 1.0]}),
+        requests=requests,
+    )
+    client = make_client(handler)
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    report = run_report(client, run_id)
+    assert report["unseen"] == {
+        "groups": 1,
+        "media": 2,
+        "new_tag": 1,
+        "existing_tag": 0,
+        "none_of_these": 0,
+        "branch": {"hits": 1, "total": 1},
+        "type": {"hits": 1, "total": 1},
+    }
+    quality = report["name_quality"]
+    assert (quality["proposed"], quality["measured"]) == (1, 1)
+    assert quality["mean_similarity"] == pytest.approx(0.7071, abs=1e-4)
+    assert (quality["embedding_model"], quality["reason"]) == (EMBEDDING_MODEL, None)
+    # O acerto por nível e o esforço olham só os grupos com a lista inteira (os dois Natais).
+    assert report["levels"]["exact"] == {"hits": 2, "total": 2}
+    assert report["one_click"] == {"hits": 2, "total": 2}
+    embedded = [json.loads(r.content) for r in requests if r.url.path == "/v1/embeddings"]
+    assert [body["model"] for body in embedded] == [EMBEDDING_MODEL]
+    assert embedded[0]["input"] == ["Festa de Maria", "Aniversário"]
+    # A rodada guarda o modelo que mediu; o tempo por mídia não inclui o pedido de embedding.
+    with database_of(client).session() as session:
+        assert session.get(EvalRun, run_id).embedding_model == EMBEDDING_MODEL  # type: ignore[union-attr]
+
+
+def test_without_an_embedding_model_the_name_is_not_measured_and_the_report_says_why(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model("um-modelo", "loaded")], chat=unseen_chat
+    )
+    client = make_client(handler)
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    report = run_report(client, client.get(RUNS).json()[0]["id"])
+    quality = report["name_quality"]
+    assert (quality["proposed"], quality["measured"], quality["mean_similarity"]) == (1, 0, None)
+    assert quality["embedding_model"] is None
+    assert quality["reason"] == "O servidor não lista nenhum modelo de embedding de texto."
+    # O resto da medição segue.
+    assert report["unseen"]["branch"] == {"hits": 1, "total": 1}
+
+
+def test_a_failing_embedding_server_leaves_the_name_not_measured_without_failing_the_group(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    handler = fake_model_server(
+        lm_studio=[lm_studio_model(EMBEDDING_MODEL, "not-loaded", "embeddings")],
+        chat=unseen_chat,
+        embeddings=lambda request: httpx.Response(500, text="quebrou"),
+    )
+    client = make_client(handler)
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    report = run_report(client, client.get(RUNS).json()[0]["id"])
+    assert report["failures"]["failed"] == 0
+    assert report["name_quality"]["measured"] == 0
+    assert report["name_quality"]["reason"] == "O servidor não devolveu o embedding de 1 nome."
+
+
+def test_a_run_from_before_the_unseen_events_opens_with_nothing_to_measure(
+    make_client, collection: Collection
+) -> None:
+    collection.add("natal.jpg", NATAL)
+    database = StateDatabase()
+    database.open()
+    with database.session() as session:
+        run = EvalRun(
+            created_at=utc_now(),
+            base_url="http://modelo.test/v1",
+            model="um-modelo",
+            max_side=64,
+            tag_paths=[NATAL_PATH],
+            branches=["Evento"],
+            requested_size=5,
+            seed=1,
+            mosaic_size=9,
+            use_calendar=True,
+            events_branch=None,
+        )
+        session.add(run)
+        session.flush()
+        group = EvalGroup(
+            run_id=run.id, calendar=[], status="done", group_tag=NATAL_PATH, seconds=1.0, calls=1
+        )
+        session.add(group)
+        session.flush()
+        session.add(
+            EvalItem(
+                group_id=group.id,
+                digikam_image_id=1,
+                path=str(collection.library / "natal.jpg"),
+                true_tags=[NATAL_PATH],
+            )
+        )
+        session.commit()
+        run_id = run.id
+    database.close()
+    client = make_client(lambda request: reply(NATAL_PATH))
+
+    report = run_report(client, run_id)
+
+    assert report["levels"]["exact"] == {"hits": 1, "total": 1}
+    assert report["unseen"]["groups"] == 0
+    assert report["name_quality"] == {
+        "proposed": 0,
+        "measured": 0,
+        "mean_similarity": None,
+        "embedding_model": None,
+        "reason": None,
+    }

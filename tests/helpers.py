@@ -280,10 +280,12 @@ def fake_model_server(
     listed: Sequence[str] = (),
     lm_studio: Sequence[dict[str, Any]] | None = None,
     chat: Callable[[httpx.Request], httpx.Response] | None = None,
+    embeddings: Callable[[httpx.Request], httpx.Response] | None = None,
     requests: list[httpx.Request] | None = None,
 ) -> Callable[[httpx.Request], httpx.Response]:
     """O servidor do modelo falso: `/v1/models` lista `listed`; `/api/v0/models` (só no LM Studio)
-    devolve `lm_studio` e, sem ele, é 404; `chat/completions` vai para `chat`."""
+    devolve `lm_studio` e, sem ele, é 404; `chat/completions` vai para `chat` e `embeddings` para
+    `embeddings`."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         if requests is not None:
@@ -297,6 +299,8 @@ def fake_model_server(
             return httpx.Response(200, json={"data": [{"id": name} for name in listed]})
         if path == "/v1/chat/completions" and chat is not None:
             return chat(request)
+        if path == "/v1/embeddings" and embeddings is not None:
+            return embeddings(request)
         return httpx.Response(404)
 
     return handler

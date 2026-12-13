@@ -2066,6 +2066,16 @@ export interface components {
             /** Moved */
             moved: components["schemas"]["OperationInfo"][];
         };
+        /**
+         * Levels
+         * @description O acerto de cada nível, em mídias, sobre as mesmas mídias: quem acerta o nível de baixo
+         *     acerta o de cima.
+         */
+        Levels: {
+            exact: components["schemas"]["Rate"];
+            type: components["schemas"]["Rate"];
+            branch: components["schemas"]["Rate"];
+        };
         /** LibraryPreview */
         LibraryPreview: {
             /** Library Folder */
@@ -2148,6 +2158,23 @@ export interface components {
             /** Same Content */
             same_content: boolean;
         };
+        /**
+         * NameQuality
+         * @description A parecença entre o nome proposto e o da tag escondida, de 0 (nada a ver) a 1 (mesmo
+         *     sentido).
+         */
+        NameQuality: {
+            /** Proposed */
+            proposed: number;
+            /** Measured */
+            measured: number;
+            /** Mean Similarity */
+            mean_similarity: number | null;
+            /** Embedding Model */
+            embedding_model: string | null;
+            /** Reason */
+            reason: string | null;
+        };
         /** NewTag */
         NewTag: {
             /** Branch */
@@ -2211,8 +2238,11 @@ export interface components {
         };
         /** Report */
         Report: {
-            accuracy: components["schemas"]["Rate"];
+            levels: components["schemas"]["Levels"];
             ceiling: components["schemas"]["Rate"];
+            unseen: components["schemas"]["UnseenEvents"];
+            name_quality: components["schemas"]["NameQuality"];
+            one_click: components["schemas"]["Rate"];
             groups: components["schemas"]["GroupOutcomes"];
             /** Calls */
             calls: number;
@@ -2673,6 +2703,24 @@ export interface components {
             action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost" | "restore_sidecar" | "remove_sidecar" | "sidecar_changed" | "backup_missing";
             /** Message */
             message: string;
+        };
+        /**
+         * UnseenEvents
+         * @description Os grupos de evento inédito simulado: a tag mais comum do grupo saiu da lista do modelo.
+         */
+        UnseenEvents: {
+            /** Groups */
+            groups: number;
+            /** Media */
+            media: number;
+            /** New Tag */
+            new_tag: number;
+            /** Existing Tag */
+            existing_tag: number;
+            /** None Of These */
+            none_of_these: number;
+            branch: components["schemas"]["Rate"];
+            type: components["schemas"]["Rate"];
         };
         /** ValidationError */
         ValidationError: {

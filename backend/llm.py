@@ -178,6 +178,53 @@ def resolve_model(
     return ResolvedModel(name=names[0], source="loaded")
 
 
+def first_embedding_model(
+    base_url: str, *, transport: httpx.BaseTransport | None = None
+) -> str | None:
+    """O primeiro modelo de embedding que o servidor lista; `None` quando não há nenhum ou o
+    servidor não diz o tipo de cada modelo (só o LM Studio diz, em `/api/v0/models`)."""
+    try:
+        entries = _lm_studio_entries(base_url, transport)
+    except LlmError:
+        return None
+    for entry in entries or ():
+        if entry.get("type") == EMBEDDINGS_TYPE:
+            return str(entry["id"])
+    return None
+
+
+def embed_texts(
+    base_url: str,
+    *,
+    model: str,
+    texts: list[str],
+    timeout: float = MODELS_TIMEOUT_SECONDS,
+    transport: httpx.BaseTransport | None = None,
+) -> list[list[float]]:
+    """Um vetor para cada texto, na ordem dada (`POST {base_url}/embeddings`)."""
+    body = _request(
+        "POST",
+        _endpoint(base_url, "embeddings"),
+        timeout=timeout,
+        transport=transport,
+        json_body={"model": model, "input": texts},
+    )
+    try:
+        vectors = [[float(value) for value in item["embedding"]] for item in body["data"]]
+    except (KeyError, TypeError, ValueError) as error:
+        raise LlmError(
+            "A resposta de embeddings do servidor tem um formato inesperado.",
+            reason=REASON_OUTSIDE_SCHEMA,
+            raw_text=json.dumps(body, ensure_ascii=False),
+        ) from error
+    if len(vectors) != len(texts):
+        raise LlmError(
+            "O servidor devolveu um número de vetores diferente do de textos.",
+            reason=REASON_OUTSIDE_SCHEMA,
+        )
+    return vectors
+
+
 def complete_text(
     base_url: str,
     *,

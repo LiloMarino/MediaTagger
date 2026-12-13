@@ -77,6 +77,7 @@ def upgrade() -> None:
         sa.Column("mosaic_size", sa.Integer(), nullable=False),
         sa.Column("use_calendar", sa.Boolean(), nullable=False),
         sa.Column("events_branch", sa.String(), nullable=True),
+        sa.Column("embedding_model", sa.String(), nullable=True),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_eval_run")),
     )
     op.create_table(
@@ -213,6 +214,8 @@ def upgrade() -> None:
         sa.Column("group_tag", sa.String(), nullable=True),
         sa.Column("new_tag", sa.JSON(), nullable=True),
         sa.Column("description", sa.String(), nullable=True),
+        sa.Column("hidden_tag", sa.String(), nullable=True),
+        sa.Column("name_similarity", sa.Double(), nullable=True),
         sa.Column("calls", sa.Integer(), nullable=True),
         sa.Column("seconds", sa.Double(), nullable=True),
         sa.Column("failure_reason", sa.String(), nullable=True),

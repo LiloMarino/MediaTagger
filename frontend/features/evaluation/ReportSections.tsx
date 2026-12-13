@@ -18,11 +18,13 @@ import {
 import { formatCount, formatNumber, formatPercent, formatProportion } from '@/shared/lib/format'
 
 import type { RunReport } from './api'
-import { formatProjection, formatSeconds } from './format'
+import { formatProjection, formatSeconds, formatSimilarity } from './format'
 import { MetricLabel } from './MetricLabel'
 
 type Report = RunReport['report']
 type TagStat = Report['tags'][number]
+
+const NO_UNSEEN_GROUPS = 'nenhum grupo da amostra simulou evento inédito'
 
 type ReportSectionsProps = {
   // Uma rodada mostra o relatório; duas mostram a comparação, uma coluna para cada.
@@ -87,22 +89,31 @@ function MetricRow({ runs, label, description, hint, cell }: MetricRowProps) {
   )
 }
 
+type Rate = Report['ceiling']
+
+// "164 de 200 (82%)" com a unidade da amostra; sem amostra, o aviso.
+function rateText(rate: Rate, unit: string) {
+  if (rate.total === 0) return 'sem resposta contada'
+  return `${formatProportion(rate.hits, rate.total)} ${unit}`
+}
+
 function AccuracySection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
-      title="Acerto nas mídias que já têm tag"
-      description="Para cada mídia, a tag que o app daria (a do grupo, ou a própria da mídia quando ela destoa do grupo) é comparada com as tags que ela já tem no acervo. Contam só os grupos com resposta válida."
+      title="Acerto por nível nas mídias que já têm tag"
+      description="Para cada mídia, a tag que o app daria (a do grupo, ou a própria da mídia quando ela destoa do grupo) é comparada com as tags que ela já tem no acervo, em três níveis de rigor. Contam só os grupos com resposta válida e com a lista de tags inteira; os grupos de evento inédito simulado aparecem na seção própria."
       runs={runs}
     >
       <MetricRow
         runs={runs}
-        label="Acerto"
-        description="Das mídias, em quantas a tag dada está entre as que o acervo já tem."
+        label="Acerto exato"
+        description="Das mídias, em quantas a tag dada é uma das que o acervo já tem."
         hint={
           <>
             <p>
-              A cada 100 mídias, quantas receberiam a tag certa. Exemplo: "164 de 200 (82%)" quer
-              dizer que 164 das 200 mídias contadas ficariam com uma tag que o acervo confirma.
+              A cada 100 mídias, quantas receberiam exatamente a tag certa. Exemplo: "164 de 200
+              mídias (82%)" quer dizer que 164 das 200 mídias contadas ficariam com uma tag que o
+              acervo confirma.
             </p>
             <p>
               Quanto maior, melhor; o que importa é o quão perto ele chega do teto do agrupamento,
@@ -111,16 +122,50 @@ function AccuracySection({ runs }: ReportSectionsProps) {
             </p>
           </>
         }
-        cell={({ accuracy }) =>
-          accuracy.total === 0
-            ? 'sem resposta contada'
-            : `${formatPercent(accuracy.hits, accuracy.total)} (${formatNumber(accuracy.hits)} de ${formatNumber(accuracy.total)} mídias)`
+        cell={({ levels }) => rateText(levels.exact, 'mídias')}
+      />
+      <MetricRow
+        runs={runs}
+        label="Acerto no tipo"
+        description="Como o exato, e também vale a tag-pai ou uma filha da tag certa."
+        hint={
+          <>
+            <p>
+              Conta como acerto a tag certa, a tag-pai dela ou uma filha dela. Exemplo: a mídia tem
+              "Evento/Natal"; o app dar "Evento/Natal" (exato), "Evento" (pai) ou
+              "Evento/Natal/Ceia" (filha) vale aqui; "Evento/Páscoa" não.
+            </p>
+            <p>
+              Sempre é igual ou maior que o exato. A distância entre os dois mostra quantos erros
+              foram "quase": o tipo certo com a tag mais ou menos específica do que a do acervo.
+            </p>
+          </>
         }
+        cell={({ levels }) => rateText(levels.type, 'mídias')}
+      />
+      <MetricRow
+        runs={runs}
+        label="Acerto no ramo"
+        description="Como o tipo, e também vale qualquer tag sob o mesmo primeiro nível da árvore."
+        hint={
+          <>
+            <p>
+              Conta como acerto quando a tag dada está sob o mesmo primeiro nível (o ramo) de uma
+              das tags da mídia. Exemplo: a mídia tem "Evento/Natal"; o app dar "Evento/Páscoa"
+              acerta o ramo "Evento" e erra o evento.
+            </p>
+            <p>
+              Sempre é igual ou maior que o tipo. Se o ramo é alto e o exato é baixo, o modelo
+              entende o tipo de assunto e erra qual é o evento.
+            </p>
+          </>
+        }
+        cell={({ levels }) => rateText(levels.branch, 'mídias')}
       />
       <MetricRow
         runs={runs}
         label="Teto do agrupamento"
-        description="O melhor acerto possível dando uma só tag por grupo."
+        description="O melhor acerto exato possível dando uma só tag por grupo."
         hint={
           <>
             <p>
@@ -129,16 +174,186 @@ function AccuracySection({ runs }: ReportSectionsProps) {
               mesmo grupo não podem ser todas certas, por melhor que o modelo seja.
             </p>
             <p>
-              Exemplo: "186 de 200 (93%)" quer dizer que, mesmo com um modelo perfeito, 14 mídias
-              ficariam sem a tag certa por terem caído num grupo de outro assunto. O teto mostra
-              quanto o agrupamento por horário limita o resultado; o acerto não passa dele.
+              Exemplo: "186 de 200 mídias (93%)" quer dizer que, mesmo com um modelo perfeito, 14
+              mídias ficariam sem a tag certa por terem caído num grupo de outro assunto. O teto
+              mostra quanto o agrupamento por horário limita o resultado; o acerto exato não passa
+              dele.
             </p>
           </>
         }
-        cell={({ ceiling }) =>
-          ceiling.total === 0
+        cell={({ ceiling }) => rateText(ceiling, 'mídias')}
+      />
+    </SectionCard>
+  )
+}
+
+function UnseenSection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Evento inédito simulado"
+      description="Grupos cuja tag mais comum só existe no acervo a até 2 dias do próprio grupo. Nesses grupos a tag sai da lista de tags e do calendário, para ver se o modelo propõe uma tag nova no lugar certo."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Grupos simulados"
+        description="Quantos grupos da amostra tiveram a tag escondida."
+        hint={
+          <>
+            <p>
+              É o tamanho da amostra desta seção. Exemplo: "12 de 200 (6%)" quer dizer que em 12 dos
+              200 grupos o evento é novo para o acervo e o modelo não pôde escolher a tag dele.
+            </p>
+            <p>
+              Com menos de uns 10 grupos, as porcentagens abaixo balançam muito: "1 de 1 (100%)" não
+              diz o mesmo que "80 de 80".
+            </p>
+          </>
+        }
+        cell={({ unseen, groups }) =>
+          `${formatProportion(unseen.groups, groups.total)} grupos (${formatCount(unseen.media, 'mídia', 'mídias')})`
+        }
+      />
+      <MetricRow
+        runs={runs}
+        label="Como o modelo respondeu"
+        description="Dos grupos simulados, quantos receberam tag nova, tag da lista ou nenhuma destas."
+        hint={
+          <p>
+            Com a tag certa fora da lista, o esperado é "tag nova". Tag da lista quer dizer que o
+            modelo encaixou o evento em outra tag que já existe; "nenhuma destas" quer dizer que ele
+            desistiu. Exemplo: "tag nova em 9 de 12" é bom; "tag da lista em 9 de 12" é o modelo
+            forçando o evento numa tag errada.
+          </p>
+        }
+        cell={({ unseen }) =>
+          unseen.groups === 0 ? (
+            NO_UNSEEN_GROUPS
+          ) : (
+            <ul>
+              <li>Tag nova: {formatProportion(unseen.new_tag, unseen.groups)}</li>
+              <li>Tag da lista: {formatProportion(unseen.existing_tag, unseen.groups)}</li>
+              <li>Nenhuma destas: {formatProportion(unseen.none_of_these, unseen.groups)}</li>
+            </ul>
+          )
+        }
+      />
+      <MetricRow
+        runs={runs}
+        label="Tag nova no ramo certo"
+        description="O modelo propôs uma tag nova sob o mesmo primeiro nível da tag escondida."
+        hint={
+          <>
+            <p>
+              Exemplo: a tag escondida é "Evento/Aniversário/Maria" e o modelo propôs uma tag nova
+              no ramo "Evento" ou "Evento/Aniversário": acertou o ramo. "7 de 12 (58%)" quer dizer
+              que em 7 dos 12 grupos o modelo soube onde a tag nova mora.
+            </p>
+            <p>Quanto maior, melhor.</p>
+          </>
+        }
+        cell={({ unseen }) =>
+          unseen.branch.total === 0
+            ? NO_UNSEEN_GROUPS
+            : `${formatProportion(unseen.branch.hits, unseen.branch.total)} grupos`
+        }
+      />
+      <MetricRow
+        runs={runs}
+        label="Tag nova no tipo certo"
+        description="O modelo propôs a tag nova dentro da tag-pai da tag escondida."
+        hint={
+          <>
+            <p>
+              Exemplo: a tag escondida é "Evento/Aniversário/Maria" e o modelo propôs a tag nova
+              dentro de "Evento/Aniversário", que é o pai dela: acertou o tipo. Só entram aqui os
+              grupos cuja tag escondida tem a tag-pai entre os ramos que o modelo podia escolher.
+            </p>
+            <p>É mais exigente que o ramo. Quanto maior, melhor.</p>
+          </>
+        }
+        cell={({ unseen }) =>
+          unseen.type.total === 0
+            ? 'nenhum grupo com a tag-pai entre os ramos'
+            : `${formatProportion(unseen.type.hits, unseen.type.total)} grupos`
+        }
+      />
+    </SectionCard>
+  )
+}
+
+function NameQualitySection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Qualidade do nome novo"
+      description="Quanto o nome que o modelo deu à tag nova se parece com o nome que quem usa deu à tag escondida."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Parecença do nome"
+        description="De 0 (nada a ver) a 1 (mesmo sentido), a média dos nomes propostos nos grupos simulados."
+        hint={
+          <>
+            <p>
+              O app transforma cada nome em uma lista de números (o embedding, que guarda o sentido
+              do texto) e mede o ângulo entre as duas listas (o cosseno). Exemplo: "Festa de Maria"
+              contra "Aniversário" dá cerca de 0,7; "Festa de Maria" contra "Natal" dá bem menos.
+            </p>
+            <p>
+              Quanto mais perto de 1, melhor. Como regra aproximada, acima de 0,7 costuma ser o
+              mesmo assunto e abaixo de 0,4 é pouco relacionado, mas a escala muda com o modelo de
+              embedding: use para comparar rodadas feitas com o mesmo modelo. Amostra pequena
+              engana: "0,90 em 2 nomes" pesa pouco.
+            </p>
+          </>
+        }
+        cell={({ name_quality: quality }) => {
+          if (quality.proposed === 0) return 'nenhum nome novo proposto em grupo inédito'
+          const measured =
+            quality.mean_similarity === null
+              ? 'não medido'
+              : `${formatSimilarity(quality.mean_similarity)} (média de ${formatCount(quality.measured, 'nome', 'nomes')} de ${formatNumber(quality.proposed)} propostos${quality.embedding_model ? `, modelo ${quality.embedding_model}` : ''})`
+          return (
+            <>
+              <p>{measured}</p>
+              {quality.reason && <p className="text-muted-foreground">{quality.reason}</p>}
+            </>
+          )
+        }}
+      />
+    </SectionCard>
+  )
+}
+
+function EffortSection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Esforço na Revisão"
+      description="Quantos grupos a Revisão aprovaria com um clique, nos grupos com a lista de tags inteira."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Grupos aprovados em um clique"
+        description="Grupos em que toda mídia recebeu uma tag que o acervo confirma."
+        hint={
+          <>
+            <p>
+              Um grupo só se aprova sem mexer quando todas as mídias dele ficaram com a tag certa.
+              Exemplo: "150 de 200 (75%)" quer dizer que 150 dos 200 grupos passam direto e 50 pedem
+              correção.
+            </p>
+            <p>
+              Quanto maior, menos trabalho na Revisão. Um grupo com uma só mídia errada já conta
+              como não aprovado, então o número fica abaixo do acerto exato.
+            </p>
+          </>
+        }
+        cell={({ one_click: oneClick }) =>
+          oneClick.total === 0
             ? 'sem resposta contada'
-            : `${formatPercent(ceiling.hits, ceiling.total)} (${formatNumber(ceiling.hits)} de ${formatNumber(ceiling.total)} mídias)`
+            : `${formatProportion(oneClick.hits, oneClick.total)} grupos`
         }
       />
     </SectionCard>
@@ -181,9 +396,10 @@ function GroupsSection({ runs }: ReportSectionsProps) {
         'Com tag nova',
         'O modelo propôs uma tag que a árvore não tem.',
         <p>
-          Na medição não há como conferir uma tag que não existe, então esses grupos não contam como
-          acerto. Número alto pode indicar que a lista de tags não cobre o seu acervo, ou um modelo
-          que inventa tag demais.
+          Nos grupos com a lista inteira, uma tag que o acervo não tem não confere, então não conta
+          como acerto; nos grupos de evento inédito, a tag nova é o esperado e vale pelo ramo (seção
+          própria). Número alto fora deles pode indicar que a lista de tags não cobre o seu acervo,
+          ou um modelo que inventa tag demais.
         </p>,
       )}
       {outcomeRow(
@@ -388,6 +604,9 @@ export function ReportSections({ runs }: ReportSectionsProps) {
   return (
     <div className="flex flex-col gap-4">
       <AccuracySection runs={runs} />
+      <UnseenSection runs={runs} />
+      <NameQualitySection runs={runs} />
+      <EffortSection runs={runs} />
       <GroupsSection runs={runs} />
       <FailuresSection runs={runs} />
       <TimingSection runs={runs} />

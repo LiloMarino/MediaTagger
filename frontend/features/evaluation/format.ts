@@ -10,6 +10,16 @@ export function formatSeconds(seconds: number) {
   return `${ONE_DECIMAL.format(seconds)} s`
 }
 
+const TWO_DECIMALS = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+// "0,71": a parecença entre dois nomes, de 0 a 1.
+export function formatSimilarity(value: number) {
+  return TWO_DECIMALS.format(value)
+}
+
 export function formatDate(iso: string) {
   return DATE.format(new Date(iso))
 }
