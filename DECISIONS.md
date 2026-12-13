@@ -127,7 +127,7 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 **Consequências:** Liberar o espaço das duplicatas é decisão sua, fora do MediaTagger.
 
 ### D10 — Embeddings só na descoberta de categorias do HD
-**Status:** 🔍 Em aberto
+**Status:** 🔁 Revista (ver D13)
 
 **Decisão:** O fluxo do celular não usa embeddings: a lista de tags já existe (D4), os eventos se acham pelo tempo (D5) e a tag nova nasce da saída "novo" do grupo (D4). Os embeddings entram no HD, para agrupar as descrições das mídias que caíram em "nenhuma destas" e sugerir tags novas. Em aberto: qual modelo. Os dois candidatos rodam no servidor local do modelo (D8): o `nomic-embed-text` v1.5, treinado quase só em inglês, e o `bge-m3`, multilíngue. A F16 mede os dois.
 **Por quê:** Um modelo de embedding transforma um texto numa lista de números, de modo que textos de sentido parecido ficam com listas parecidas. Ele não conversa nem raciocina, só mede semelhança, e é pequeno e rápido. Isso serve para achar o que se repete num monte de descrições soltas, que é o problema do HD, e não para escolher de uma lista que já existe.
@@ -159,3 +159,19 @@ A F17 testa as duas numa cópia.
 
 **Por quê:** O acervo é pessoal e não tem substituto. Mover no mesmo disco é instantâneo e reversível; copiar dobraria o espaço e deixaria duas versões divergirem. As pastas de rejeitadas e de duplicatas deixavam com quem usa um segundo acervo para conferir e apagar à mão, fora do app. A lixeira segue o digiKam, que também não apaga direto e manda o que se tira para a lixeira da coleção: o que sai do fluxo fica num lugar só, o desfazer continua valendo, e a única operação sem volta é uma ação explícita, com o tamanho na tela. O diário escrito antes de cada operação deixa uma execução interrompida ser retomada ou desfeita.
 **Consequências:** As pastas de rejeitadas e de duplicatas saem da configuração. Esvaziar a lixeira entra no diário, e o Histórico deixa de oferecer o desfazer das execuções cujos arquivos ela apagou. Limpar o banco de estado não esvazia a lixeira.
+
+### D13 — Sugestão por evidências: candidatos com o motivo, raciocínio do modelo e um índice que aprende com a Revisão
+**Status:** 🔍 Em aberto
+
+**Decisão (proposta):** A tag de um grupo tem três níveis, e cada um pede uma evidência diferente: o **ramo** (`Evento`, `Conteúdo`) e o **tipo** (`Aniversário`, `Casamento`, `Viagem`) saem quase sempre da imagem; a **instância** (`Aniversário da Ana`, `Viagem/Gramado`) nunca sai da imagem sozinha. Por isso a sugestão passa a ter cinco passos:
+
+1. **Candidatos baratos, sem o modelo de visão:** o calendário (a mesma data em outros anos), as fotos mais parecidas já rotuladas (embedding de imagem, como CLIP ou SigLIP, e os vizinhos mais próximos), o lugar (o GPS perto de fotos rotuladas, e o nome da cidade por geocodificação offline), a origem do arquivo (print, mensagem) e a frequência das tags no acervo. Cada candidato sai com o motivo ("mesma data em 2023 e 2024"; "6 das 10 fotos mais parecidas").
+2. **O modelo de visão raciocina sobre os candidatos**, com um protocolo genérico: o que é (ramo e tipo, pelos elementos e pelo texto visível); se esse tipo costuma ter dono ou instância; se algum candidato tem evidência da instância; se não tem, responde o tipo e marca **"falta complemento"**, dizendo o que falta ("de quem é o aniversário") e os palpites; se nada serve, propõe uma **tag nova** com o ramo e um nome no nível do tipo. A resposta traz também as alternativas, a confiança e o motivo de atenção.
+3. **A confiança combina** a resposta do modelo com a força das evidências.
+4. **A Revisão separa** o que está pronto para "Aprovar o grupo" do que precisa de atenção, e mostra o complemento pedido, os palpites e as alternativas em um clique.
+5. **O que a Revisão aprova entra no índice na hora**: o próximo grupo parecido já vê a resposta como vizinha. Só o que alguém aprovou vira referência.
+
+Os embeddings deixam de ser só do HD: no celular, eles dão as fotos parecidas (passo 1); no HD, continuam agrupando as descrições do que caiu em "nenhuma destas" (F16).
+
+**Por quê:** A medição da classificação por grupo (F35) mostrou o modelo de visão acertando o ramo em cerca de 70% das fotos e a tag exata em cerca de 15%, e quase todo erro é de instância: ver "uma festa" não diz qual festa. O contexto que resolve a instância já existe no acervo (a data, as fotos parecidas, o lugar), e achá-lo custa milissegundos sem o modelo. O modelo, que é o passo caro e o que raciocina, recebe as evidências prontas. Quando a instância não sai, subir um nível e pedir o complemento é mais útil na Revisão do que um chute errado com cara de certeza.
+**Consequências:** O Medir acerto passa a medir por nível (exato, tipo, ramo), a simular o evento inédito (a tag dele sai da lista e do índice, e a resposta certa vira tag nova ou "falta complemento"), a qualidade do nome novo, se a confiança é honesta e quantos grupos se aprovam em um clique. O índice, o calendário e o lugar nunca enxergam o próprio evento da foto testada. Sem acervo (quem acabou de instalar), sem GPS ou sem o modelo de embedding, cada sinal que falta sai, e o fluxo volta ao modelo de visão com a lista de tags. Ficam de fora o ajuste fino do modelo de visão, que não cabe com folga numa placa de 6 GB e que o índice substitui sem treinar nada, e o autotreino com sugestões não revisadas, que faria uma sugestão errada virar verdade. Em aberto: quais sinais e quais combinações rendem, medidos um de cada vez (F41, F44, F45).
