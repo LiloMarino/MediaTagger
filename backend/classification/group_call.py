@@ -215,6 +215,11 @@ def group_message(
     new_rule = (
         f'"{KIND_NEW}" quando nenhuma tag serve e o grupo merece uma tag nova: preencha "new_tag" '
         "com um dos ramos listados e um nome curto, em português, no nível do tipo e sem o ano. "
+        "Uma tag de evento serve só se for o mesmo tipo de acontecimento que a imagem mostra: um "
+        "casamento não é um aniversário, uma viagem não é uma formatura. Quando a imagem mostra "
+        f'um acontecimento que nenhuma tag da lista descreve, use "{KIND_NEW}" mesmo que exista '
+        "uma tag parecida; candidatos com pouco voto e nenhuma data no calendário também apontam "
+        "para um evento novo. "
         if choices.branches
         else ""
     )
