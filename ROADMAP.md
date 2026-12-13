@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -29,14 +29,14 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
-| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | 1 dia | Alto | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
+| [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (46 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (47 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
 | **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39) | — | — | ✅ |
-| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48) | — | — | ✅ |
+| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -86,6 +86,7 @@
 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | ✅ |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
+| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -98,7 +99,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 · 7º | 0 | 1 dia | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -106,6 +106,7 @@
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | 0 | — | — | 🔍 |
+| [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
 
 ---
 
@@ -168,7 +169,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 6/8 concluídos
+> **Progresso:** 7/8 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -178,7 +179,7 @@
 | 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ✅ Concluído |
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | — | ✅ Concluído |
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | — | ✅ Concluído |
-| 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | ⏳ Pendente |
+| 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | — | ✅ Concluído |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ⏳ Pendente |
 
 ### M4 — HD
@@ -206,6 +207,7 @@
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
+| [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | [F44](#f44) | 0 | 🔍 Em avaliação |
 
 ---
 
@@ -216,7 +218,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
-| **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 | [F41](#f41), [F42](#f42) | 1 dia | Baixo | Alto | Alto |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
@@ -226,20 +227,6 @@
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
-
-<a id="f44"></a>
-**F44 — Testes rápidos do pedido ao modelo.** Pergunta: com a sugestão por evidências no lugar, qual forma de pedir rende mais? Cada variante roda na mesma amostra fixa do Medir acerto por nível (22 grupos, 117 fotos), uma variável por vez, com o tempo por mídia medido.
-
-Já medido antes da F42, no mesmo modelo e na mesma amostra: o raciocínio desligado foi 2,5× mais rápido, mas acertou o ramo em 64 de 117 fotos contra 85 e não propôs nenhuma tag nova, então ele fica ligado e sai da rodada.
-
-Decidido em 12/12/2026, a primeira rodada:
-
-1. Com e sem os candidatos da F42 (o ganho da sugestão por evidências).
-2. 4 ou 9 mídias por chamada, com os candidatos.
-3. 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido (exemplos visuais), além dos candidatos em texto.
-4. Perguntar 3 vezes e votar (autoconsistência), só se o custo de 3× couber; senão fica para depois.
-
-**Critério:** ganha quem acerta mais no ramo; depois, no exato; depois, a parecença do nome novo nos eventos inéditos. Diferença de até 3 fotos em 117 é empate, e no empate ganha a variante mais rápida. O resultado fixa o padrão de cada opção no app e fecha a D13.
 
 ---
 
@@ -254,6 +241,7 @@ Decidido em 12/12/2026, a primeira rodada:
 | **F46** | Spike | Grupos e lugares por semelhança | N1 | D13, D5 | — | [F42](#f42) | Se grupos misturados (o dia inteiro de uma viagem) são frequentes a ponto de valer dividir. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
 | **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa) e se vale com o acervo de quem testa sem GPS. |
+| **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
@@ -275,6 +263,9 @@ Decidido em 12/12/2026, a primeira rodada:
 
 <a id="f48"></a>
 **F48 — Lugar como evidência: GPS perto de fotos rotuladas e nome da cidade.** O sinal de lugar da D13, separado da F42 porque o acervo medido não tem GPS (nenhuma de 1224 fotos da Biblioteca, nenhuma de 200 da entrada). Para quem tem fotos com GPS, o candidato vem das fotos rotuladas num raio curto (as tags delas, com a distância como motivo), e a geocodificação offline dá o nome da cidade, que também serve de nome para uma tag nova de viagem. Entra na lista de candidatos da F42, com o mesmo formato de motivo, e some quando a foto não tem GPS.
+
+<a id="f49"></a>
+**F49 — Medir com repetição: autoconsistência e exemplos visuais.** Pergunta: perguntar a mesma coisa várias vezes e votar deixa a sugestão mais certa e mais estável, e mostrar ao modelo as fotos rotuladas mais parecidas ajuda além dos candidatos em texto? Na F44, a mesma variante rodada duas vezes mudou a resposta de 13 dos 22 grupos (o ramo variou 19 fotos em 69), com temperatura 0: o raciocínio do modelo não sai igual duas vezes. Candidatos: (a) autoconsistência, 3 chamadas por grupo e a resposta da maioria, a 3× o tempo; (b) 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido. Para a medição separar uma variante de outra, o Medir acerto passa a rodar a mesma amostra mais de uma vez e mostrar a faixa entre a menor e a maior, ou a amostra cresce. Critério: o da F44 (ramo, exato, nome novo), contando só a diferença maior que a faixa da repetição.
 
 ---
 
@@ -341,6 +332,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 |
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 |
+| **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -583,6 +575,28 @@ Decidido em 12/12/2026:
 - **Medição:** a mesma amostra rodada duas vezes no Medir acerto, sem e com metade dos grupos aprovados com a tag verdadeira antes, mostra o ganho na outra metade. É uma opção da rodada ("simular aprovações").
 
 **Aceite:** com aprovações simuladas, o acerto exato da metade não aprovada sobe na amostra fixa; teste com embedder falso cobre a entrada e a saída do índice por aprovar, voltar e rejeitar.
+
+<a id="f44"></a>
+**F44 — Testes rápidos do pedido ao modelo.** Pergunta: com a sugestão por evidências no lugar, qual forma de pedir rende mais? Cada variante rodou na mesma amostra fixa do Medir acerto por nível (22 grupos, 117 fotos, semente 7), uma variável por vez, com o tempo por mídia medido. Os acertos contam as fotos dos grupos que tinham a tag certa na lista (60 a 69 fotos, conforme a rodada).
+
+Já medido antes da F42, no mesmo modelo e na mesma amostra: o raciocínio desligado foi 2,5× mais rápido, mas acertou o ramo em 64 de 117 fotos contra 85 e não propôs nenhuma tag nova, então ele ficou ligado.
+
+Resultado (12–13/12/2026):
+
+| Rodada | Exato | Ramo | Tag nova no evento inédito | s/foto |
+| --- | --- | --- | --- | --- |
+| 9 fotos, sem fotos parecidas | 10 de 69 (14%) | 47 de 69 (68%) | 0 de 8 | 3,7 |
+| 9 fotos, com fotos parecidas | 26 de 69 (38%) | 59 de 69 (86%) | 0 de 7 | 3,9 |
+| a mesma, repetida | 21 de 69 (30%) | 40 de 69 (58%) | 0 de 8 | 3,6 |
+| 4 fotos, com fotos parecidas | 23 de 66 (35%) | 51 de 66 (77%) | 2 de 8 | 6,1 |
+| 9 fotos, com fotos parecidas e a regra do evento novo | 19 de 60 (32%) | 46 de 60 (77%) | 2 de 8 | 3,8 |
+
+- **A mesma variante, rodada duas vezes, mudou a resposta de 13 dos 22 grupos**, com temperatura 0 e os mesmos candidatos: com o raciocínio ligado, uma diferença mínima no começo da resposta muda o resto. Entre as duas, o ramo variou 19 fotos e o exato, 5. O empate de até 3 fotos do critério fica abaixo desse ruído, então só conta o efeito maior que ele ou que se repete.
+- **Fotos parecidas: ligadas.** O exato dobrou nas duas rodadas (de 10 para 26 e 21). É o efeito maior que o ruído.
+- **9 fotos por chamada: padrão.** 4 fotos ficaram dentro do ruído e custaram 1,6× o tempo; no empate ganha a mais rápida.
+- **A regra do evento novo entra no pedido.** No ramo e no exato ela ficou dentro do ruído; foi a única variante, com o mosaico de 4, que propôs tag nova nos eventos inéditos (2 de 8, as duas no ramo certo, parecença do nome 0,49 de 0 a 1), contra 0 em 23 grupos inéditos nas rodadas sem ela. Pelo critério, o empate no ramo e no exato se decide pelo nome novo. A regra diz que uma tag de evento serve só se for o mesmo tipo de acontecimento, e que o evento que nenhuma tag descreve vira "new" mesmo com uma tag parecida na lista.
+- **Nome novo com o caminho inteiro:** um grupo por rodada falhava porque o modelo deixava o ramo vazio e punha `Evento/<nome>` no nome. Agora o ramo da frente vale como ramo.
+- **Exemplos visuais e autoconsistência ficaram para a F49:** com o ruído desse tamanho, uma rodada de 22 grupos não decide nada abaixo de umas 20 fotos de diferença, e a autoconsistência (perguntar 3 vezes e votar) é justamente o remédio contra ele, a 3× o tempo.
 
 ---
 
