@@ -29,7 +29,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 | — | Médio | Excelente | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
-| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | 1 dia | Alto | ⏳ |
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | 3 dias | Alto | ⏳ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | 🔍 |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | 🔍 |
@@ -39,7 +38,7 @@
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (43 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (44 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -86,6 +85,7 @@
 | [**F36**](#f36) | Correção | Correções da Revisão | M2 | — | — | — | ✅ |
 | [**F37**](#f37) | Performance | Executável mais leve | M3 | — | — | — | ✅ |
 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | M3 | — | — | — | ✅ |
+| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -98,7 +98,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | M3 · 4º | 7 | 1 dia | Alto | ⏳ |
+| [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 · 5º | 6 | 3 dias | Alto | ⏳ |
 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | M3 · 8º | 0 | Médio | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -164,14 +164,14 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 3/8 concluídos
+> **Progresso:** 4/8 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | — | ✅ Concluído |
 | 2 | [**F37**](#f37) | Performance | Executável mais leve | — | ✅ Concluído |
 | 3 | [**F38**](#f38) | Manutenção | Migrações num ponto de partida só | — | ✅ Concluído |
-| 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ⏳ Pendente |
+| 4 | [**F41**](#f41) | Melhoria | Medir acerto por nível e com evento inédito | — | ✅ Concluído |
 | 5 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | [F41](#f41) | ⏳ Pendente |
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | [F42](#f42) | 🔍 Em avaliação |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | [F41](#f41), [F42](#f42) | 🔍 Em avaliação |
@@ -212,7 +212,6 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F39** | Spike | Ensaio de ponta a ponta com o modelo real | N1 | D8, D12 | M3 | — | Médio | Médio | Alto | Excelente |
-| **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 | — | 1 dia | Baixo | Alto | Alto |
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 | [F41](#f41) | 3 dias | Médio | Alto | Alto |
 
 <a id="f12"></a>
@@ -223,17 +222,6 @@
 
 <a id="f39"></a>
 **F39 — Ensaio de ponta a ponta com o modelo real.** Pergunta: o fluxo inteiro, do executável aberto pela primeira vez até a mídia na Biblioteca, funciona com um modelo de verdade, sem o servidor falso dos testes? Montagem: o executável da versão, com o `APPDATA` e o `LOCALAPPDATA` apontando para uma pasta temporária; uma cópia de um pedaço da pasta de entrada (umas 200 mídias, com fotos e vídeos) numa entrada temporária; uma Biblioteca temporária como destino, fora da coleção de verdade; o banco do digiKam lido por snapshot, como sempre; e o servidor do modelo com o modelo de visão escolhido carregado. O roteiro: o assistente de primeiro uso; a Entrada; Duplicatas, tirando as cópias; Limpeza; a Classificação em lote, parada no meio e retomada pelo painel de tarefas; o Medir acerto; a Revisão, aprovando grupos e criando uma tag nova; Aplicar; o Histórico desfazendo uma execução; e a Lixeira esvaziada. Quem conduz lê só as tags, os números e os relatórios, sem abrir as mídias. Critério: cada passo termina sem erro, a Biblioteca temporária recebe as mídias com os sidecars, e cada arquivo da entrada temporária termina na Biblioteca, na entrada ou na lixeira, com o mesmo hash. O que falhar vira um lote de correções antes da release. Gatilho: o último passo antes da release, depois das migrações num ponto só (F38).
-
-<a id="f41"></a>
-**F41 — Medir acerto por nível e com evento inédito.** Hoje o Medir acerto conta só a tag exata, e isso mistura "o modelo errou" com "impossível adivinhar": um evento que só aconteceu uma vez não tem como sair da imagem. A medição passa a dar, numa rodada só, cada número com o tamanho da amostra e uma dica de como ler:
-
-- **Acerto por nível:** exato; tipo (a tag recebida é a pai ou uma filha da certa); ramo (o primeiro nível da árvore bate). Exemplo: "exato 19 de 117, tipo 35, ramo 81".
-- **Evento inédito simulado:** um grupo é inédito quando a tag mais comum dele só aparece, fora dele, em mídias a até 2 dias do próprio grupo (o mesmo evento partido pelo intervalo). Nesses grupos, a tag sai da lista mandada ao modelo, e o acerto vira tag nova no ramo certo, mais o tipo certo quando a tag-pai da certa existe. O relatório mostra os inéditos à parte: "dos 6 inéditos, 5 viraram tag nova no ramo certo".
-- **Qualidade do nome novo:** a parecença entre o nome proposto e o nome da tag certa, pelo embedding de texto do servidor do modelo (rota `/v1/embeddings`, o primeiro modelo de embedding da lista), de 0, nada a ver, a 1, mesmo sentido. Sem modelo de embedding, o número sai como "não medido", com o motivo.
-- **Esforço na Revisão:** quantos grupos tiveram todas as mídias com a tag exata, ou seja, se aprovariam em um clique.
-- **Tempo por mídia,** no relógio de parede.
-
-A confiança e o "precisa de atenção" entram nesta mesma tela quando a sugestão por evidências (F42) passar a devolvê-los. A rodada guarda o que a explica (as tags escondidas de cada grupo inédito, o modelo de embedding), e o relatório de uma rodada antiga continua abrindo.
 
 <a id="f42"></a>
 **F42 — Sugestão por evidências: calendário, fotos parecidas e origem.** A ajuda contextual da D13. Antes da chamada ao modelo de visão, o app monta os candidatos de cada grupo sem o modelo, cada um com o motivo, e o modelo decide com eles na mão.
@@ -359,6 +347,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F36** | Correção | Correções da Revisão | N1 | — | M2 |
 | **F37** | Performance | Executável mais leve | N1 | — | M3 |
 | **F38** | Manutenção | Migrações num ponto de partida só | — | D7 | M3 |
+| **F41** | Melhoria | Medir acerto por nível e com evento inédito | N1 | D13, D5 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -558,6 +547,17 @@ Triagem pendente: nenhuma além desta lista. Gatilho: depois da classificação 
 Decidido em 2026-12-12: o banco de quem testou o retrabalho não é migrado. Quem usa recomeça do zero, apagando a pasta de estado e a configuração, e refaz a Entrada; o assistente de primeiro uso (F30) monta a configuração de novo. Por isso não há adoção da cabeça antiga: um banco com uma revision que o app não conhece é recusado na abertura, com uma mensagem que diz que ele é de uma versão de teste e mostra o caminho da pasta de estado, sem apagar nada sozinho, porque a lixeira e o diário moram ali.
 
 O que não muda por fora: o esquema e o comportamento. Conferência: um teste compara o esquema criado pela migração nova com o criado pela sequência antiga (tabelas, colunas, tipos, índices e chaves, pelo `inspect` do SQLAlchemy), e outro confere a recusa do banco com revision desconhecida. Gatilho: depois do executável mais leve (F37), com o esquema da versão fechado.
+
+<a id="f41"></a>
+**F41 — Medir acerto por nível e com evento inédito.** Hoje o Medir acerto conta só a tag exata, e isso mistura "o modelo errou" com "impossível adivinhar": um evento que só aconteceu uma vez não tem como sair da imagem. A medição passa a dar, numa rodada só, cada número com o tamanho da amostra e uma dica de como ler:
+
+- **Acerto por nível:** exato; tipo (a tag recebida é a pai ou uma filha da certa); ramo (o primeiro nível da árvore bate). Exemplo: "exato 19 de 117, tipo 35, ramo 81".
+- **Evento inédito simulado:** um grupo é inédito quando a tag mais comum dele só aparece, fora dele, em mídias a até 2 dias do próprio grupo (o mesmo evento partido pelo intervalo). Nesses grupos, a tag sai da lista mandada ao modelo, e o acerto vira tag nova no ramo certo, mais o tipo certo quando a tag-pai da certa existe. O relatório mostra os inéditos à parte: "dos 6 inéditos, 5 viraram tag nova no ramo certo".
+- **Qualidade do nome novo:** a parecença entre o nome proposto e o nome da tag certa, pelo embedding de texto do servidor do modelo (rota `/v1/embeddings`, o primeiro modelo de embedding da lista), de 0, nada a ver, a 1, mesmo sentido. Sem modelo de embedding, o número sai como "não medido", com o motivo.
+- **Esforço na Revisão:** quantos grupos tiveram todas as mídias com a tag exata, ou seja, se aprovariam em um clique.
+- **Tempo por mídia,** no relógio de parede.
+
+A confiança e o "precisa de atenção" entram nesta mesma tela quando a sugestão por evidências (F42) passar a devolvê-los. A rodada guarda o que a explica (as tags escondidas de cada grupo inédito, o modelo de embedding), e o relatório de uma rodada antiga continua abrindo.
 
 ---
 
