@@ -334,6 +334,11 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
         branch = new_tag.get("branch") if isinstance(new_tag, dict) else None
         name = new_tag.get("name") if isinstance(new_tag, dict) else None
         name = name.strip() if isinstance(name, str) else ""
+        # O nome que traz o caminho inteiro ("Evento/Festa") vale pelo ramo da frente quando o ramo
+        # veio vazio ou é esse mesmo.
+        prefix, _, leaf = name.rpartition("/")
+        if prefix in choices.branches and branch in ("", prefix):
+            branch, name = prefix, leaf.strip()
         valid_name = 0 < len(name) <= MAX_NEW_TAG_NAME_LENGTH and "/" not in name
         if not isinstance(branch, str) or branch not in choices.branches or not valid_name:
             return llm.Failure(kind="failure", reason=REASON_INVALID_NEW_TAG, raw_text=text)

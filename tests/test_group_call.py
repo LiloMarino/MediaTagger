@@ -168,6 +168,15 @@ def test_a_valid_answer_carries_the_tag_the_new_tag_and_the_outliers() -> None:
     assert (new.new_tag.branch, new.new_tag.name) == ("Evento", "Aniversário")
 
 
+@pytest.mark.parametrize("branch", ["", "Evento"])
+def test_a_new_tag_name_with_the_whole_path_counts_by_its_branch(branch: str) -> None:
+    result = validate_answer(answer("novo", new_tag=(branch, "Evento/Festa")), CHOICES, 1)
+
+    assert not isinstance(result, llm.Failure)
+    assert result.new_tag is not None
+    assert (result.new_tag.branch, result.new_tag.name) == ("Evento", "Festa")
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -178,6 +187,8 @@ def test_a_valid_answer_carries_the_tag_the_new_tag_and_the_outliers() -> None:
         answer(NATAL, [(1, "Tag/Que/Não/Existe")]),
         answer("novo", new_tag=("Sumiu", "X")),
         answer("novo", new_tag=("Evento", "a/b")),
+        answer("novo", new_tag=("Lugar", "Evento/Festa")),
+        answer("novo", new_tag=("", "Evento/a/b")),
         answer("novo", new_tag=("Evento", "")),
         answer(NATAL, kind="outro"),
         answer(NATAL, confidence="muito"),
