@@ -18,6 +18,9 @@ LEGACY_MAX_SIDE = 768
 DEFAULT_TIMEOUT_SECONDS = 300
 # Quantos dos 64 bits do pHash podem diferir para duas fotos contarem como a mesma imagem.
 DEFAULT_PHASH_LIMIT = 4
+# Sem corte: toda cópia, até a idêntica (100%), entra no grupo.
+DEFAULT_MAX_SIMILARITY = 100
+MAX_PHASH_LIMIT = 16
 # O limite de nitidez da Limpeza: a variância do laplaciano da miniatura em tons de cinza abaixo
 # dele marca a foto como tremida. Calibrado em pares sintéticos (cena com textura e bordas, a
 # mesma cena com `GaussianBlur`, miniatura de 320 px): a foto nítida deu de 310 a 556; o desfoque
@@ -66,7 +69,18 @@ class ModelConfig(ConfigModel):
 
 
 class DuplicatesConfig(ConfigModel):
-    phash_limit: int = Field(default=DEFAULT_PHASH_LIMIT, ge=0, le=64)
+    phash_limit: int = Field(default=DEFAULT_PHASH_LIMIT, ge=0, le=MAX_PHASH_LIMIT)
+    # A semelhança máxima, em %: a cópia mais parecida com a referência que isto sai do grupo (com
+    # 99, as idênticas saem e ficam só as parecidas). O piso é o da escala da tela.
+    max_similarity: int = Field(default=DEFAULT_MAX_SIMILARITY, ge=75, le=100)
+
+    # Acima de 16 bits (75%) duas fotos sem relação já se ligam; o limite maior vira 16.
+    @field_validator("phash_limit", mode="before")
+    @classmethod
+    def _cap_phash_limit(cls, value: Any) -> Any:
+        if isinstance(value, int) and not isinstance(value, bool):
+            return min(value, MAX_PHASH_LIMIT)
+        return value
 
 
 class CleanupConfig(ConfigModel):

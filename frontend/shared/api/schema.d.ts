@@ -854,6 +854,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/duplicates/members/{member_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Member Preview
+         * @description A imagem de até 1600 px de uma mídia do grupo, para a comparação: a foto, ou o quadro do
+         *     meio do vídeo da entrada, gerada na primeira vez e guardada. O caminho vem do registro do
+         *     membro, não da requisição, e o original só é lido.
+         */
+        get: operations["get_member_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cleanup/summary": {
         parameters: {
             query?: never;
@@ -1770,6 +1792,8 @@ export interface components {
             kind: "exact" | "perceptual";
             /** Distance */
             distance: number;
+            /** Similarity */
+            similarity: number;
         };
         /** DuplicateMovePreview */
         DuplicateMovePreview: {
@@ -1805,6 +1829,11 @@ export interface components {
              * @default 4
              */
             phash_limit: number;
+            /**
+             * Max Similarity
+             * @default 100
+             */
+            max_similarity: number;
         };
         /**
          * DuplicatesPreviewChanged
@@ -4130,6 +4159,35 @@ export interface operations {
         };
     };
     get_member_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                member_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_member_preview: {
         parameters: {
             query?: never;
             header?: never;

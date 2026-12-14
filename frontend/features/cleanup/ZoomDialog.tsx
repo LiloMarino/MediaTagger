@@ -1,5 +1,6 @@
 import type { KeyboardEvent } from 'react'
 
+import { PreviewImage } from '@/shared/components/PreviewImage'
 import { Button } from '@/shared/components/ui/button'
 import {
   Dialog,
@@ -51,7 +52,7 @@ export function ZoomDialog({ photo, blurLimit, onStep, onDecide, onClose }: Zoom
 
   return (
     <Dialog open={photo !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent size="lg" className="sm:max-w-4xl" onKeyDown={handleKeyDown}>
+      <DialogContent size="xl" onKeyDown={handleKeyDown}>
         {photo && (
           <>
             <DialogHeader>
@@ -64,14 +65,11 @@ export function ZoomDialog({ photo, blurLimit, onStep, onDecide, onClose }: Zoom
               </DialogDescription>
             </DialogHeader>
             {/* Foto */}
-            <div className="flex max-h-[65vh] items-center justify-center overflow-hidden rounded-lg bg-border">
-              <img
-                key={photo.item_id}
-                src={`/api/cleanup/items/${photo.item_id}/zoom`}
-                alt={photo.relative_path}
-                className="max-h-[65vh] object-contain"
-              />
-            </div>
+            <PreviewImage
+              key={photo.item_id}
+              src={`/api/cleanup/items/${photo.item_id}/zoom`}
+              alt={photo.relative_path}
+            />
             {/* Sinais */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
               <PhotoBadges photo={photo} />

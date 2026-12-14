@@ -83,6 +83,11 @@ def _preview_image(path: str, video: bool, duration_seconds: float | None) -> Im
     return image
 
 
+def _write_preview(target: Path, path: str, video: bool, duration_seconds: float | None) -> None:
+    image = _preview_image(path, video, duration_seconds)
+    write_thumbnail(target, encode_webp(image, PREVIEW_SIDE, PREVIEW_QUALITY))
+
+
 def item_preview(
     item_id: int, path: str, *, video: bool = False, duration_seconds: float | None = None
 ) -> Path:
@@ -91,10 +96,23 @@ def item_preview(
     info = os.stat(path)
     target = preview_path(item_id, info.st_size, info.st_mtime_ns)
     if not target.is_file():
-        image = _preview_image(path, video, duration_seconds)
-        write_thumbnail(target, encode_webp(image, PREVIEW_SIDE, PREVIEW_QUALITY))
+        _write_preview(target, path, video, duration_seconds)
         # A prévia de uma versão anterior do arquivo sai junto.
         for stale in target.parent.glob(f"{item_id}-*.webp"):
             if stale != target:
                 stale.unlink(missing_ok=True)
+    return target
+
+
+def library_preview(path: str) -> Path:
+    """A imagem de 1600 px de uma foto da Biblioteca, pelo caminho: a guardada, ou a gerada agora
+    com a foto lida sem alterá-la. O nome leva o caminho, o tamanho e o mtime, como o da
+    miniatura."""
+    info = os.stat(path)
+    key = hashlib.sha256(f"{path}|{info.st_size}|{info.st_mtime_ns}".encode()).hexdigest()[:32]
+    folder = thumbnails_dir() / PREVIEWS_DIR_NAME
+    folder.mkdir(exist_ok=True)
+    target = folder / f"library-{key}.webp"
+    if not target.is_file():
+        _write_preview(target, path, False, None)
     return target

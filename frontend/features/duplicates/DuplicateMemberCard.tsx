@@ -1,3 +1,7 @@
+import { cn } from 'cn'
+import { Columns2Icon } from 'lucide-react'
+import type { KeyboardEvent } from 'react'
+
 import { MediaThumbnail } from '@/shared/components/MediaThumbnail'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -10,6 +14,8 @@ type DuplicateMemberCardProps = {
   member: GroupMember
   selected: boolean
   onSelectedChange: (selected: boolean) => void
+  // Presente na cópia que não é idêntica: abre a comparação com a referência.
+  onCompare?: () => void
   // Presente só onde a referência do grupo pode ser trocada por esta mídia.
   onMakeReference?: () => void
   // Presente na cópia que pode sair: decide que ela não é duplicata.
@@ -23,11 +29,21 @@ function shownPath(member: GroupMember) {
   return member.path.split(/[\\/]/).slice(-2).join('/')
 }
 
-// Uma mídia do grupo: a referência que fica, a cópia que se marca ou a mídia que nunca sai.
+// A semelhança com a referência, no selo da cópia.
+function SimilarityBadge({ member }: { member: GroupMember }) {
+  if (member.match === 'identical') return <Badge variant="secondary">Idêntica</Badge>
+  if (member.match === 'similar')
+    return <Badge variant="warning">Parecida · {formatNumber(member.similarity ?? 0)}%</Badge>
+  return null
+}
+
+// Uma mídia do grupo: a referência que fica, a cópia que se marca (pela caixa ou clicando na
+// miniatura) ou a mídia que nunca sai.
 export function DuplicateMemberCard({
   member,
   selected,
   onSelectedChange,
+  onCompare,
   onMakeReference,
   onKeep,
 }: DuplicateMemberCardProps) {
@@ -37,36 +53,48 @@ export function DuplicateMemberCard({
       ? `${formatNumber(member.width)} × ${formatNumber(member.height)}`
       : null
 
+  const toggleByKey = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return
+    event.preventDefault()
+    onSelectedChange(!selected)
+  }
+
   return (
     <li className="flex min-w-0 flex-col gap-1.5">
-      {/* Papel da mídia no grupo */}
-      <div className="flex min-h-5 flex-wrap items-center gap-1.5">
-        {isCopy && (
-          <Checkbox
-            checked={selected}
-            onCheckedChange={(checked) => onSelectedChange(checked)}
-            aria-label={`Tirar ${member.relative_path}`}
-          />
-        )}
-        {member.role === 'reference' && <Badge variant="success">Fica</Badge>}
-        {member.role === 'protected' && member.location === 'inbox' && (
-          <Badge variant="outline">Mantida</Badge>
-        )}
-        {member.location === 'library' && <Badge variant="outline">Na Biblioteca</Badge>}
-        {member.match === 'identical' && <Badge variant="secondary">Idêntica</Badge>}
-        {member.match === 'similar' && (
-          <Badge variant="outline">Parecida, {formatNumber(member.similarity ?? 0)}%</Badge>
-        )}
-      </div>
-
       <MediaThumbnail
-        className="w-full"
+        className={cn('w-full', isCopy && 'cursor-pointer')}
         src={`/api/duplicates/members/${member.member_id}/thumbnail`}
         video={member.media_kind === 'video'}
         duration={member.duration_seconds}
         caption={shownPath(member)}
         captionTitle={member.path}
         selected={isCopy && selected}
+        badge={
+          <div className="flex flex-wrap items-center gap-1">
+            {isCopy && (
+              <Checkbox
+                checked={selected}
+                onCheckedChange={(checked) => onSelectedChange(checked)}
+                onClick={(event) => event.stopPropagation()}
+                aria-label={`Tirar ${member.relative_path}`}
+              />
+            )}
+            {member.role === 'reference' && <Badge variant="success">Fica</Badge>}
+            {member.role === 'protected' && member.location === 'inbox' && (
+              <Badge variant="outline">Mantida</Badge>
+            )}
+            {member.location === 'library' && <Badge variant="outline">Biblioteca</Badge>}
+            <SimilarityBadge member={member} />
+          </div>
+        }
+        {...(isCopy && {
+          role: 'button',
+          tabIndex: 0,
+          'aria-pressed': selected,
+          'aria-label': `Marcar ${member.relative_path} para sair`,
+          onClick: () => onSelectedChange(!selected),
+          onKeyDown: toggleByKey,
+        })}
       />
 
       {/* Dados da mídia */}
@@ -84,16 +112,22 @@ export function DuplicateMemberCard({
           <Badge variant="outline">Com sidecar</Badge>
         </div>
       )}
-      {(onMakeReference || onKeep) && (
+      {(onCompare || onMakeReference || onKeep) && (
         <div className="flex flex-wrap gap-1.5">
-          {onMakeReference && (
-            <Button variant="outline" size="xs" onClick={onMakeReference}>
-              Deixar esta
+          {onCompare && (
+            <Button variant="outline" size="xs" onClick={onCompare}>
+              <Columns2Icon data-icon="inline-start" />
+              Comparar
             </Button>
           )}
           {onKeep && (
             <Button variant="outline" size="xs" onClick={onKeep}>
               Manter as duas
+            </Button>
+          )}
+          {onMakeReference && (
+            <Button variant="ghost" size="xs" onClick={onMakeReference}>
+              Deixar esta
             </Button>
           )}
         </div>

@@ -62,6 +62,22 @@ def test_patch_config_saves_only_the_changed_key_and_keeps_the_others(client) ->
     assert client.get("/api/config").json()["config"] == after.model_dump()
 
 
+@pytest.mark.parametrize("value", [75, 99, 100])
+def test_patch_config_accepts_the_maximum_similarity_from_75_to_100(client, value: int) -> None:
+    config.save_config(AppConfig())
+
+    response = patch(client, "duplicates.max_similarity", value)
+
+    assert response.status_code == 200
+    assert config.load_config().duplicates.max_similarity == value
+
+
+def test_the_maximum_similarity_defaults_to_100(client) -> None:
+    config.save_config(AppConfig())
+
+    assert client.get("/api/config").json()["config"]["duplicates"]["max_similarity"] == 100
+
+
 def test_patch_config_accepts_a_null_for_an_optional_limit(client) -> None:
     config.save_config(AppConfig(classification=ClassificationConfig(max_items=50)))
 
@@ -100,9 +116,10 @@ def test_patch_config_keeps_the_library_options_in_the_answer(client, app_dirs: 
     ("key", "value", "message"),
     [
         ("duplicates.phash_limit", -1, "O valor mínimo é 0."),
-        ("duplicates.phash_limit", 65, "O valor máximo é 64."),
         ("duplicates.phash_limit", None, "Informe um número."),
         ("duplicates.phash_limit", 1.5, "Informe um número inteiro."),
+        ("duplicates.max_similarity", 74, "O valor mínimo é 75."),
+        ("duplicates.max_similarity", 101, "O valor máximo é 100."),
         ("model.max_side", 10, "O valor mínimo é 64."),
         ("classification.stop_at", "25:00", "Informe o horário no formato HH:MM."),
     ],
@@ -121,8 +138,16 @@ def test_patch_config_refuses_an_invalid_value_with_the_message_and_the_field(
     assert config.config_path().read_text(encoding="utf-8") == text_before
 
 
+def test_patch_config_saves_a_phash_limit_above_16_as_16(client) -> None:
+    response = patch(client, "duplicates.phash_limit", 17)
+
+    assert response.status_code == 200
+    assert response.json()["config"]["duplicates"]["phash_limit"] == 16
+    assert config.load_config().duplicates.phash_limit == 16
+
+
 def test_patch_config_refused_the_first_time_creates_no_file(client) -> None:
-    assert patch(client, "duplicates.phash_limit", 65).status_code == 422
+    assert patch(client, "duplicates.phash_limit", -1).status_code == 422
     assert not config.config_exists()
 
 
@@ -340,6 +365,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "restore_duplicates",
         "get_kept_duplicates",
         "get_member_thumbnail",
+        "get_member_preview",
         "preview_apply",
         "apply_review",
         "check_apply",

@@ -304,6 +304,7 @@ def make_work(database: StateDatabase, plan: InventoryPlan, config: AppConfig) -
             config.duplicates.phash_limit,
             compare_library=library_paths is not None,
             library_paths=library_paths,
+            max_similarity=config.duplicates.max_similarity,
         )
         context.advance(1)
 

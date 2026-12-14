@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 import shutil
 import subprocess
@@ -129,9 +130,10 @@ def compute(
     confirm: duplicates.Confirm = accept_all,
     kept: frozenset[int] = frozenset(),
     chosen: dict[str, str] | None = None,
+    max_similarity: int = 100,
 ) -> list[duplicates.FoundGroup]:
     """`compute_groups` com a conferência que aceita todo par, salvo quando o teste passa a sua."""
-    return compute_groups(inbox, library, limit, confirm, kept, chosen)
+    return compute_groups(inbox, library, limit, confirm, kept, chosen, max_similarity)
 
 
 def by_id(groups: list[duplicates.FoundGroup]) -> dict[int, tuple[str, str, str, int]]:
@@ -318,6 +320,51 @@ def test_an_exact_and_a_perceptual_neighbor_end_up_in_the_same_group() -> None:
     }
 
 
+def test_the_maximum_similarity_takes_the_exact_copy_out_and_keeps_the_similar_one() -> None:
+    inbox = [
+        # a é a referência; b é idêntica (100%) e c parecida com 3 bits (95%).
+        inbox_record("a.jpg", 1, content="x", bits=0, size=(200, 200)),
+        inbox_record("b.jpg", 2, content="x", bits=0, size=(100, 100)),
+        inbox_record("c.jpg", 3, bits=3, size=(50, 50)),
+    ]
+
+    without_cut = compute(inbox, [], limit=4)
+    cut_at_99 = compute(inbox, [], limit=4, max_similarity=99)
+
+    assert set(by_id(without_cut)) == {2, 3}
+    assert by_id(cut_at_99) == {3: ("Entrada/a.jpg", "inbox", "perceptual", 3)}
+    assert [member.record.path for member in cut_at_99[0].members] == [
+        "Entrada/a.jpg",
+        "Entrada/c.jpg",
+    ]
+
+
+def test_the_maximum_similarity_cuts_by_member_and_is_inclusive() -> None:
+    inbox = [
+        inbox_record("a.jpg", 1, bits=0, size=(200, 200)),
+        inbox_record("b.jpg", 2, bits=1, size=(100, 100)),
+        inbox_record("c.jpg", 3, bits=4, size=(50, 50)),
+    ]
+
+    # b tem 98% e c tem 94%: o máximo de 98 mantém os dois; o de 97 tira b.
+    assert set(by_id(compute(inbox, [], limit=4, max_similarity=98))) == {2, 3}
+    assert set(by_id(compute(inbox, [], limit=4, max_similarity=97))) == {3}
+
+
+def test_a_group_with_only_exact_copies_does_not_exist_below_100_of_maximum() -> None:
+    groups = compute(
+        [
+            inbox_record("a.jpg", 1, content="x", size=(200, 200)),
+            inbox_record("b.jpg", 2, content="x", size=(100, 100)),
+        ],
+        [library_record("l.jpg", content="x")],
+        limit=4,
+        max_similarity=99,
+    )
+
+    assert groups == []
+
+
 def rejecting(*pairs: tuple[str, str]) -> duplicates.Confirm:
     """Uma conferência que reprova só os pares dados (pelos caminhos) e aceita o resto."""
     rejected = {frozenset(pair) for pair in pairs}
@@ -478,12 +525,14 @@ class Workspace:
             add_root(connection, 1, f"volumeid:?path={quote(base.as_posix(), safe='/:')}", "")
             add_album(connection, 1, 1, "/2024")
 
-    def configure(self, *, digikam: bool = True, limit: int = DEFAULT_PHASH_LIMIT) -> None:
+    def configure(
+        self, *, digikam: bool = True, limit: int = DEFAULT_PHASH_LIMIT, max_similarity: int = 100
+    ) -> None:
         save_config(
             AppConfig(
                 digikam=DigikamConfig(database=str(self.database) if digikam else ""),
                 paths=PathsConfig(inbox=str(self.inbox), library=str(self.library)),
-                duplicates=DuplicatesConfig(phash_limit=limit),
+                duplicates=DuplicatesConfig(phash_limit=limit, max_similarity=max_similarity),
             )
         )
 
@@ -669,6 +718,56 @@ def test_inside_the_inbox_the_exact_copy_and_the_smaller_version_point_to_the_be
     assert "a_original.jpg" not in marks
     summary = client.get(SUMMARY).json()["duplicates"]
     assert (summary["exact_in_inbox"], summary["perceptual"], summary["new"]) == (1, 1, 1)
+
+
+def test_the_search_with_the_maximum_in_99_drops_the_exact_copies_and_keeps_the_similar_ones(
+    make_client, work: Workspace
+) -> None:
+    base = scene(4)
+    big = encode(base, quality=95)
+    work.put("a_original.jpg", big)
+    work.put("b_copia.jpg", big)
+    work.put("c_reduzida.jpg", encode(base.resize((500, 375)), quality=85))
+    work.configure(max_similarity=99)
+    client = make_client()
+
+    run_entry(client)
+
+    assert set(marks_of(client)) == {"c_reduzida.jpg"}
+
+    work.configure(max_similarity=100)
+    assert client.post("/api/duplicates/search", headers=ORIGIN).status_code == 200
+    client.app.state.jobs.wait(30)  # type: ignore[attr-defined]
+    assert set(marks_of(client)) == {"b_copia.jpg", "c_reduzida.jpg"}
+
+
+def test_swapping_the_reference_drops_the_copy_that_became_identical_to_the_new_one(
+    make_client, work: Workspace
+) -> None:
+    base = scene(4)
+    reduced = encode(base.resize((500, 375)), quality=85)
+    work.put("a_original.jpg", encode(base, quality=95))
+    work.put("b_reduzida.jpg", reduced)
+    work.put("c_reduzida.jpg", reduced)
+    work.configure(max_similarity=99)
+    client = make_client()
+    run_entry(client)
+    [group] = client.get("/api/duplicates/groups").json()["groups"]
+    assert len(group["members"]) == 3
+    new_reference = next(m for m in group["members"] if m["path"].endswith("b_reduzida.jpg"))
+
+    response = client.post(
+        f"/api/duplicates/groups/{group['key']}/reference",
+        json={"item_id": new_reference["item_id"]},
+        headers=ORIGIN,
+    )
+
+    assert response.status_code == 204
+    [changed] = client.get("/api/duplicates/groups").json()["groups"]
+    assert [os.path.basename(m["path"]) for m in changed["members"]] == [
+        "b_reduzida.jpg",
+        "a_original.jpg",
+    ]
 
 
 def test_the_same_photo_with_another_exif_orientation_is_the_same_exact_duplicate(
@@ -1148,3 +1247,45 @@ def test_the_run_never_changes_the_inbox_or_the_library(make_client, work: Works
     run_entry(make_client())
 
     assert snapshot() == before
+
+
+# --- a prévia de 1600 px de cada mídia do grupo ----------------------------------------------
+
+
+def member_ids(client: TestClient) -> dict[str, int]:
+    with state(client).session() as session:
+        return {Path(member.path).name: member.id for member in session.query(DuplicateMember)}
+
+
+def test_the_member_preview_serves_a_resized_image_of_the_inbox_and_of_the_library_member(
+    make_client, work: Workspace
+) -> None:
+    base = scene(2, (2400, 1800))
+    in_library = encode(base, quality=95)
+    in_inbox = encode(base, quality=90)
+    work.add_to_library("original.jpg", in_library)
+    work.put("copia.jpg", in_inbox)
+    client = make_client()
+    run_entry(client)
+    ids = member_ids(client)
+
+    for name, original in (("copia.jpg", in_inbox), ("original.jpg", in_library)):
+        response = client.get(f"/api/duplicates/members/{ids[name]}/preview")
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/webp"
+        with Image.open(io.BytesIO(response.content)) as image:
+            assert max(image.size) == 1600
+        assert response.content != original
+        assert (
+            client.get(f"/api/duplicates/members/{ids[name]}/preview").content == response.content
+        )
+    assert (work.inbox / "copia.jpg").read_bytes() == in_inbox
+    assert (work.library / "original.jpg").read_bytes() == in_library
+
+
+def test_the_member_preview_of_an_unknown_id_is_404(make_client, work: Workspace) -> None:
+    client = make_client()
+    run_entry(client)
+
+    assert client.get("/api/duplicates/members/99999/preview").status_code == 404

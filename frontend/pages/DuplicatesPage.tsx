@@ -50,10 +50,11 @@ export function DuplicatesPage() {
         related={[{ to: '/history', label: 'Histórico', icon: HistoryIcon }]}
       />
 
-      {/* Tolerância */}
+      {/* Semelhança */}
       {config && (
         <ToleranceCard
           phashLimit={config.config.duplicates.phash_limit}
+          maxSimilarity={config.config.duplicates.max_similarity}
           onSearch={() => search.mutate()}
           searchDisabled={search.isPending || !!job}
           searching={search.isPending}
@@ -133,7 +134,7 @@ export function DuplicatesPage() {
       )}
       {tab === 'groups' && !job && preview && firstPage?.searched && firstPage.total === 0 && (
         <p className="text-sm text-muted-foreground">
-          Nenhuma duplicata encontrada com a tolerância de agora.
+          Nenhuma duplicata encontrada com a semelhança de agora.
         </p>
       )}
       {tab === 'groups' && !job && preview && firstPage && firstPage.total > 0 && (

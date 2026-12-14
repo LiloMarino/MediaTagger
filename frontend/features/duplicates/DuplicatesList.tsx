@@ -1,3 +1,4 @@
+import { MinusIcon, PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 
@@ -7,18 +8,20 @@ import { Button } from '@/shared/components/ui/button'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Spinner } from '@/shared/components/ui/spinner'
+import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
 import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
 import {
-  type DuplicateMoveItem,
   type DuplicateMovePreview,
   useChangeReference,
   useDuplicateGroups,
   useKeepDuplicates,
   useRestoreDuplicates,
 } from './api'
+import { CompareDialog } from './CompareDialog'
 import { DuplicateGroupCard } from './DuplicateGroupCard'
+import { SCALE } from './similarityScale'
 
 type DuplicatesListProps = {
   preview: DuplicateMovePreview
@@ -26,42 +29,56 @@ type DuplicatesListProps = {
   moving: boolean
 }
 
-// A escolha parte de um padrão (as idênticas marcadas, as parecidas não, ou nada marcado) e cada
-// cópia que a pessoa liga ou desliga entra como exceção.
-type Base = 'identical' | 'none'
+// A cópia que a pessoa abriu na comparação: o grupo e o registro dela nele.
+type Comparing = { groupKey: string; memberId: number }
+
+// O corte de partida marca só as idênticas.
+const IDENTICAL_CUT = 100
 
 // Os grupos em lista, com a seleção por cópia. A seleção vale para a prévia inteira, inclusive os
-// grupos de páginas ainda não carregadas.
+// grupos de páginas ainda não carregadas: o corte marca toda cópia com semelhança a partir dele
+// (ou nenhuma, depois de "Desmarcar tudo"), e cada cópia que a pessoa liga ou desliga entra como
+// exceção.
 export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps) {
   const groups = useDuplicateGroups(true)
   const changeReference = useChangeReference()
   const keepDuplicates = useKeepDuplicates()
   const restoreDuplicates = useRestoreDuplicates()
-  const [base, setBase] = useState<Base>('identical')
+  const [cut, setCut] = useState(IDENTICAL_CUT)
+  const [marking, setMarking] = useState(true)
   const [overrides, setOverrides] = useState<Record<number, boolean>>({})
+  const [comparing, setComparing] = useState<Comparing | null>(null)
 
   const loaded = groups.data?.pages.flatMap((page) => page.groups) ?? []
   const total = groups.data?.pages[0]?.total ?? 0
+  const loadMore = useSentinel(
+    () => void groups.fetchNextPage(),
+    Boolean(groups.hasNextPage) && !groups.isFetchingNextPage && !groups.isFetchNextPageError,
+  )
 
-  const isSelected = (itemId: number, kind: DuplicateMoveItem['kind']) =>
-    overrides[itemId] ?? (base === 'identical' && kind === 'exact')
-  const kindOf = new Map(preview.items.map((item) => [item.item_id, item.kind]))
+  const similarityOf = new Map(preview.items.map((item) => [item.item_id, item.similarity]))
+  const isSelected = (itemId: number) =>
+    overrides[itemId] ?? (marking && (similarityOf.get(itemId) ?? 0) >= cut)
   const selectedIds = preview.items
-    .filter((item) => isSelected(item.item_id, item.kind))
+    .filter((item) => isSelected(item.item_id))
     .map((item) => item.item_id)
-  const identical = preview.items.filter((item) => item.kind === 'exact')
+
+  // Os cortes que a prévia de agora distingue: do 100% até a menor semelhança entre as cópias.
+  const lowest = Math.min(IDENTICAL_CUT, ...preview.items.map((item) => item.similarity))
+  const cuts = SCALE.filter((position) => position >= lowest).toReversed()
+  const cutIndex = Math.max(0, cuts.indexOf(cut))
 
   const select = (itemId: number, selected: boolean) =>
     setOverrides((current) => ({ ...current, [itemId]: selected }))
 
-  const markIdentical = () =>
-    setOverrides((current) => ({
-      ...current,
-      ...Object.fromEntries(identical.map((item) => [item.item_id, true])),
-    }))
+  const stepCut = (step: number) => {
+    setCut(cuts[Math.min(Math.max(cutIndex + step, 0), cuts.length - 1)] ?? IDENTICAL_CUT)
+    setMarking(true)
+    setOverrides({})
+  }
 
   const clear = () => {
-    setBase('none')
+    setMarking(false)
     setOverrides({})
   }
 
@@ -90,8 +107,22 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
     )
 
   const reset = () => {
-    setBase('identical')
+    setCut(IDENTICAL_CUT)
+    setMarking(true)
     setOverrides({})
+  }
+
+  // A comparação aberta, resolvida contra os grupos carregados; some quando a cópia sai do grupo.
+  const openGroup = loaded.find((group) => group.key === comparing?.groupKey)
+  const comparable = (openGroup?.members ?? []).filter(
+    (member) => member.role === 'copy' && member.match === 'similar',
+  )
+  const openIndex = comparable.findIndex((member) => member.member_id === comparing?.memberId)
+  const openCopy = comparable[openIndex] ?? null
+  const openReference = openGroup?.members.find((member) => member.role === 'reference')
+  const stepCompare = (step: number) => {
+    const next = comparable[openIndex + step]
+    if (openGroup && next) setComparing({ groupKey: openGroup.key, memberId: next.member_id })
   }
 
   return (
@@ -102,20 +133,43 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
           {formatNumber(selectedIds.length)} de{' '}
           {formatCount(preview.items.length, 'cópia', 'cópias')} marcadas
         </span>
-        <div className="flex flex-wrap gap-1.5">
-          <Button variant="outline" size="sm" onClick={markIdentical}>
-            Marcar todas as idênticas ({formatNumber(identical.length)})
-          </Button>
+        <div className="flex items-center gap-2">
+          <span className="text-muted-foreground">Marcar acima de</span>
+          <div className="flex items-center gap-1" role="group" aria-label="Corte de semelhança">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Cortar numa semelhança menor"
+              disabled={cutIndex >= cuts.length - 1}
+              onClick={() => stepCut(1)}
+            >
+              <MinusIcon />
+            </Button>
+            <span className="min-w-10 text-center font-semibold tabular-nums" aria-live="polite">
+              {cut}%
+            </span>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Cortar numa semelhança maior"
+              disabled={cutIndex <= 0}
+              onClick={() => stepCut(-1)}
+            >
+              <PlusIcon />
+            </Button>
+          </div>
           <Button variant="outline" size="sm" onClick={clear}>
             Desmarcar tudo
           </Button>
+        </div>
+        <div className="ml-auto flex flex-wrap gap-1.5">
           <Button
             variant="outline"
             size="sm"
             disabled={selectedIds.length === 0 || keepDuplicates.isPending}
             onClick={() => keep(selectedIds)}
           >
-            Manter as duas ({formatNumber(selectedIds.length)})
+            Manter as marcadas ({formatNumber(selectedIds.length)})
           </Button>
           <Button
             size="sm"
@@ -133,8 +187,8 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
         <p>
           As cópias marcadas vão para a Lixeira, com o caminho que têm na entrada; a referência de
           cada grupo fica. A cópia desmarcada continua no grupo, por decidir, e fica fora da
-          classificação e da limpeza até ser tirada ou mantida. Manter as duas diz que a cópia não é
-          duplicata: ela sai do grupo e segue o fluxo comum, da classificação em diante.
+          classificação e da limpeza até ser tirada ou mantida. Manter as marcadas diz que a cópia
+          não é duplicata: ela sai do grupo e segue o fluxo comum, da classificação em diante.
         </p>
         <InfoHint>
           <p>
@@ -148,8 +202,9 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
           </p>
           <p>
             Como ler: de 95% para cima costuma ser a mesma foto recomprimida ou reduzida; entre 75%
-            e 90%, duas fotos seguidas da mesma cena; abaixo de 60%, fotos diferentes. Por isso as
-            parecidas começam desmarcadas.
+            e 90%, duas fotos seguidas da mesma cena; abaixo de 60%, fotos diferentes. Por isso só
+            as idênticas começam marcadas; clique na miniatura de uma cópia para marcá-la ou use o
+            corte da barra.
           </p>
         </InfoHint>
       </div>
@@ -168,8 +223,9 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
           <li key={group.key}>
             <DuplicateGroupCard
               group={group}
-              isSelected={(itemId) => isSelected(itemId, kindOf.get(itemId) ?? 'perceptual')}
+              isSelected={isSelected}
               onSelectedChange={select}
+              onCompare={(memberId) => setComparing({ groupKey: group.key, memberId })}
               onMakeReference={(key, itemId) => changeReference.mutate({ key, item_id: itemId })}
               onKeep={(itemId) => keep([itemId])}
             />
@@ -178,23 +234,48 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
       </ul>
       {groups.isPending && <Skeleton className="h-40 w-full" />}
 
-      {/* Paginação */}
+      {/* Fim da lista: o sentinela pede a próxima página ao aparecer */}
       {groups.data && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <span>
-            Mostrando {formatNumber(loaded.length)} de {formatCount(total, 'grupo', 'grupos')}.
-          </span>
-          {groups.hasNextPage && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={groups.isFetchingNextPage}
-              onClick={() => groups.fetchNextPage()}
-            >
-              Mostrar mais
-            </Button>
+        <div
+          ref={loadMore}
+          className="flex flex-col gap-2 text-center text-sm text-muted-foreground"
+        >
+          {groups.isFetchingNextPage && (
+            <>
+              <Skeleton className="h-32 w-full" />
+              <p>Carregando mais grupos…</p>
+            </>
           )}
+          {groups.isFetchNextPageError && (
+            <p>
+              Não foi possível carregar mais grupos.{' '}
+              <Button variant="link" onClick={() => void groups.fetchNextPage()}>
+                Tentar de novo
+              </Button>
+            </p>
+          )}
+          {!groups.hasNextPage && <p>{formatCount(total, 'grupo', 'grupos')} no total.</p>}
         </div>
+      )}
+
+      {/* Comparação */}
+      {openReference && (
+        <CompareDialog
+          reference={openReference}
+          copy={openCopy}
+          hasPrevious={openIndex > 0}
+          hasNext={openIndex < comparable.length - 1}
+          onStep={stepCompare}
+          onKeep={() => {
+            if (openCopy?.item_id != null) keep([openCopy.item_id])
+            setComparing(null)
+          }}
+          onRemove={() => {
+            if (openCopy?.item_id != null) onMove([openCopy.item_id], () => setComparing(null))
+          }}
+          removing={moving}
+          onClose={() => setComparing(null)}
+        />
       )}
     </div>
   )

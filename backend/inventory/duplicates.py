@@ -204,11 +204,23 @@ def _describe(reference: MediaRecord, record: MediaRecord) -> tuple[str, int]:
     return PERCEPTUAL, hamming(record.phash, reference.phash)
 
 
+def similarity_percent(kind: str, distance: int) -> int:
+    """A semelhança com a referência: 100% só na exata; na perceptual, `100 * (1 - distância / 64)`
+    arredondada para inteiro e limitada a 99%, porque o conteúdo difere."""
+    if kind == EXACT:
+        return 100
+    return min(99, round(100 * (1 - distance / PHASH_BITS)))
+
+
 def assemble_group(
-    members: Sequence[MediaRecord], kept: frozenset[int], chosen: Mapping[str, str]
+    members: Sequence[MediaRecord],
+    kept: frozenset[int],
+    chosen: Mapping[str, str],
+    max_similarity: int = 100,
 ) -> FoundGroup | None:
     """O grupo de um conjunto já ligado de mídias: a referência, o papel e a semelhança de cada
-    uma. `None` quando nenhuma cópia da entrada pode sair."""
+    uma. A mídia mais semelhante à referência que `max_similarity` (em %) fica fora do grupo.
+    `None` quando nenhuma cópia da entrada pode sair."""
     key = group_key([record.path for record in members])
     reference = _choose_reference(members, key, chosen)
     found: list[GroupMember] = []
@@ -216,6 +228,8 @@ def assemble_group(
         if record is reference:
             continue
         kind, distance = _describe(reference, record)
+        if similarity_percent(kind, distance) > max_similarity:
+            continue
         protected = record.item_id is None or record.item_id in kept
         found.append(GroupMember(record, PROTECTED if protected else COPY, kind, distance))
     if all(member.role != COPY for member in found):
@@ -230,13 +244,14 @@ def compute_groups(
     confirm: Confirm,
     kept: frozenset[int] = frozenset(),
     chosen: Mapping[str, str] | None = None,
+    max_similarity: int = 100,
 ) -> list[FoundGroup]:
     """Os grupos são os componentes conexos dos pares: conteúdo igual (exata) ou pHash até o
     `limit` com a conferência de `confirm` (perceptual). O grupo só existe se tem ao menos uma
     cópia da entrada que pode sair: a da Biblioteca e a mídia mantida (`kept`, os ids dos itens)
     nunca saem. A referência é a da Biblioteca, quando há; senão a escolha da pessoa em `chosen`
     (chave do grupo para o caminho), se vale, ou a primeira pelo critério de resolução, tamanho e
-    idade."""
+    idade. Uma mídia mais semelhante à referência que `max_similarity` (em %) sai do grupo."""
     chosen = chosen or {}
     inbox = sorted(inbox, key=lambda record: record.path)
     library = sorted(library, key=lambda record: record.path)
@@ -251,7 +266,10 @@ def compute_groups(
 
     groups: list[FoundGroup] = []
     for members in by_root.values():
-        if len(members) >= 2 and (found := assemble_group(members, kept, chosen)) is not None:
+        if (
+            len(members) >= 2
+            and (found := assemble_group(members, kept, chosen, max_similarity)) is not None
+        ):
             groups.append(found)
     return sorted(groups, key=lambda group: group.members[0].record.path)
 
@@ -379,6 +397,7 @@ def refresh_groups(
     compare_library: bool,
     library_paths: frozenset[str] | None = None,
     comparer: ThumbnailComparer | None = None,
+    max_similarity: int = 100,
 ) -> None:
     """Recalcula os grupos do zero e troca os da busca anterior numa transação só. Sem
     `compare_library` (banco do digiKam não configurado), a comparação é só dentro da entrada. Os
@@ -402,6 +421,7 @@ def refresh_groups(
             lambda first, second: comparer.confirms(first.thumbnail, second.thumbnail),
             _kept_item_ids(session),
             chosen,
+            max_similarity,
         )
         session.execute(delete(DuplicateMember))
         session.execute(delete(DuplicateGroup))
@@ -456,7 +476,9 @@ class ReferenceNotAllowed(ValueError):
     """A mídia escolhida não pode ser a referência do grupo."""
 
 
-def change_reference(database: StateDatabase, inbox: str, key: str, item_id: int) -> None:
+def change_reference(
+    database: StateDatabase, inbox: str, key: str, item_id: int, max_similarity: int
+) -> None:
     """Troca a referência de um grupo sem Biblioteca por outra cópia da entrada, remonta o grupo
     com os dados do inventário e guarda a escolha, que vale enquanto o grupo tiver as mesmas
     cópias."""
@@ -473,7 +495,7 @@ def change_reference(database: StateDatabase, inbox: str, key: str, item_id: int
         if target is None:
             raise ReferenceNotAllowed("A mídia não é uma cópia deste grupo na entrada.")
         records = _inbox_records(session, inbox, [m.item_id for m in members if m.item_id])
-        found = assemble_group(records, _kept_item_ids(session), {key: target.path})
+        found = assemble_group(records, _kept_item_ids(session), {key: target.path}, max_similarity)
         if found is None:
             raise ReferenceNotAllowed("Com esta referência o grupo ficaria sem cópia para tirar.")
         reference = session.scalars(

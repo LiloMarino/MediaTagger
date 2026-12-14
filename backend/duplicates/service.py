@@ -18,10 +18,10 @@ from ..inventory.duplicates import (
     INBOX,
     LIBRARY,
     NANOSECONDS,
-    PHASH_BITS,
     PROTECTED,
     REFERENCE,
     prune_groups,
+    similarity_percent,
 )
 from ..inventory.models import (
     DuplicateGroup,
@@ -53,6 +53,8 @@ class DuplicateMoveItem(BaseModel):
     kind: Literal["exact", "perceptual"]
     # A distância de Hamming entre os pHashes; 0 na exata.
     distance: int
+    # A semelhança com a referência, em %: a mesma do selo da cópia no grupo.
+    similarity: int
 
 
 class DuplicateMovePreview(BaseModel):
@@ -135,14 +137,6 @@ def _fingerprint(items: Sequence[DuplicateMoveItem]) -> str:
     ).hexdigest()
 
 
-def similarity_percent(kind: str, distance: int) -> int:
-    """A semelhança com a referência: 100% só na exata; na perceptual, `100 * (1 - distância / 64)`
-    arredondada para inteiro e limitada a 99%, porque o conteúdo difere."""
-    if kind == EXACT:
-        return 100
-    return min(99, round(100 * (1 - distance / PHASH_BITS)))
-
-
 def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
     """Cada cópia marcada e presente na entrada, com a referência do grupo dela."""
     inbox = config.paths.inbox
@@ -173,6 +167,7 @@ def build_preview(session: Session, config: AppConfig) -> DuplicateMovePreview:
             original_location="library" if original.location == LIBRARY else "inbox",
             kind="exact" if member.kind == EXACT else "perceptual",
             distance=member.distance,
+            similarity=similarity_percent(member.kind, member.distance),
         )
         for member, item, original in rows
     ]

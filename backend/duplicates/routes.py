@@ -18,8 +18,13 @@ from ..inventory.duplicates import (
     has_library_cache,
     refresh_groups,
 )
-from ..inventory.models import DuplicateMember
-from ..inventory.thumbnails import original_thumbnail, thumbnail_path
+from ..inventory.models import DuplicateMember, InventoryItem
+from ..inventory.thumbnails import (
+    item_preview,
+    library_preview,
+    original_thumbnail,
+    thumbnail_path,
+)
 from ..jobs import JobContext, JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal
 from ..media import MediaError
@@ -138,7 +143,11 @@ def _submit_search(jobs: JobRunner, database: StateDatabase) -> JobInfo:
 
         def work(context: JobContext) -> None:
             refresh_groups(
-                database, inbox, config.duplicates.phash_limit, compare_library=compare_library
+                database,
+                inbox,
+                config.duplicates.phash_limit,
+                compare_library=compare_library,
+                max_similarity=config.duplicates.max_similarity,
             )
             context.advance(1)
 
@@ -177,7 +186,13 @@ def set_group_reference(
         )
     config = load_config_or_400()
     try:
-        change_reference(database, config.paths.inbox, key, request.item_id)
+        change_reference(
+            database,
+            config.paths.inbox,
+            key,
+            request.item_id,
+            config.duplicates.max_similarity,
+        )
     except GroupNotFound as error:
         raise HTTPException(
             status_code=404, detail="O grupo mudou: abra a lista de novo."
@@ -249,3 +264,32 @@ def get_member_thumbnail(member_id: int, database: Database) -> FileResponse:
     except (OSError, MediaError) as error:
         raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
     return FileResponse(path, media_type="image/webp")
+
+
+@router.get("/members/{member_id}/preview", response_class=FileResponse)
+def get_member_preview(member_id: int, database: Database) -> FileResponse:
+    """A imagem de até 1600 px de uma mídia do grupo, para a comparação: a foto, ou o quadro do
+    meio do vídeo da entrada, gerada na primeira vez e guardada. O caminho vem do registro do
+    membro, não da requisição, e o original só é lido."""
+    with database.session() as session:
+        member = session.get(DuplicateMember, member_id)
+        if member is None:
+            raise HTTPException(status_code=404, detail="Não há mídia de grupo com este id.")
+        member_path, item_id = member.path, member.item_id
+        item = None if item_id is None else session.get(InventoryItem, item_id)
+        duration_seconds = None if item is None else item.duration_seconds
+    try:
+        if item_id is None:
+            if media_kind(member_path) != "photo":
+                raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+            target = library_preview(os.path.normpath(member_path))
+        else:
+            target = item_preview(
+                item_id,
+                member_path,
+                video=media_kind(member_path) == "video",
+                duration_seconds=duration_seconds,
+            )
+    except (OSError, MediaError) as error:
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
+    return FileResponse(target, media_type="image/webp")

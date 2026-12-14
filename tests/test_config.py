@@ -106,15 +106,27 @@ def test_a_config_toml_without_the_duplicates_section_gets_the_default_phash_lim
     assert config.load_config().duplicates.phash_limit == config.DEFAULT_PHASH_LIMIT
 
 
-@pytest.mark.parametrize("limit", [0, 64])
+@pytest.mark.parametrize("limit", [0, 16])
 def test_the_phash_limit_accepts_the_ends_of_the_range(limit: int) -> None:
     assert DuplicatesConfig(phash_limit=limit).phash_limit == limit
 
 
-@pytest.mark.parametrize("limit", [-1, 65])
-def test_the_phash_limit_outside_0_to_64_is_invalid(limit: int) -> None:
+def test_the_phash_limit_below_0_is_invalid() -> None:
     with pytest.raises(ValueError, match="phash_limit"):
-        DuplicatesConfig(phash_limit=limit)
+        DuplicatesConfig(phash_limit=-1)
+
+
+@pytest.mark.parametrize("limit", [17, 40, 64, 200])
+def test_a_phash_limit_above_16_becomes_16(limit: int) -> None:
+    assert DuplicatesConfig(phash_limit=limit).phash_limit == 16
+
+
+def test_a_config_toml_with_a_phash_limit_above_16_loads_as_16() -> None:
+    path = config.config_path()
+    path.parent.mkdir(parents=True)
+    path.write_text("[duplicates]\nphash_limit = 40\n", encoding="utf-8")
+
+    assert config.load_config().duplicates.phash_limit == 16
 
 
 def test_the_classification_limits_default_to_empty_and_survive_a_round_trip() -> None:

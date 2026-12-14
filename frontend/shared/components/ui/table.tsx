@@ -1,7 +1,19 @@
 'use client'
 
+import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from 'cn'
 import * as React from 'react'
+
+const tableCellVariants = cva('p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0', {
+  variants: {
+    // `changed` destaca o valor que difere do de referência.
+    tone: {
+      default: '',
+      changed: 'bg-warning-tint font-medium text-warning-foreground',
+    },
+  },
+  defaultVariants: { tone: 'default' },
+})
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
@@ -65,13 +77,13 @@ function TableHead({ className, ...props }: React.ComponentProps<'th'>) {
   )
 }
 
-function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
+function TableCell({
+  className,
+  tone,
+  ...props
+}: React.ComponentProps<'td'> & VariantProps<typeof tableCellVariants>) {
   return (
-    <td
-      data-slot="table-cell"
-      className={cn('p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0', className)}
-      {...props}
-    />
+    <td data-slot="table-cell" className={cn(tableCellVariants({ tone }), className)} {...props} />
   )
 }
 

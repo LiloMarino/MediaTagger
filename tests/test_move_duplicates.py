@@ -153,6 +153,25 @@ def operations(client: TestClient, run_id: int) -> list[JournalOperation]:
 # --- o aceite: mover e desfazer -------------------------------------------------------------
 
 
+def test_each_preview_item_carries_the_similarity_of_the_group_badge(make_client, env: Env) -> None:
+    base = scene(4)
+    env.put("a_original.jpg", encode(base, quality=95))
+    env.put("b_copia.jpg", encode(base, quality=95))
+    env.put("c_reduzida.jpg", encode(base.resize((500, 375)), quality=85))
+    client = make_client()
+    run_entry(client)
+
+    items = {item["relative_path"]: item for item in preview(client)["items"]}
+
+    assert items["b_copia.jpg"]["similarity"] == 100
+    reduced = items["c_reduzida.jpg"]
+    assert reduced["kind"] == "perceptual"
+    assert reduced["similarity"] == duplicates_service.similarity_percent(
+        "perceptual", reduced["distance"]
+    )
+    assert reduced["similarity"] < 100
+
+
 @pytest.mark.parametrize("between_volumes", [False, True], ids=["same_volume", "between_volumes"])
 def test_the_exact_duplicates_go_to_the_trash_and_undo_brings_each_back_with_the_same_hash(
     make_client, env: Env, monkeypatch: pytest.MonkeyPatch, between_volumes: bool
