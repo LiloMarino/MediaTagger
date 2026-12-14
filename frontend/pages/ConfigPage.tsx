@@ -1,10 +1,9 @@
-import { Link } from 'react-router'
+import { StethoscopeIcon } from 'lucide-react'
 
 import { DigikamCard } from '@/features/config/DigikamCard'
 import { useConfig } from '@/shared/api/config'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
-import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
 // A página resolve a query: os campos só montam com a configuração já em mãos.
@@ -25,12 +24,9 @@ export function ConfigPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="Configuração"
-        description="As pastas ficam na Entrada, a tolerância das duplicatas em Duplicatas, e o modelo, o prompt e os eventos em Avançado, na Classificação. Cada campo grava ao mudar."
-      >
-        <Button variant="link" nativeButton={false} render={<Link to="/diagnostics" />}>
-          Abrir o Diagnóstico
-        </Button>
-      </PageHeader>
+        description="Cada campo grava ao mudar; as pastas, a tolerância das duplicatas e o modelo ficam na etapa que usa cada um."
+        related={[{ to: '/diagnostics', label: 'Diagnóstico', icon: StethoscopeIcon }]}
+      />
       {!data.saved && (
         <Alert>
           <AlertTitle>Primeira configuração</AlertTitle>

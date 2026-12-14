@@ -17,6 +17,7 @@ const buttonVariants = cva(
         destructive:
           'bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20',
         link: 'text-primary underline-offset-4 hover:underline',
+        nav: 'text-muted-foreground underline-offset-3 hover:text-foreground hover:underline',
       },
       size: {
         default:
@@ -33,6 +34,14 @@ const buttonVariants = cva(
         'icon-lg': 'size-9',
       },
     },
+    compoundVariants: [
+      {
+        variant: 'nav',
+        size: 'default',
+        class:
+          "h-6 gap-1 rounded-sm px-0 text-[13px] font-normal [&_svg:not([class*='size-'])]:size-3.5",
+      },
+    ],
     defaultVariants: {
       variant: 'default',
       size: 'default',

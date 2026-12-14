@@ -1,5 +1,5 @@
+import { HistoryIcon } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 
 import { useTrash } from '@/features/trash/api'
 import type { TrashItem } from '@/features/trash/api'
@@ -26,12 +26,9 @@ export function TrashPage() {
       {/* Cabeçalho */}
       <PageHeader
         title="Lixeira"
-        description="O que saiu do fluxo (duplicatas tiradas e mídia rejeitada) fica aqui, agrupado pela execução que mandou. Restaure uma mídia ou a execução inteira; só ao esvaziar a lixeira os arquivos são apagados de vez."
-      >
-        <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
-          Abrir o Histórico
-        </Button>
-      </PageHeader>
+        description="O que saiu do fluxo fica aqui até você esvaziar a Lixeira; restaure uma mídia ou a execução inteira."
+        related={[{ to: '/history', label: 'Histórico', icon: HistoryIcon }]}
+      />
 
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['restore', 'empty_trash']} />

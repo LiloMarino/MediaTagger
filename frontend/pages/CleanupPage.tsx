@@ -6,17 +6,20 @@ import { BlurLimitCard } from '@/features/cleanup/BlurLimitCard'
 import { CleanupGrid } from '@/features/cleanup/CleanupGrid'
 import { DiscardDialog } from '@/features/cleanup/DiscardDialog'
 import { useConfig } from '@/shared/api/config'
+import { useFlow } from '@/shared/api/flow'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { NextStepCard } from '@/shared/components/NextStepCard'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { formatCount } from '@/shared/lib/format'
+import { formatCount, formatProportion } from '@/shared/lib/format'
 
 export function CleanupPage() {
   const { data: job } = useCurrentJob()
   const { data: config } = useConfig()
+  const { data: flow } = useFlow()
   const { data: summary } = useCleanupSummary()
   const remark = useRemark()
   const signals = useCalculateSignals()
@@ -37,15 +40,9 @@ export function CleanupPage() {
       {/* Cabeçalho */}
       <PageHeader
         title="Limpeza"
-        description="As fotos da entrada por dia, com os prints e as fotos tremidas já sugeridas para descartar. Esta etapa é opcional: a foto marcada fica fora da Classificação até você decidir, e descartar leva para a Lixeira, sem apagar nada."
-      >
-        <Button variant="link" nativeButton={false} render={<Link to="/duplicates" />}>
-          Voltar às Duplicatas
-        </Button>
-        <Button variant="link" nativeButton={false} render={<Link to="/classification" />}>
-          Ir para a Classificação
-        </Button>
-      </PageHeader>
+        description="Etapa opcional: prints e fotos tremidas chegam sugeridos para descarte."
+        back={{ to: '/duplicates', label: 'Duplicatas' }}
+      />
 
       {/* Limite de nitidez */}
       {config && (
@@ -101,6 +98,19 @@ export function CleanupPage() {
           onDiscardMarked={() => setDiscarding(true)}
         />
       )}
+
+      {/* Próxima etapa */}
+      <NextStepCard
+        to="/classification"
+        step="Classificação"
+        action="Ir para a Classificação"
+        summary={
+          flow &&
+          (flow.classifying
+            ? `Classificando: ${formatProportion(flow.classifying.done, flow.classifying.total)}`
+            : formatCount(flow.waiting, 'foto espera resposta', 'fotos esperam resposta'))
+        }
+      />
 
       <DiscardDialog
         open={discarding}

@@ -18,6 +18,7 @@ colors:
   ambar-aviso: "#b97f00"
   verde: "#22825a"
   verde-tinta: "#e1f2ea"
+  verde-texto: "#1b6b49"
   vermelho: "#c2412d"
 typography:
   heading:
@@ -66,7 +67,7 @@ components:
     height: "32px"
   badge-success:
     backgroundColor: "{colors.verde-tinta}"
-    textColor: "{colors.verde}"
+    textColor: "{colors.verde-texto}"
     rounded: "{rounded.pill}"
     height: "20px"
   badge-warning:
@@ -125,7 +126,7 @@ Neutros frios com um fio esverdeado, grafite nas barras e um único acento âmba
 - **Âmbar aviso** (`#b97f00`, `--warning`): ícone e traço de aviso.
 
 ### Tertiary (estado)
-- **Verde aprovado** (`#22825a`, `--success`) e **verde tinta** (`#e1f2ea`): o que já foi aprovado.
+- **Verde aprovado** (`#22825a`, `--success`), **verde tinta** (`#e1f2ea`, `--success-tint`) e **verde texto** (`#1b6b49`, `--success-ink`, 5,6:1 sobre a tinta): o que já foi aprovado; o texto do selo usa o verde texto.
 - **Vermelho de erro** (`#c2412d`, `--destructive`): só erro e ação destrutiva. Sobre a barra escura, vira uma mistura mais clara (`--bar-destructive`).
 
 ### Neutral

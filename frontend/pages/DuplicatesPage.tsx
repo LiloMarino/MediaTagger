@@ -1,3 +1,4 @@
+import { HistoryIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -13,13 +14,16 @@ import { DuplicatesList } from '@/features/duplicates/DuplicatesList'
 import { KeptList } from '@/features/duplicates/KeptList'
 import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
 import { useConfig } from '@/shared/api/config'
+import { useFlow } from '@/shared/api/flow'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
+import { NextStepCard } from '@/shared/components/NextStepCard'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import { formatCount } from '@/shared/lib/format'
 
 type DuplicatesTab = 'groups' | 'kept'
 
@@ -27,6 +31,7 @@ export function DuplicatesPage() {
   const [tab, setTab] = useState<DuplicatesTab>('groups')
   const { data: job } = useCurrentJob()
   const { data: config } = useConfig()
+  const { data: flow } = useFlow()
   // Com um trabalho rodando os grupos mudam: a prévia espera ele terminar.
   const { data: preview, error } = useDuplicatesPreview(!job)
   const groups = useDuplicateGroups(!job)
@@ -40,15 +45,10 @@ export function DuplicatesPage() {
       {/* Cabeçalho */}
       <PageHeader
         title="Duplicatas"
-        description="Os grupos de fotos e vídeos iguais ou parecidos, cada um com a referência que fica e as cópias que podem sair. Nada é apagado: o arquivo vai para a Lixeira, e o Histórico desfaz."
-      >
-        <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
-          Voltar à Entrada
-        </Button>
-        <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
-          Abrir o Histórico
-        </Button>
-      </PageHeader>
+        description="Em cada grupo a referência fica e as cópias marcadas vão para a Lixeira, de onde voltam."
+        back={{ to: '/inventory', label: 'Entrada' }}
+        related={[{ to: '/history', label: 'Histórico', icon: HistoryIcon }]}
+      />
 
       {/* Tolerância */}
       {config && (
@@ -148,6 +148,17 @@ export function DuplicatesPage() {
           }
         />
       )}
+
+      {/* Próxima etapa */}
+      <NextStepCard
+        to="/cleanup"
+        step="Limpeza"
+        action="Ir para a Limpeza"
+        summary={
+          flow &&
+          formatCount(flow.cleanup, 'foto marcada para descarte', 'fotos marcadas para descarte')
+        }
+      />
     </div>
   )
 }
