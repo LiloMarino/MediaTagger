@@ -33,13 +33,12 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | Médio | Bom | ⏳ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | Médio | Bom | ⏳ |
 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (49 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (50 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -92,6 +91,7 @@
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | — | — | ✅ |
+| [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -104,7 +104,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 · 10º | 0 | Médio | Bom | ⏳ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 · 11º | 2 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -175,7 +174,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 9/13 concluídos
+> **Progresso:** 10/13 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -188,7 +187,7 @@
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | — | ✅ Concluído |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ✅ Concluído |
 | 9 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | — | ✅ Concluído |
-| 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ⏳ Pendente |
+| 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ✅ Concluído |
 | 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ⏳ Pendente |
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | [F52](#f52) | ⏳ Pendente |
 | 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | [F52](#f52) | ⏳ Pendente |
@@ -228,7 +227,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 | — | Médio | Médio | Alto | Bom |
 | **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 | — | Médio | Baixo | Alto | Bom |
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 | [F52](#f52) | Médio | Baixo | Alto | Bom |
 | **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 | [F52](#f52) | Médio | Médio | Alto | Bom |
@@ -238,18 +236,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f51"></a>
-**F51 — Parecida desmarcada continua duplicata.** Sintoma: num grupo com cópias idênticas e parecidas, quem tira só as idênticas vê "Execução concluída", a lista vazia, e "Buscar de novo" não traz o grupo de volta, embora a parecida continue na entrada ao lado da referência. Causa, pelo código: a execução de "Tirar as cópias" grava toda cópia da prévia que não foi marcada como mantida (`kept_ids` em `backend/duplicates/routes.py`, `_record_kept` em `backend/duplicates/service.py`), o papel dela passa de COPY a PROTECTED, `prune_groups` apaga o grupo sem COPY, e no rescan `assemble_group` não monta grupo só de referência e protegidas. Como as parecidas começam desmarcadas, o padrão da tela transforma toda parecida em "não é duplicata" para sempre, e nada desfaz o `KeptDuplicate`.
-
-Decidido no playtest de 14/12: desmarcar é só não tirar agora. A execução de "Tirar as cópias" passa a mover só as marcadas e não grava mais `kept_ids`; a cópia desmarcada continua COPY, o grupo fica com a referência e as que restam, e "Buscar de novo" o remonta igual. "Não é duplicata" vira ação explícita: "Manter as duas" na cópia (e na seleção) grava o `KeptDuplicate` como hoje, com um aviso de "Desfazer" e, na tela, um filtro "Mantidas" com "Voltar a ser duplicata".
-
-Decidido em 14/12/2026, na implementação:
-- **A cópia por decidir espera.** O que tira uma mídia da Classificação e da Limpeza é o papel COPY no banco; o checkbox mora só na tela. A cópia desmarcada continua COPY e, por isso, fora da Classificação e da Limpeza até ser tirada ou mantida; o aviso de cópias por decidir da Classificação a conta.
-- **Voltar pela busca.** "Voltar a ser duplicata" e o "Desfazer" de "Manter as duas" apagam o `KeptDuplicate` e põem "Buscar de novo" na fila: a busca não relê as fotos, e o grupo volta quando ela termina, inclusive quando a cópia mantida era a única dele e o grupo tinha sido apagado.
-- **A lista das mantidas sai do `KeptDuplicate`**, porque o papel PROTECTED vale também para a mídia da Biblioteca.
-
-Testes: tirar só as idênticas mantém o grupo com as parecidas; o rescan o remonta; a desmarcada fica fora da Classificação; "Manter as duas" tira a cópia do grupo e "Voltar a ser duplicata" a devolve.
 
 <a id="f52"></a>
 **F52 — Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable.** Hoje as telas levam os atalhos para outra tela ("Abrir o Histórico" na Lixeira, "Abrir o Diagnóstico" na Configuração, "Voltar às Duplicatas" e "Ir para a Classificação" na Limpeza) como `Button variant="link"` soltos numa linha sob a descrição (`children` do `frontend/shared/components/PageHeader.tsx`). No playtest de 14/12, quem usa achou esses links desarmônicos e a tela da Limpeza feia, e pediu a avaliação da impeccable. A F24 passou a Revisão pela crítica e por variantes; Duplicatas e Limpeza só seguiram o `DESIGN.md`.
@@ -389,6 +375,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 |
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 |
 | **F50** | Correção | Correções do playtest de 14/12 | N1 | — | M3 |
+| **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -677,6 +664,18 @@ Resultado (12–13/12/2026):
 - **Log vazio.** Não há configuração de `logging`: o `pnpm dev` (`backend/dev.py`) não grava nada em `mediatagger.log`, e o executável só desvia `stdout`/`stderr` para lá, com o uvicorn em `warning`, então uma sessão normal deixa o arquivo com 0 byte. Conserto: um `configure_logging()` chamado pelas duas entradas, com um `RotatingFileHandler` em `%LOCALAPPDATA%\mediatagger\mediatagger.log` no nível INFO, o log de acesso do uvicorn fora, e uma linha INFO no começo e no fim de cada tarefa da fila (nome, total, tempo, erro).
 
 Triagem pendente: nenhuma.
+
+<a id="f51"></a>
+**F51 — Parecida desmarcada continua duplicata.** Sintoma: num grupo com cópias idênticas e parecidas, quem tira só as idênticas vê "Execução concluída", a lista vazia, e "Buscar de novo" não traz o grupo de volta, embora a parecida continue na entrada ao lado da referência. Causa, pelo código: a execução de "Tirar as cópias" grava toda cópia da prévia que não foi marcada como mantida (`kept_ids` em `backend/duplicates/routes.py`, `_record_kept` em `backend/duplicates/service.py`), o papel dela passa de COPY a PROTECTED, `prune_groups` apaga o grupo sem COPY, e no rescan `assemble_group` não monta grupo só de referência e protegidas. Como as parecidas começam desmarcadas, o padrão da tela transforma toda parecida em "não é duplicata" para sempre, e nada desfaz o `KeptDuplicate`.
+
+Decidido no playtest de 14/12: desmarcar é só não tirar agora. A execução de "Tirar as cópias" passa a mover só as marcadas e não grava mais `kept_ids`; a cópia desmarcada continua COPY, o grupo fica com a referência e as que restam, e "Buscar de novo" o remonta igual. "Não é duplicata" vira ação explícita: "Manter as duas" na cópia (e na seleção) grava o `KeptDuplicate` como hoje, com um aviso de "Desfazer" e, na tela, um filtro "Mantidas" com "Voltar a ser duplicata".
+
+Decidido em 14/12/2026, na implementação:
+- **A cópia por decidir espera.** O que tira uma mídia da Classificação e da Limpeza é o papel COPY no banco; o checkbox mora só na tela. A cópia desmarcada continua COPY e, por isso, fora da Classificação e da Limpeza até ser tirada ou mantida; o aviso de cópias por decidir da Classificação a conta.
+- **Voltar pela busca.** "Voltar a ser duplicata" e o "Desfazer" de "Manter as duas" apagam o `KeptDuplicate` e põem "Buscar de novo" na fila: a busca não relê as fotos, e o grupo volta quando ela termina, inclusive quando a cópia mantida era a única dele e o grupo tinha sido apagado.
+- **A lista das mantidas sai do `KeptDuplicate`**, porque o papel PROTECTED vale também para a mídia da Biblioteca.
+
+Testes: tirar só as idênticas mantém o grupo com as parecidas; o rescan o remonta; a desmarcada fica fora da Classificação; "Manter as duas" tira a cópia do grupo e "Voltar a ser duplicata" a devolve.
 
 ---
 
