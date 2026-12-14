@@ -1,5 +1,5 @@
-"""Rotas das duplicatas, sob `/api/duplicates`: a busca de novo, os grupos, a troca de referência
-e tirar as cópias para a lixeira (D7: prévia e execução)."""
+"""Rotas das duplicatas, sob `/api/duplicates`: a busca de novo, os grupos, a troca de referência,
+manter uma cópia (e voltar atrás) e tirar as cópias para a lixeira (D7: prévia e execução)."""
 
 import os
 from typing import Annotated
@@ -26,11 +26,17 @@ from ..media import MediaError
 from ..mediafiles import media_kind
 from ..state import StateDatabase
 from .service import (
+    CopiesChanged,
     DuplicateGroupsPage,
     DuplicateMovePreview,
     DuplicatesPreviewChanged,
+    KeptMediaList,
+    NothingKept,
     build_preview,
+    forget_kept,
+    keep_copies,
     list_groups,
+    list_kept,
     make_move_work,
 )
 
@@ -49,8 +55,14 @@ class ChangeReferenceRequest(BaseModel):
 
 
 class MoveDuplicatesRequest(BaseModel):
-    # A impressão digital da prévia que a pessoa viu e os itens que ela deixou marcados.
+    # A impressão digital da prévia que a pessoa viu e os itens que ela deixou marcados: só estes
+    # saem; os outros seguem como cópias do grupo.
     fingerprint: str
+    item_ids: list[int]
+
+
+class ItemIdsRequest(BaseModel):
+    # Os itens da entrada a que a decisão se aplica.
     item_ids: list[int]
 
 
@@ -95,13 +107,12 @@ def move_duplicates(
             raise HTTPException(status_code=400, detail="Há itens que não estão na prévia.")
         if not selected:
             raise HTTPException(status_code=400, detail="Marque ao menos uma duplicata para mover.")
-        kept_ids = [item.item_id for item in preview.items if item.item_id not in chosen]
 
         run_id = Journal(database).begin_run("move_duplicates")
         return Prepared(
             total=len(selected),
             subject_id=run_id,
-            work=make_move_work(database, run_id, selected, kept_ids),
+            work=make_move_work(database, run_id, selected),
         )
 
     request_key = f"{request.fingerprint}:{','.join(map(str, sorted(set(request.item_ids))))}"
@@ -111,10 +122,8 @@ def move_duplicates(
         return preview_changed_response(changed)
 
 
-@router.post("/search", response_model=JobInfo)
-def search_duplicates(jobs: Jobs, database: Database) -> JobInfo:
-    """Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache (da
-    entrada e da Biblioteca), em segundo plano. Uma busca que ainda espera na fila é a mesma."""
+def _submit_search(jobs: JobRunner, database: StateDatabase) -> JobInfo:
+    """Põe a busca na fila. Uma busca que ainda espera é a mesma."""
 
     # A configuração é a de quando a busca começa, não a de quando foi pedida.
     def prepare() -> Prepared:
@@ -136,6 +145,13 @@ def search_duplicates(jobs: Jobs, database: Database) -> JobInfo:
         return Prepared(total=1, work=work, phase=PHASE_DUPLICATES)
 
     return jobs.submit("find_duplicates", prepare, dedupe_key="find_duplicates")
+
+
+@router.post("/search", response_model=JobInfo)
+def search_duplicates(jobs: Jobs, database: Database) -> JobInfo:
+    """Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache (da
+    entrada e da Biblioteca), em segundo plano. Uma busca que ainda espera na fila é a mesma."""
+    return _submit_search(jobs, database)
 
 
 @router.get("/groups")
@@ -168,6 +184,47 @@ def set_group_reference(
         ) from error
     except ReferenceNotAllowed as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/keep", status_code=204)
+def keep_duplicates(request: ItemIdsRequest, jobs: Jobs, database: Database) -> None:
+    """Decide manter as cópias: elas deixam o grupo e seguem o fluxo comum. É decisão no banco, sem
+    mexer em arquivo, e se desfaz em `/restore`."""
+    if jobs.current() is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Espere a tarefa em andamento terminar para manter as cópias.",
+        )
+    if not request.item_ids:
+        raise HTTPException(status_code=400, detail="Escolha ao menos uma cópia para manter.")
+    try:
+        keep_copies(database, request.item_ids)
+    except CopiesChanged as error:
+        raise HTTPException(
+            status_code=400, detail="O grupo mudou: abra a lista de novo."
+        ) from error
+
+
+@router.post("/restore", response_model=JobInfo)
+def restore_duplicates(request: ItemIdsRequest, jobs: Jobs, database: Database) -> JobInfo:
+    """Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela acaba."""
+    if not request.item_ids:
+        raise HTTPException(status_code=400, detail="Escolha ao menos uma mídia mantida.")
+    try:
+        forget_kept(database, request.item_ids)
+    except NothingKept as error:
+        raise HTTPException(
+            status_code=404, detail="A mídia já não está mantida: abra a lista de novo."
+        ) from error
+    return _submit_search(jobs, database)
+
+
+@router.get("/kept")
+def get_kept_duplicates(database: Database) -> KeptMediaList:
+    """As mídias que a pessoa decidiu manter, para ela poder voltar atrás."""
+    config = load_config_or_400()
+    with database.session() as session:
+        return list_kept(session, config)
 
 
 @router.get("/members/{member_id}/thumbnail", response_class=FileResponse)

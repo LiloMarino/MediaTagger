@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { toast } from 'sonner'
 
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
@@ -7,12 +8,15 @@ import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Spinner } from '@/shared/components/ui/spinner'
 import { formatCount, formatNumber } from '@/shared/lib/format'
+import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
 import {
   type DuplicateMoveItem,
   type DuplicateMovePreview,
   useChangeReference,
   useDuplicateGroups,
+  useKeepDuplicates,
+  useRestoreDuplicates,
 } from './api'
 import { DuplicateGroupCard } from './DuplicateGroupCard'
 
@@ -31,6 +35,8 @@ type Base = 'identical' | 'none'
 export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps) {
   const groups = useDuplicateGroups(true)
   const changeReference = useChangeReference()
+  const keepDuplicates = useKeepDuplicates()
+  const restoreDuplicates = useRestoreDuplicates()
   const [base, setBase] = useState<Base>('identical')
   const [overrides, setOverrides] = useState<Record<number, boolean>>({})
 
@@ -59,6 +65,30 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
     setOverrides({})
   }
 
+  // "Manter as duas" decide que as cópias não são duplicata. O aviso sobrevive à lista, então o
+  // resultado do "Desfazer" também sai por aviso.
+  const keep = (itemIds: number[]) =>
+    keepDuplicates.mutate(
+      { item_ids: itemIds },
+      {
+        onSuccess: () =>
+          toast(`${formatCount(itemIds.length, 'cópia mantida', 'cópias mantidas')}`, {
+            duration: UNDO_TOAST_MS,
+            action: {
+              label: 'Desfazer',
+              onClick: () =>
+                restoreDuplicates.mutateAsync({ item_ids: itemIds }).then(
+                  () =>
+                    toast(
+                      'Busca de duplicatas na fila: a cópia volta ao grupo quando ela terminar.',
+                    ),
+                  (error: Error) => toast.error(error.message),
+                ),
+            },
+          }),
+      },
+    )
+
   const reset = () => {
     setBase('identical')
     setOverrides({})
@@ -80,6 +110,14 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
             Desmarcar tudo
           </Button>
           <Button
+            variant="outline"
+            size="sm"
+            disabled={selectedIds.length === 0 || keepDuplicates.isPending}
+            onClick={() => keep(selectedIds)}
+          >
+            Manter as duas ({formatNumber(selectedIds.length)})
+          </Button>
+          <Button
             size="sm"
             disabled={selectedIds.length === 0 || moving}
             onClick={() => onMove(selectedIds, reset)}
@@ -94,8 +132,9 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
       <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
         <p>
           As cópias marcadas vão para a Lixeira, com o caminho que têm na entrada; a referência de
-          cada grupo fica. A cópia desmarcada deixa de ser duplicata e segue o fluxo comum, da
-          classificação em diante.
+          cada grupo fica. A cópia desmarcada continua no grupo, por decidir, e fica fora da
+          classificação e da limpeza até ser tirada ou mantida. Manter as duas diz que a cópia não é
+          duplicata: ela sai do grupo e segue o fluxo comum, da classificação em diante.
         </p>
         <InfoHint>
           <p>
@@ -115,9 +154,11 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
         </InfoHint>
       </div>
 
-      {changeReference.error && (
+      {(changeReference.error ?? keepDuplicates.error) && (
         <Alert variant="destructive">
-          <AlertDescription>{changeReference.error.message}</AlertDescription>
+          <AlertDescription>
+            {(changeReference.error ?? keepDuplicates.error)?.message}
+          </AlertDescription>
         </Alert>
       )}
 
@@ -130,6 +171,7 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
               isSelected={(itemId) => isSelected(itemId, kindOf.get(itemId) ?? 'perceptual')}
               onSelectedChange={select}
               onMakeReference={(key, itemId) => changeReference.mutate({ key, item_id: itemId })}
+              onKeep={(itemId) => keep([itemId])}
             />
           </li>
         ))}

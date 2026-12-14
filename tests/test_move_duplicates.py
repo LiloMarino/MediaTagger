@@ -355,37 +355,40 @@ def test_nothing_marked_or_a_foreign_id_is_refused(make_client, env: Env) -> Non
     assert (env.inbox / "z.jpg").exists()
 
 
-# --- a desmarcada vira mídia comum ----------------------------------------------------------
+# --- a desmarcada segue como cópia do grupo -------------------------------------------------
 
 
-def test_the_unticked_duplicate_becomes_kept_and_returns_marked_only_if_its_content_changes(
+def test_taking_only_the_identical_copy_keeps_the_group_with_the_similar_one(
     make_client, env: Env
 ) -> None:
-    content = photo(1)
-    env.put("a.jpg", content)
-    env.put("y.jpg", content)
-    env.put("z.jpg", content)
-    env.put("b.jpg", photo(2))
+    base = scene(8)
+    env.put("a.jpg", encode(base, quality=95))
+    env.put("b.jpg", encode(base, quality=95))
+    env.put("c.jpg", encode(base.resize((800, 600)), quality=60))
+    env.put("outra.jpg", photo(2))
     client = make_client()
     run_entry(client)
     data = preview(client)
-    z_id = next(item["item_id"] for item in data["items"] if item["relative_path"] == "z.jpg")
-    y_id = next(item["item_id"] for item in data["items"] if item["relative_path"] == "y.jpg")
+    b_id = next(item["item_id"] for item in data["items"] if item["relative_path"] == "b.jpg")
+    assert marked_names(client) == {"b.jpg", "c.jpg"}
 
-    move_all(client, [y_id])
+    move_all(client, [b_id])
 
-    assert marked_names(client) == set()
+    assert marked_names(client) == {"c.jpg"}
     with state(client).session() as session:
-        kept = session.query(KeptDuplicate).one()
-        assert kept.item_id == z_id
-    run_entry(client)
-    assert marked_names(client) == set()
-    assert client.get("/api/inventory/summary").json()["duplicates"]["new"] == 3
+        assert session.query(KeptDuplicate).count() == 0
+        roles = {Path(m.path).name: m.role for m in session.query(DuplicateMember)}
+    assert roles == {"a.jpg": "reference", "c.jpg": "copy"}
 
-    # O conteúdo muda e passa a repetir outra mídia: a decisão antiga deixa de valer.
-    (env.inbox / "z.jpg").write_bytes(photo(2))
+    # A busca de novo remonta o grupo igual: a desmarcada nunca virou decisão.
+    def members() -> list[tuple[str, str, int]]:
+        [group] = client.get("/api/duplicates/groups").json()["groups"]
+        return [(Path(m["path"]).name, m["role"], m["similarity"]) for m in group["members"]]
+
+    before = members()
     run_entry(client)
-    assert marked_names(client) == {"z.jpg"}
+    assert members() == before == [("a.jpg", "reference", None), ("c.jpg", "copy", 97)]
+    assert marked_names(client) == {"c.jpg"}
 
 
 # --- desfazer com o disco em outro estado ---------------------------------------------------

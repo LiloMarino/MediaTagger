@@ -1,13 +1,16 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 
 import {
   isPreviewChanged,
   useDuplicateGroups,
   useDuplicatesPreview,
+  useKeptMedia,
   useMoveDuplicates,
   useSearchDuplicates,
 } from '@/features/duplicates/api'
 import { DuplicatesList } from '@/features/duplicates/DuplicatesList'
+import { KeptList } from '@/features/duplicates/KeptList'
 import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
 import { useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
@@ -16,14 +19,19 @@ import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+
+type DuplicatesTab = 'groups' | 'kept'
 
 export function DuplicatesPage() {
+  const [tab, setTab] = useState<DuplicatesTab>('groups')
   const { data: job } = useCurrentJob()
   const { data: config } = useConfig()
   // Com um trabalho rodando os grupos mudam: a prévia espera ele terminar.
   const { data: preview, error } = useDuplicatesPreview(!job)
   const groups = useDuplicateGroups(!job)
   const firstPage = groups.data?.pages[0]
+  const kept = useKeptMedia(!job)
   const move = useMoveDuplicates()
   const search = useSearchDuplicates()
 
@@ -93,20 +101,42 @@ export function DuplicatesPage() {
         </Alert>
       )}
 
+      {/* Filtro */}
+      {!job && !error && (
+        <Tabs
+          value={tab}
+          onValueChange={(value: string) => {
+            if (value === 'groups' || value === 'kept') setTab(value)
+          }}
+        >
+          <TabsList aria-label="Filtro das duplicatas">
+            <TabsTrigger value="groups">Duplicatas</TabsTrigger>
+            <TabsTrigger value="kept">
+              {kept.data ? `Mantidas (${kept.data.items.length})` : 'Mantidas'}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
+
+      {/* Mantidas */}
+      {!job && !error && tab === 'kept' && <KeptList />}
+
       {/* Grupos */}
-      {!job && (!preview || !firstPage) && !error && <Skeleton className="h-32 w-full" />}
-      {!job && preview && firstPage && !firstPage.searched && (
+      {tab === 'groups' && !job && (!preview || !firstPage) && !error && (
+        <Skeleton className="h-32 w-full" />
+      )}
+      {tab === 'groups' && !job && preview && firstPage && !firstPage.searched && (
         <p className="text-sm text-muted-foreground">
           A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão Buscar de novo refaz
           a comparação a qualquer hora.
         </p>
       )}
-      {!job && preview && firstPage?.searched && firstPage.total === 0 && (
+      {tab === 'groups' && !job && preview && firstPage?.searched && firstPage.total === 0 && (
         <p className="text-sm text-muted-foreground">
           Nenhuma duplicata encontrada com a tolerância de agora.
         </p>
       )}
-      {!job && preview && firstPage && firstPage.total > 0 && (
+      {tab === 'groups' && !job && preview && firstPage && firstPage.total > 0 && (
         <DuplicatesList
           preview={preview}
           moving={move.isPending}

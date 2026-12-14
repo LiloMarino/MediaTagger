@@ -12,9 +12,13 @@ export type GroupMember = DuplicateGroup['members'][number]
 type DuplicatesPreviewChanged = components['schemas']['DuplicatesPreviewChanged']
 type MoveDuplicatesRequest = components['schemas']['MoveDuplicatesRequest']
 type ChangeReferenceRequest = components['schemas']['ChangeReferenceRequest']
+type ItemIdsRequest = components['schemas']['ItemIdsRequest']
+export type KeptMediaList = components['schemas']['KeptMediaList']
+export type KeptMedia = KeptMediaList['items'][number]
 
 const PREVIEW_KEY = ['duplicates', 'preview']
 const GROUPS_KEY = ['duplicates', 'groups']
+const KEPT_KEY = ['duplicates', 'kept']
 const GROUPS_PAGE_SIZE = 10
 
 // A prévia é uma consulta que muda de valor só quando a execução a invalida: o foco da janela não
@@ -47,6 +51,16 @@ export function useDuplicateGroups(enabled: boolean) {
   })
 }
 
+// As mídias que a pessoa decidiu manter, fora de qualquer grupo.
+export function useKeptMedia(enabled: boolean) {
+  return useQuery({
+    queryKey: KEPT_KEY,
+    queryFn: () => apiFetch<KeptMediaList>('/duplicates/kept'),
+    enabled,
+    refetchOnWindowFocus: false,
+  })
+}
+
 function invalidateDuplicates(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all(
     ['duplicates', 'inventory', 'jobs', 'history'].map((key) =>
@@ -72,6 +86,26 @@ export function useChangeReference() {
         method: 'POST',
         body: JSON.stringify(request),
       }),
+    onSuccess: () => invalidateDuplicates(queryClient),
+  })
+}
+
+// Decide manter as cópias: elas deixam o grupo e seguem o fluxo comum.
+export function useKeepDuplicates() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: ItemIdsRequest) =>
+      apiFetch<void>('/duplicates/keep', { method: 'POST', body: JSON.stringify(request) }),
+    onSuccess: () => invalidateDuplicates(queryClient),
+  })
+}
+
+// Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela termina.
+export function useRestoreDuplicates() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (request: ItemIdsRequest) =>
+      apiFetch<JobInfo>('/duplicates/restore', { method: 'POST', body: JSON.stringify(request) }),
     onSuccess: () => invalidateDuplicates(queryClient),
   })
 }

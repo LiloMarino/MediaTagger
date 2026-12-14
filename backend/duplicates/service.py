@@ -5,10 +5,10 @@ import json
 import os
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import CursorResult, delete, func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from ..config import AppConfig
@@ -83,8 +83,8 @@ class GroupMemberInfo(BaseModel):
     media_kind: MediaKind
     # A duração do vídeo da entrada; vazia na foto e na mídia da Biblioteca.
     duration_seconds: float | None
-    # `reference` fica; `copy` pode sair; `protected` nunca sai por aqui (a da Biblioteca e a
-    # cópia que a pessoa decidiu manter).
+    # `reference` fica; `copy` pode sair (marcada ou não na tela); `protected` nunca sai por aqui (a
+    # da Biblioteca e a cópia que a pessoa decidiu manter).
     role: Literal["reference", "copy", "protected"]
     width: int | None
     height: int | None
@@ -103,6 +103,19 @@ class DuplicateGroupInfo(BaseModel):
     reference_locked: bool
     # A referência primeiro.
     members: list[GroupMemberInfo]
+
+
+class KeptMediaInfo(BaseModel):
+    """Uma mídia da entrada que a pessoa decidiu manter, fora de qualquer grupo."""
+
+    item_id: int
+    path: str
+    relative_path: str
+    media_kind: MediaKind
+
+
+class KeptMediaList(BaseModel):
+    items: list[KeptMediaInfo]
 
 
 class DuplicateGroupsPage(BaseModel):
@@ -257,12 +270,30 @@ def list_groups(
     )
 
 
-def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
-    """A cópia que estava na prévia e não foi marcada vira mantida, com o hash de conteúdo de
-    agora: segue o fluxo comum e fica protegida no grupo."""
+class CopiesChanged(LookupError):
+    """Alguma mídia pedida já não é cópia marcada de um grupo."""
+
+
+class NothingKept(LookupError):
+    """Nenhuma das mídias pedidas está mantida."""
+
+
+def keep_copies(database: StateDatabase, item_ids: Sequence[int]) -> None:
+    """Grava a decisão de manter cada cópia, com o hash de conteúdo de agora: ela vira mídia
+    protegida no grupo, e o grupo sem cópia que possa sair deixa de existir. É uma decisão no
+    banco, sem mexer em arquivo."""
     if not item_ids:
         return
     with database.session() as session:
+        copies = set(
+            session.scalars(
+                select(DuplicateMember.item_id).where(
+                    DuplicateMember.item_id.in_(item_ids), DuplicateMember.role == COPY
+                )
+            )
+        )
+        if copies != set(item_ids):
+            raise CopiesChanged
         hashes = {
             item_id: content_hash
             for item_id, content_hash in session.execute(
@@ -294,20 +325,57 @@ def _record_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
         session.commit()
 
 
+def forget_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
+    """Apaga a decisão de manter: a mídia volta a ser candidata a duplicata na próxima busca."""
+    with database.session() as session:
+        result = session.execute(delete(KeptDuplicate).where(KeptDuplicate.item_id.in_(item_ids)))
+        if not cast(CursorResult[Any], result).rowcount:
+            raise NothingKept
+        session.commit()
+
+
+def list_kept(session: Session, config: AppConfig) -> KeptMediaList:
+    """As mídias da entrada mantidas cuja decisão ainda vale (o conteúdo é o de quando a pessoa
+    decidiu), em ordem de caminho. A lista sai do `KeptDuplicate`: o papel `protected` vale também
+    para a mídia da Biblioteca."""
+    inbox = config.paths.inbox
+    prefix = os.path.join(os.path.normpath(inbox), "")
+    rows = session.execute(
+        select(InventoryItem.id, InventoryItem.path)
+        .join(KeptDuplicate, KeptDuplicate.item_id == InventoryItem.id)
+        .where(
+            InventoryItem.content_hash == KeptDuplicate.content_hash,
+            InventoryItem.missing.is_(False),
+            InventoryItem.path.startswith(prefix, autoescape=True),
+        )
+        .order_by(InventoryItem.path)
+    )
+    return KeptMediaList(
+        items=[
+            KeptMediaInfo(
+                item_id=item_id,
+                path=path,
+                relative_path=relative_to_inbox(path, inbox),
+                media_kind=media_kind(path),
+            )
+            for item_id, path in rows
+        ]
+    )
+
+
 def make_move_work(
     database: StateDatabase,
     run_id: int,
     selected: Sequence[DuplicateMoveItem],
-    kept_ids: Sequence[int],
 ) -> Work:
-    """O trabalho da execução: lembra as desmarcadas e leva cada mídia marcada, com o sidecar, para
-    a lixeira pelo diário. A parada vale depois do arquivo em curso."""
+    """O trabalho da execução: leva cada mídia marcada, com o sidecar, para a lixeira pelo diário.
+    A cópia que ficou desmarcada segue como cópia do grupo. A parada vale depois do arquivo em
+    curso."""
     journal = Journal(database)
 
     def work(context: JobContext) -> None:
         done = 0
         try:
-            _record_kept(database, kept_ids)
             for item in selected:
                 if context.stop_requested:
                     journal.finish_run(run_id, "stopped")

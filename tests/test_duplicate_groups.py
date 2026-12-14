@@ -13,7 +13,13 @@ from sqlalchemy import select
 
 from backend.classification.models import GroupMember
 from backend.classification.service import plan_classification
-from backend.inventory.models import DuplicateGroup, DuplicateReference, InventoryItem
+from backend.inventory.models import (
+    DuplicateGroup,
+    DuplicateMember,
+    DuplicateReference,
+    InventoryItem,
+    KeptDuplicate,
+)
 from helpers import ORIGIN, encode, make_video, scene
 from test_duplicates import run_entry, state
 from test_move_duplicates import (
@@ -251,7 +257,7 @@ def _queued_items(session) -> list[int]:
     )
 
 
-def test_the_reference_and_the_unticked_copy_stay_in_the_ordinary_flow_after_the_move(
+def test_the_unticked_copy_waits_out_of_the_classification_until_it_is_taken_or_kept(
     make_client, env: Env
 ) -> None:
     content = photo(1)
@@ -267,10 +273,146 @@ def test_the_reference_and_the_unticked_copy_stay_in_the_ordinary_flow_after_the
     move_all(client, [ids["c.jpg"]])
 
     with state(client).session() as session:
-        queue = _queued_items(session)
-        assert session.query(DuplicateGroup).count() == 0
-    assert queue == sorted([ids["a.jpg"], ids["b.jpg"]])
+        assert _queued_items(session) == [ids["a.jpg"]]
+    assert groups(client)["total"] == 1
+    assert client.get("/api/inventory/summary").json()["duplicates"]["copies"] == 1
+
+
+KEEP = "/api/duplicates/keep"
+RESTORE = "/api/duplicates/restore"
+KEPT = "/api/duplicates/kept"
+
+
+def keep(client: TestClient, item_ids: list[int]):
+    return client.post(KEEP, json={"item_ids": item_ids}, headers=ORIGIN)
+
+
+def restore(client: TestClient, item_ids: list[int]):
+    return client.post(RESTORE, json={"item_ids": item_ids}, headers=ORIGIN)
+
+
+def kept_names(client: TestClient) -> list[str]:
+    response = client.get(KEPT)
+    assert response.status_code == 200, response.text
+    return [os.path.basename(item["path"]) for item in response.json()["items"]]
+
+
+def two_identical(make_client, env: Env) -> tuple[TestClient, int]:
+    content = photo(1)
+    env.put("a.jpg", content)
+    env.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    return client, item_id_of(client, "b.jpg")
+
+
+def test_keeping_the_only_copy_removes_the_group_and_returns_the_media_to_the_ordinary_flow(
+    make_client, env: Env
+) -> None:
+    client, b_id = two_identical(make_client, env)
+
+    assert keep(client, [b_id]).status_code == 204
+
     assert groups(client)["total"] == 0
+    assert kept_names(client) == ["b.jpg"]
+    with state(client).session() as session:
+        assert _queued_items(session) == sorted([item_id_of(client, "a.jpg"), b_id])
+
+
+def test_keeping_one_copy_leaves_the_group_with_the_others_and_the_kept_one_protected(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+
+    assert keep(client, [item_id_of(client, "b.jpg")]).status_code == 204
+
+    [group] = groups(client)["groups"]
+    assert {os.path.basename(m["path"]): m["role"] for m in group["members"]} == {
+        "a.jpg": "reference",
+        "b.jpg": "protected",
+        "c.jpg": "copy",
+    }
+
+
+def test_the_kept_list_comes_from_the_decision_and_never_shows_the_library_media(
+    make_client, env: Env
+) -> None:
+    client, b_id = two_identical(make_client, env)
+    with state(client).session() as session:
+        group = session.query(DuplicateGroup).one()
+        session.add(
+            DuplicateMember(
+                group_id=group.id,
+                item_id=None,
+                path=str(env.library / "Evento" / "x.jpg"),
+                location="library",
+                role="protected",
+                kind="exact",
+                distance=0,
+            )
+        )
+        session.commit()
+    assert kept_names(client) == []
+
+    keep(client, [b_id])
+
+    assert kept_names(client) == ["b.jpg"]
+    item = client.get(KEPT).json()["items"][0]
+    assert (item["item_id"], item["relative_path"], item["media_kind"]) == (b_id, "b.jpg", "photo")
+
+
+def test_returning_to_be_a_duplicate_forgets_the_decision_and_the_search_brings_the_group_back(
+    make_client, env: Env
+) -> None:
+    client, b_id = two_identical(make_client, env)
+    keep(client, [b_id])
+    assert groups(client)["total"] == 0
+
+    response = restore(client, [b_id])
+
+    assert response.status_code == 200
+    assert response.json()["kind"] == "find_duplicates"
+    wait(client)
+    assert kept_names(client) == []
+    with state(client).session() as session:
+        assert session.query(KeptDuplicate).count() == 0
+    [group] = groups(client)["groups"]
+    assert names(group) == ["a.jpg", "b.jpg"]
+    assert group["members"][1]["role"] == "copy"
+
+
+def test_returning_while_another_job_runs_queues_the_search_and_keeping_is_refused(
+    make_client, env: Env
+) -> None:
+    client, b_id = two_identical(make_client, env)
+    keep(client, [b_id])
+    release = hold_executor(client)
+
+    assert keep(client, [b_id]).status_code == 409
+    response = restore(client, [b_id])
+
+    assert (response.json()["status"], response.json()["kind"]) == ("queued", "find_duplicates")
+    assert groups(client)["total"] == 0
+    release.set()
+    wait(client)
+    assert groups(client)["total"] == 1
+
+
+def test_keep_and_restore_refuse_what_is_not_a_copy_or_not_kept(make_client, env: Env) -> None:
+    client, b_id = two_identical(make_client, env)
+    a_id = item_id_of(client, "a.jpg")
+
+    assert keep(client, []).status_code == 400
+    assert keep(client, [a_id]).status_code == 400
+    assert keep(client, [b_id, 987654]).status_code == 400
+    assert restore(client, []).status_code == 400
+    assert restore(client, [b_id]).status_code == 404
+    assert groups(client)["total"] == 1
+    assert kept_names(client) == []
 
 
 def test_the_new_routes_check_origin_and_host(make_client) -> None:
@@ -278,11 +420,14 @@ def test_the_new_routes_check_origin_and_host(make_client) -> None:
 
     foreign_origin = {"Origin": "http://outro.test"}
     assert client.post(SEARCH, headers=foreign_origin).status_code == 403
+    for route in (KEEP, RESTORE):
+        assert client.post(route, json={"item_ids": [1]}, headers=foreign_origin).status_code == 403
     reference = f"{GROUPS}/x/reference"
     assert client.post(reference, json={"item_id": 1}, headers=foreign_origin).status_code == 403
     foreign_host = {"Host": "outro.test", **ORIGIN}
     assert client.get(GROUPS, headers=foreign_host).status_code == 403
     assert client.post(SEARCH, headers=foreign_host).status_code == 403
+    assert client.get(KEPT, headers=foreign_host).status_code == 403
 
 
 def remux(source: Path, target: Path, creation_time: str) -> bytes:

@@ -12,6 +12,8 @@ type DuplicateMemberCardProps = {
   onSelectedChange: (selected: boolean) => void
   // Presente só onde a referência do grupo pode ser trocada por esta mídia.
   onMakeReference?: () => void
+  // Presente na cópia que pode sair: decide que ela não é duplicata.
+  onKeep?: () => void
 }
 
 // Na entrada, o caminho a partir dela; na Biblioteca, a pasta e o nome do arquivo (o caminho
@@ -27,6 +29,7 @@ export function DuplicateMemberCard({
   selected,
   onSelectedChange,
   onMakeReference,
+  onKeep,
 }: DuplicateMemberCardProps) {
   const isCopy = member.role === 'copy'
   const resolution =
@@ -81,11 +84,18 @@ export function DuplicateMemberCard({
           <Badge variant="outline">Com sidecar</Badge>
         </div>
       )}
-      {onMakeReference && (
-        <div>
-          <Button variant="outline" size="xs" onClick={onMakeReference}>
-            Deixar esta
-          </Button>
+      {(onMakeReference || onKeep) && (
+        <div className="flex flex-wrap gap-1.5">
+          {onMakeReference && (
+            <Button variant="outline" size="xs" onClick={onMakeReference}>
+              Deixar esta
+            </Button>
+          )}
+          {onKeep && (
+            <Button variant="outline" size="xs" onClick={onKeep}>
+              Manter as duas
+            </Button>
+          )}
         </div>
       )}
     </li>

@@ -8,7 +8,7 @@ type PendingDuplicatesAlertProps = {
   count: number
 }
 
-// O lote pula as duplicatas marcadas; elas só entram depois de movidas ou desmarcadas na tela Duplicatas.
+// O lote pula as duplicatas marcadas; elas só entram depois de tiradas ou mantidas na tela Duplicatas.
 export function PendingDuplicatesAlert({ count }: PendingDuplicatesAlertProps) {
   return (
     <Alert>

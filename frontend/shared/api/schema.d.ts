@@ -773,6 +773,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/duplicates/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep Duplicates
+         * @description Decide manter as cópias: elas deixam o grupo e seguem o fluxo comum. É decisão no banco, sem
+         *     mexer em arquivo, e se desfaz em `/restore`.
+         */
+        post: operations["keep_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Duplicates
+         * @description Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela acaba.
+         */
+        post: operations["restore_duplicates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/duplicates/kept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Kept Duplicates
+         * @description As mídias que a pessoa decidiu manter, para ela poder voltar atrás.
+         */
+        get: operations["get_kept_duplicates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/duplicates/members/{member_id}/thumbnail": {
         parameters: {
             query?: never;
@@ -2012,6 +2073,11 @@ export interface components {
             running: boolean;
             duplicates: components["schemas"]["DuplicateSummary"] | null;
         };
+        /** ItemIdsRequest */
+        ItemIdsRequest: {
+            /** Item Ids */
+            item_ids: number[];
+        };
         /** JobInfo */
         JobInfo: {
             /** Id */
@@ -2116,6 +2182,28 @@ export interface components {
             written: components["schemas"]["OperationInfo"][];
             /** Moved */
             moved: components["schemas"]["OperationInfo"][];
+        };
+        /**
+         * KeptMediaInfo
+         * @description Uma mídia da entrada que a pessoa decidiu manter, fora de qualquer grupo.
+         */
+        KeptMediaInfo: {
+            /** Item Id */
+            item_id: number;
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "photo" | "video" | "other";
+        };
+        /** KeptMediaList */
+        KeptMediaList: {
+            /** Items */
+            items: components["schemas"]["KeptMediaInfo"][];
         };
         /**
          * Levels
@@ -3953,6 +4041,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keep_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemIdsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_kept_duplicates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeptMediaList"];
                 };
             };
         };

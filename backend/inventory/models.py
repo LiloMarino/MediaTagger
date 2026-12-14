@@ -86,9 +86,9 @@ class DuplicateGroup(Base):
 
 
 class DuplicateMember(Base):
-    """Uma mídia de um grupo. `reference` é a que fica; `copy` é a cópia da entrada que pode sair;
-    `protected` é a que o app nunca tira por aqui (a da Biblioteca e a cópia que a pessoa decidiu
-    manter)."""
+    """Uma mídia de um grupo. `reference` é a que fica; `copy` é a cópia da entrada que pode sair
+    (marcada ou não na tela: a marca não vai ao banco); `protected` é a que o app nunca tira por
+    aqui (a da Biblioteca e a cópia que a pessoa decidiu manter)."""
 
     __tablename__ = "duplicate_member"
 
@@ -130,8 +130,8 @@ class DuplicateRound(Base):
 
 
 class KeptDuplicate(Base):
-    """Uma cópia que a pessoa deixou desmarcada ao tirar as duplicatas: vira mídia comum enquanto o
-    hash de conteúdo for o de quando ela decidiu."""
+    """Uma cópia que a pessoa decidiu manter ("Manter as duas"): vira mídia comum enquanto o hash de
+    conteúdo for o de quando ela decidiu, e "Voltar a ser duplicata" apaga o registro."""
 
     __tablename__ = "kept_duplicate"
 

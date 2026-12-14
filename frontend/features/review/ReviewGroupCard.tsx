@@ -30,6 +30,7 @@ import {
   formatNumber,
   formatProportion,
 } from '@/shared/lib/format'
+import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
 import { AlternativeButtons, CandidateList, ComplementField } from './GroupEvidence'
 import { NewTagNameDialog } from './NewTagNameDialog'
@@ -63,9 +64,6 @@ const TAG_TOAST: Record<TagMode, ToastMessage> = {
 }
 
 const SWAP_TOAST: ToastMessage = (photos) => `Tag do grupo trocada em ${photos}`
-
-// O aviso com "Desfazer" fica o bastante para quem usa ler e voltar atrás.
-const UNDO_TOAST_MS = 10_000
 
 // Quantas fotos da escolha estão em cada estado.
 type StateCounts = Record<ReviewPhoto['state'], number>

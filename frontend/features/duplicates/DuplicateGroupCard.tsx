@@ -9,6 +9,7 @@ type DuplicateGroupCardProps = {
   isSelected: (itemId: number) => boolean
   onSelectedChange: (itemId: number, selected: boolean) => void
   onMakeReference: (key: string, itemId: number) => void
+  onKeep: (itemId: number) => void
 }
 
 // Um grupo de duplicatas: a referência primeiro e, depois, cada cópia com a semelhança a ela.
@@ -17,6 +18,7 @@ export function DuplicateGroupCard({
   isSelected,
   onSelectedChange,
   onMakeReference,
+  onKeep,
 }: DuplicateGroupCardProps) {
   const copies = group.members.filter((member) => member.role === 'copy').length
 
@@ -42,6 +44,9 @@ export function DuplicateGroupCard({
                   !group.reference_locked && itemId !== null && member.role !== 'reference'
                     ? () => onMakeReference(group.key, itemId)
                     : undefined
+                }
+                onKeep={
+                  itemId !== null && member.role === 'copy' ? () => onKeep(itemId) : undefined
                 }
               />
             )
