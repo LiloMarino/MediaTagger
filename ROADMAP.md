@@ -33,10 +33,9 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (52 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (53 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -92,6 +91,7 @@
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | — | — | ✅ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | — | — | ✅ |
+| [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -104,7 +104,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 · 13º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -174,7 +173,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 12/13 concluídos
+> **Progresso:** 13/13 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -190,7 +189,7 @@
 | 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ✅ Concluído |
 | 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ✅ Concluído |
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | — | ✅ Concluído |
-| 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | [F52](#f52) | ⏳ Pendente |
+| 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | — | ✅ Concluído |
 
 ### M4 — HD
 
@@ -227,27 +226,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 | [F52](#f52) | Médio | Médio | Alto | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f54"></a>
-**F54 — Limpeza: descarte automático à parte, filtros por decisão e revisão uma a uma.** Hoje o print e a foto tremida já vêm sugeridos para descarte (`cleanup_reason` preenchido e `cleanup_decision` vazio, em `backend/inventory/models.py`), mas a tela não dá nome a essa categoria: o selo "Print" aparece como se fosse uma decisão, e não dá para ver só as descartadas, só as mantidas ou só as sem decisão (`GET /api/cleanup/days` aceita só `offset` e `limit`). No playtest de 14/12, quem usa achou o fluxo ruim para decidir, confundiu o print com uma decisão e pediu um modo de ver uma foto por vez, ampliada, decidindo manter ou descartar.
-
-O que muda:
-- **Quatro estados com nome:** "Descartada por você", "Descartada automaticamente" (motivo no selo: print, tremida), "Mantida" e "Sem decisão". O dado já separa os quatro; muda o rótulo, o tom do quadro (a automática com um tom próprio, mais leve que a decidida) e o resumo, que conta cada um.
-- **Resolução baixa:** foto com o lado maior abaixo de `cleanup.min_side` (padrão 800 px, ajustável na tela ao lado do limite de nitidez, com "Marcar de novo") entra como "Descartada automaticamente: resolução baixa", pelo `width`/`height` que o inventário já guarda; vídeo fica de fora. O `premark_reason` ganha o motivo `low_res`, e o print continua tendo prioridade no selo.
-- **Filtros:** abas por estado em cima da grade, com a contagem; o `GET /api/cleanup/days` ganha `state=` e devolve só os dias e as fotos daquele estado. A aba "Descartada automaticamente" é onde se valida a regra, foto a foto.
-- **Uma a uma:** um modo de revisão no estilo de um app de swipe, aberto pela aba escolhida: uma foto por vez, grande e centrada, com a barra de ações fixa no rodapé — ← descarta, → mantém, Espaço pula (fica sem decisão), cada botão com a tecla ao lado — e o avanço para a próxima do filtro. Em cima, o progresso ("12 de 80") e a última ação com "Desfazer"; clicar na foto ou Z abre a prévia de 1600 px em tela cheia (a do `ZoomDialog.tsx`); as próximas três prévias são carregadas antes para a troca ser imediata. Os motivos automáticos (print, tremida, resolução baixa) aparecem como selo sobre a foto.
-- **Rolagem contínua:** o "Mostrar mais dias" sai, pelo mesmo sentinela da F53.
-
-O desenho das abas e do modo uma a uma passa pela design-canvas junto da F52.
-
-Decidido em 14/12/2026: a foto leva um motivo só, na prioridade print, resolução baixa, tremida (uma foto de 640×480 tremida aparece como "resolução baixa", porque a nitidez medida numa foto pequena é menos confiável); o modo uma a uma percorre a aba escolhida.
 
 ---
 
@@ -359,6 +343,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 |
 | **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 |
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 |
+| **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -681,6 +666,20 @@ O que muda, sobre o desenho escolhido na F52 (Duplicatas, variante 1):
 - **Marcar por corte:** na barra de seleção, "Marcar acima de N%" marca toda cópia com semelhança maior ou igual ao corte e desmarca o resto; o corte começa em 100% (as idênticas, o padrão de hoje).
 - **Conferir de perto:** uma cópia que não é idêntica ganha "Comparar", que abre a referência e a cópia lado a lado na prévia de 1600 px, com o que difere destacado e ← → entre as cópias, para ver se é a mesma foto ou só uma muito parecida.
 - **Rolagem contínua:** o botão sai e um sentinela no fim da lista (`IntersectionObserver`) chama `fetchNextPage` quando aparece na tela.
+
+<a id="f54"></a>
+**F54 — Limpeza: descarte automático à parte, filtros por decisão e revisão uma a uma.** Hoje o print e a foto tremida já vêm sugeridos para descarte (`cleanup_reason` preenchido e `cleanup_decision` vazio, em `backend/inventory/models.py`), mas a tela não dá nome a essa categoria: o selo "Print" aparece como se fosse uma decisão, e não dá para ver só as descartadas, só as mantidas ou só as sem decisão (`GET /api/cleanup/days` aceita só `offset` e `limit`). No playtest de 14/12, quem usa achou o fluxo ruim para decidir, confundiu o print com uma decisão e pediu um modo de ver uma foto por vez, ampliada, decidindo manter ou descartar.
+
+O que muda:
+- **Quatro estados com nome:** "Descartada por você", "Descartada automaticamente" (motivo no selo: print, tremida), "Mantida" e "Sem decisão". O dado já separa os quatro; muda o rótulo, o tom do quadro (a automática com um tom próprio, mais leve que a decidida) e o resumo, que conta cada um.
+- **Resolução baixa:** foto com o lado maior abaixo de `cleanup.min_side` (padrão 800 px, ajustável na tela ao lado do limite de nitidez, com "Marcar de novo") entra como "Descartada automaticamente: resolução baixa", pelo `width`/`height` que o inventário já guarda; vídeo fica de fora. O `premark_reason` ganha o motivo `low_res`, e o print continua tendo prioridade no selo.
+- **Filtros:** abas por estado em cima da grade, com a contagem; o `GET /api/cleanup/days` ganha `state=` e devolve só os dias e as fotos daquele estado. A aba "Descartada automaticamente" é onde se valida a regra, foto a foto.
+- **Uma a uma:** um modo de revisão no estilo de um app de swipe, aberto pela aba escolhida: uma foto por vez, grande e centrada, com a barra de ações fixa no rodapé — ← descarta, → mantém, Espaço pula (fica sem decisão), cada botão com a tecla ao lado — e o avanço para a próxima do filtro. Em cima, o progresso ("12 de 80") e a última ação com "Desfazer"; clicar na foto ou Z abre a prévia de 1600 px em tela cheia (a do `ZoomDialog.tsx`); as próximas três prévias são carregadas antes para a troca ser imediata. Os motivos automáticos (print, tremida, resolução baixa) aparecem como selo sobre a foto.
+- **Rolagem contínua:** o "Mostrar mais dias" sai, pelo mesmo sentinela da F53.
+
+O desenho das abas e do modo uma a uma passa pela design-canvas junto da F52.
+
+Decidido em 14/12/2026: a foto leva um motivo só, na prioridade print, resolução baixa, tremida (uma foto de 640×480 tremida aparece como "resolução baixa", porque a nitidez medida numa foto pequena é menos confiável); o modo uma a uma percorre a aba escolhida.
 
 ---
 
