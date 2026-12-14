@@ -33,14 +33,13 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | Baixo | Excelente | ⏳ |
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | Médio | Bom | ⏳ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | Médio | Bom | ⏳ |
 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (48 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (49 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -92,6 +91,7 @@
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
+| [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -104,7 +104,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 · 9º | 0 | Baixo | Excelente | ⏳ |
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 · 10º | 0 | Médio | Bom | ⏳ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 · 11º | 2 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -176,7 +175,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 8/13 concluídos
+> **Progresso:** 9/13 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -188,7 +187,7 @@
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | — | ✅ Concluído |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | — | ✅ Concluído |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ✅ Concluído |
-| 9 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | — | ⏳ Pendente |
+| 9 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | — | ✅ Concluído |
 | 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ⏳ Pendente |
 | 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ⏳ Pendente |
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | [F52](#f52) | ⏳ Pendente |
@@ -229,7 +228,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F50** | Correção | Correções do playtest de 14/12 | N1 | — | M3 | — | Baixo | Baixo | Médio | Excelente |
 | **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 | — | Médio | Médio | Alto | Bom |
 | **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 | — | Médio | Baixo | Alto | Bom |
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 | [F52](#f52) | Médio | Baixo | Alto | Bom |
@@ -240,15 +238,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f50"></a>
-**F50 — Correções do playtest de 14/12.** Lote dos consertos pequenos que saíram da primeira sessão com `pnpm dev` depois do ensaio da F39.
-
-- **Barra de cima com buraco em Duplicatas.** Antes da primeira busca (não existe `DuplicateRound`), `flow.duplicates` vem `null` e o `FlowLink` do `frontend/layouts/TopBar.tsx` desenha um `&nbsp;` no lugar da contagem, então Duplicatas fica sem a segunda linha que as outras etapas têm. Reproduz apagando `%LOCALAPPDATA%\mediatagger` e abrindo o app. Conserto: a etapa mostra "falta buscar", como o resumo da Entrada já diz.
-- **Assistente só na raiz.** Quem decide abrir o assistente é o `StartScreen` da rota `/` (`frontend/App.tsx`), pelo `GET /api/setup`, que olha a configuração em `%APPDATA%\mediatagger` e se o banco do digiKam, a entrada e a Biblioteca existem. Abrir direto outra rota (o Vite guarda a última aberta) monta a tela sem configuração, e cada tela falha com o próprio erro 400. Conserto: a guarda passa para o `AppLayout`, e toda rota fora do assistente vai para ele enquanto `needed` for verdadeiro. Apagar só `%LOCALAPPDATA%` mantém a configuração e, por isso, não abre o assistente: isso é o esperado, e o `conferir.md` diz para apagar as duas pastas.
-- **Log vazio.** Não há configuração de `logging`: o `pnpm dev` (`backend/dev.py`) não grava nada em `mediatagger.log`, e o executável só desvia `stdout`/`stderr` para lá, com o uvicorn em `warning`, então uma sessão normal deixa o arquivo com 0 byte. Conserto: um `configure_logging()` chamado pelas duas entradas, com um `RotatingFileHandler` em `%LOCALAPPDATA%\mediatagger\mediatagger.log` no nível INFO, o log de acesso do uvicorn fora, e uma linha INFO no começo e no fim de cada tarefa da fila (nome, total, tempo, erro).
-
-Triagem pendente: nenhuma.
 
 <a id="f51"></a>
 **F51 — Parecida desmarcada continua duplicata.** Sintoma: num grupo com cópias idênticas e parecidas, quem tira só as idênticas vê "Execução concluída", a lista vazia, e "Buscar de novo" não traz o grupo de volta, embora a parecida continue na entrada ao lado da referência. Causa, pelo código: a execução de "Tirar as cópias" grava toda cópia da prévia que não foi marcada como mantida (`kept_ids` em `backend/duplicates/routes.py`, `_record_kept` em `backend/duplicates/service.py`), o papel dela passa de COPY a PROTECTED, `prune_groups` apaga o grupo sem COPY, e no rescan `assemble_group` não monta grupo só de referência e protegidas. Como as parecidas começam desmarcadas, o padrão da tela transforma toda parecida em "não é duplicata" para sempre, e nada desfaz o `KeptDuplicate`.
@@ -399,6 +388,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F42** | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | N1 | D13, D4, D5, D8 | M3 |
 | **F43** | Feature | Índice que aprende com a Revisão | N1 | D13 | M3 |
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 |
+| **F50** | Correção | Correções do playtest de 14/12 | N1 | — | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -678,6 +668,15 @@ Resultado (12–13/12/2026):
 - **A regra do evento novo entra no pedido.** No ramo e no exato ela ficou dentro do ruído; foi a única variante, com o mosaico de 4, que propôs tag nova nos eventos inéditos (2 de 8, as duas no ramo certo, parecença do nome 0,49 de 0 a 1), contra 0 em 23 grupos inéditos nas rodadas sem ela. Pelo critério, o empate no ramo e no exato se decide pelo nome novo. A regra diz que uma tag de evento serve só se for o mesmo tipo de acontecimento, e que o evento que nenhuma tag descreve vira "new" mesmo com uma tag parecida na lista.
 - **Nome novo com o caminho inteiro:** um grupo por rodada falhava porque o modelo deixava o ramo vazio e punha `Evento/<nome>` no nome. Agora o ramo da frente vale como ramo.
 - **Exemplos visuais e autoconsistência ficaram para a F49:** com o ruído desse tamanho, uma rodada de 22 grupos não decide nada abaixo de umas 20 fotos de diferença, e a autoconsistência (perguntar 3 vezes e votar) é justamente o remédio contra ele, a 3× o tempo.
+
+<a id="f50"></a>
+**F50 — Correções do playtest de 14/12.** Lote dos consertos pequenos que saíram da primeira sessão com `pnpm dev` depois do ensaio da F39.
+
+- **Barra de cima com buraco em Duplicatas.** Antes da primeira busca (não existe `DuplicateRound`), `flow.duplicates` vem `null` e o `FlowLink` do `frontend/layouts/TopBar.tsx` desenha um `&nbsp;` no lugar da contagem, então Duplicatas fica sem a segunda linha que as outras etapas têm. Reproduz apagando `%LOCALAPPDATA%\mediatagger` e abrindo o app. Conserto: a etapa mostra "falta buscar", como o resumo da Entrada já diz.
+- **Assistente só na raiz.** Quem decide abrir o assistente é o `StartScreen` da rota `/` (`frontend/App.tsx`), pelo `GET /api/setup`, que olha a configuração em `%APPDATA%\mediatagger` e se o banco do digiKam, a entrada e a Biblioteca existem. Abrir direto outra rota (o Vite guarda a última aberta) monta a tela sem configuração, e cada tela falha com o próprio erro 400. Conserto: a guarda passa para o `AppLayout`, e toda rota fora do assistente vai para ele enquanto `needed` for verdadeiro. Apagar só `%LOCALAPPDATA%` mantém a configuração e, por isso, não abre o assistente: isso é o esperado, e o `conferir.md` diz para apagar as duas pastas.
+- **Log vazio.** Não há configuração de `logging`: o `pnpm dev` (`backend/dev.py`) não grava nada em `mediatagger.log`, e o executável só desvia `stdout`/`stderr` para lá, com o uvicorn em `warning`, então uma sessão normal deixa o arquivo com 0 byte. Conserto: um `configure_logging()` chamado pelas duas entradas, com um `RotatingFileHandler` em `%LOCALAPPDATA%\mediatagger\mediatagger.log` no nível INFO, o log de acesso do uvicorn fora, e uma linha INFO no começo e no fim de cada tarefa da fila (nome, total, tempo, erro).
+
+Triagem pendente: nenhuma.
 
 ---
 
