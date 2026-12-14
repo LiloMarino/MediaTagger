@@ -279,7 +279,12 @@ def _inventory_files(
             done += 1
             context.advance(done)
     finally:
-        remark(database, config.paths.inbox, config.cleanup.blur_limit)
+        remark(
+            database,
+            config.paths.inbox,
+            config.cleanup.blur_limit,
+            config.cleanup.min_side,
+        )
     return True
 
 

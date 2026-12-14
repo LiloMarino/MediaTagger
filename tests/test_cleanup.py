@@ -8,7 +8,14 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageFilter
 
-from backend.config import DEFAULT_BLUR_LIMIT, AppConfig, CleanupConfig, PathsConfig, save_config
+from backend.config import (
+    DEFAULT_BLUR_LIMIT,
+    DEFAULT_MIN_SIDE,
+    AppConfig,
+    CleanupConfig,
+    PathsConfig,
+    save_config,
+)
 from backend.inventory.models import InventoryItem
 from backend.inventory.photo import make_thumbnail
 from backend.inventory.signals import is_screenshot_by_name, premark_reason, sharpness_of
@@ -29,11 +36,15 @@ class Env(Workspace):
         super().__init__(root)
         self.root = root
 
-    def configure(self, *, blur_limit: float = DEFAULT_BLUR_LIMIT) -> None:  # type: ignore[override]
+    # As imagens de teste têm 640 x 480: o lado mínimo de 1 px deixa a resolução baixa de fora,
+    # e os testes dela escolhem o lado.
+    def configure(  # type: ignore[override]
+        self, *, blur_limit: float = DEFAULT_BLUR_LIMIT, min_side: int = 1
+    ) -> None:
         save_config(
             AppConfig(
                 paths=PathsConfig(inbox=str(self.inbox), library=str(self.library)),
-                cleanup=CleanupConfig(blur_limit=blur_limit),
+                cleanup=CleanupConfig(blur_limit=blur_limit, min_side=min_side),
             )
         )
 
@@ -66,6 +77,25 @@ def with_camera(image: Image.Image) -> bytes:
 def put_image(env: Env, name: str, image: Image.Image) -> None:
     fmt = "PNG" if name.lower().endswith(".png") else "JPEG"
     env.put(name, encode(image, fmt))
+
+
+def premark(path: str, **signals) -> str | None:
+    """A pré-marcação com os sinais que o teste dá; o que ele não dá fica como não calculado."""
+    values = {
+        "width": None,
+        "height": None,
+        "sharpness": None,
+        "has_camera_data": None,
+        "blur_limit": DEFAULT_BLUR_LIMIT,
+        "min_side": DEFAULT_MIN_SIDE,
+        **signals,
+    }
+    return premark_reason(path, **values)
+
+
+def marked(photo: dict) -> bool:
+    """A foto sai ao descartar: foi descartada por quem usa, ou é uma sugestão automática."""
+    return photo["state"] in ("auto", "discarded")
 
 
 def days(client: TestClient, offset: int = 0, limit: int = 10) -> dict:
@@ -136,7 +166,7 @@ def classification_eligible(client: TestClient) -> int:
 )
 def test_the_screenshot_names_are_recognized(path: str) -> None:
     assert is_screenshot_by_name(path)
-    reason = premark_reason(path, sharpness=500, has_camera_data=True, blur_limit=50)
+    reason = premark(path, sharpness=500, has_camera_data=True, blur_limit=50)
     assert reason == "print"
 
 
@@ -145,29 +175,55 @@ def test_the_screenshot_names_are_recognized(path: str) -> None:
     ["Screenshots/a.jpg", "Evento/Capturas de tela/a.jpg", "evento\\SCREENSHOTS\\a.jpg"],
 )
 def test_a_folder_named_for_screenshots_marks_what_is_inside(path: str) -> None:
-    assert premark_reason(path, sharpness=500, has_camera_data=True, blur_limit=50) == "print"
+    assert premark(path, sharpness=500, has_camera_data=True, blur_limit=50) == "print"
 
 
 @pytest.mark.parametrize("name", ["Screenshotter.jpg", "minha captura.jpg", "IMG_1.jpg"])
 def test_other_names_are_not_screenshots(name: str) -> None:
-    assert premark_reason(name, sharpness=500, has_camera_data=True, blur_limit=50) is None
+    assert premark(name, sharpness=500, has_camera_data=True, blur_limit=50) is None
 
 
 def test_a_video_is_marked_only_by_the_screen_name_never_by_sharpness_or_camera_data() -> None:
     kwargs = {"sharpness": 0.0, "has_camera_data": False, "blur_limit": 50, "kind": "video"}
 
-    assert premark_reason("Screen_Recording_1.mp4", **kwargs) == "print"  # type: ignore[arg-type]
-    assert premark_reason("Screenshots/filme.mp4", **kwargs) == "print"  # type: ignore[arg-type]
-    assert premark_reason("filme.mp4", **kwargs) is None  # type: ignore[arg-type]
-    assert premark_reason("filme.png", **kwargs) is None  # type: ignore[arg-type]
+    assert premark("Screen_Recording_1.mp4", **kwargs) == "print"  # type: ignore[arg-type]
+    assert premark("Screenshots/filme.mp4", **kwargs) == "print"  # type: ignore[arg-type]
+    assert premark("filme.mp4", **kwargs) is None  # type: ignore[arg-type]
+    assert premark("filme.png", **kwargs) is None  # type: ignore[arg-type]
 
 
 def test_a_png_without_camera_data_is_a_print_and_a_jpeg_without_it_is_not() -> None:
-    assert premark_reason("a.png", sharpness=500, has_camera_data=False, blur_limit=50) == "print"
-    assert premark_reason("a.png", sharpness=500, has_camera_data=True, blur_limit=50) is None
-    assert premark_reason("a.jpg", sharpness=500, has_camera_data=False, blur_limit=50) is None
+    assert premark("a.png", sharpness=500, has_camera_data=False, blur_limit=50) == "print"
+    assert premark("a.png", sharpness=500, has_camera_data=True, blur_limit=50) is None
+    assert premark("a.jpg", sharpness=500, has_camera_data=False, blur_limit=50) is None
     # Sem o sinal calculado, a foto não é marcada.
-    assert premark_reason("a.png", sharpness=None, has_camera_data=None, blur_limit=50) is None
+    assert premark("a.png", sharpness=None, has_camera_data=None, blur_limit=50) is None
+
+
+def test_a_small_photo_is_low_res_and_a_large_or_unmeasured_one_is_not() -> None:
+    small = {"width": 640, "height": 480}
+    assert premark("a.jpg", **small) == "low_res"
+    # O lado maior decide, em retrato ou paisagem, e o limite é exclusivo.
+    assert premark("a.jpg", width=480, height=640) == "low_res"
+    assert premark("a.jpg", width=800, height=100) is None
+    assert premark("a.jpg", width=4032, height=3024) is None
+    assert premark("a.jpg", width=None, height=None) is None
+    assert premark("a.jpg", width=640, height=None) is None
+
+
+def test_one_reason_per_photo_in_the_order_print_then_low_res_then_blurry() -> None:
+    small = {"width": 640, "height": 480, "sharpness": 5.0, "has_camera_data": True}
+    large = {"width": 4032, "height": 3024, "sharpness": 5.0, "has_camera_data": True}
+
+    assert premark("Screenshot_1.png", **small) == "print"
+    assert premark("a.png", **{**small, "has_camera_data": False}) == "print"
+    assert premark("a.jpg", **small) == "low_res"
+    assert premark("a.jpg", **large) == "blurry"
+
+
+def test_a_small_video_is_not_low_res() -> None:
+    assert premark("filme.mp4", kind="video", width=320, height=240) is None
+    assert premark("Screen_Recording_1.mp4", kind="video", width=320, height=240) == "print"
 
 
 def test_the_blur_limit_separates_sharp_from_blurred_photos_in_synthetic_pairs() -> None:
@@ -180,7 +236,7 @@ def test_the_blur_limit_separates_sharp_from_blurred_photos_in_synthetic_pairs()
     assert min(sharp_values) > DEFAULT_BLUR_LIMIT * 3
     assert max(blurred_values) < DEFAULT_BLUR_LIMIT / 1.2
     for value in blurred_values:
-        reason = premark_reason(
+        reason = premark(
             "a.jpg", sharpness=value, has_camera_data=True, blur_limit=DEFAULT_BLUR_LIMIT
         )
         assert reason == "blurry"
@@ -209,7 +265,7 @@ def test_the_inventory_stores_the_signals_and_marks_by_reason(env: Env, make_cli
         "Screenshots/qualquer.jpg": "print",
     }
     assert all(photo["sharpness"] is not None for photo in found.values())
-    assert found["tremida.jpg"]["marked"] and not found["boa.jpg"]["marked"]
+    assert marked(found["tremida.jpg"]) and not marked(found["boa.jpg"])
     summary = client.get(f"{CLEANUP}/summary").json()
     assert (summary["photos"], summary["marked"], summary["missing_signals"]) == (7, 4, 0)
 
@@ -253,6 +309,183 @@ def test_the_signals_job_fills_in_the_photos_that_were_inventoried_before(
     assert client.get(f"{CLEANUP}/summary").json()["missing_signals"] == 0
     found = photos(client)
     assert (found["tremida.jpg"]["reason"], found["tela.png"]["reason"]) == ("blurry", "print")
+
+
+def test_the_minimum_side_marks_small_photos_and_the_remark_keeps_the_decisions(
+    env: Env, make_client
+) -> None:
+    put_image(env, "pequena.jpg", sharp(1))
+    put_image(env, "decidida.jpg", sharp(2))
+    put_image(env, "grande.jpg", scene(3, (1000, 800)))
+    client = make_client()
+    run_entry(client)
+    assert all(photo["reason"] is None for photo in photos(client).values())
+    decide(client, [item_id(client, "decidida.jpg")], "keep")
+
+    env.configure(min_side=800)
+    assert client.post(f"{CLEANUP}/remark", headers=ORIGIN).status_code == 204
+
+    found = photos(client)
+    assert found["pequena.jpg"]["reason"] == "low_res"
+    assert found["pequena.jpg"]["state"] == "auto"
+    # A decisão de quem usa fica; o motivo muda, mas a foto segue mantida.
+    assert (found["decidida.jpg"]["reason"], found["decidida.jpg"]["state"]) == ("low_res", "kept")
+    assert found["grande.jpg"]["reason"] is None
+
+    env.configure(min_side=100)
+    client.post(f"{CLEANUP}/remark", headers=ORIGIN)
+    found = photos(client)
+    assert found["pequena.jpg"]["reason"] is None
+    assert found["decidida.jpg"]["state"] == "kept"
+
+
+def test_the_inventory_marks_small_photos_with_the_configured_minimum_side(
+    env: Env, make_client
+) -> None:
+    put_image(env, "pequena.jpg", blurred(1))
+    put_image(env, "grande.jpg", scene(2, (1000, 800)))
+    env.configure(min_side=800)
+    client = make_client()
+    run_entry(client)
+
+    found = photos(client)
+
+    # A pequena também está tremida: o motivo é um só, e a resolução baixa vence.
+    assert found["pequena.jpg"]["reason"] == "low_res"
+    assert found["grande.jpg"]["reason"] is None
+
+
+# --- os estados e as abas -------------------------------------------------------------------
+
+
+def states_env(env: Env, make_client) -> TestClient:
+    """Uma foto em cada estado: `livre` sem decisão, `tela.png` automática, `fora.jpg` descartada
+    por quem usa e `fica.jpg` mantida."""
+    stamps = {
+        "livre.jpg": datetime(2024, 1, 2, 9),
+        "tela.png": datetime(2024, 1, 2, 10),
+        "fora.jpg": datetime(2024, 3, 5, 9),
+        "fica.jpg": datetime(2024, 3, 5, 10),
+    }
+    for seed, (name, stamp) in enumerate(stamps.items(), start=1):
+        path = env.inbox / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(encode(sharp(seed), "PNG" if name.endswith(".png") else "JPEG"))
+        os.utime(path, (stamp.timestamp(), stamp.timestamp()))
+    client = make_client()
+    run_entry(client)
+    decide(client, [item_id(client, "fora.jpg")], "discard")
+    decide(client, [item_id(client, "fica.jpg")], "keep")
+    return client
+
+
+def state_days(client: TestClient, state: str, **params: int | str) -> dict:
+    response = client.get(f"{CLEANUP}/days", params={"state": state, **params})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_each_photo_carries_one_of_the_four_states(env: Env, make_client) -> None:
+    client = states_env(env, make_client)
+
+    found = photos(client)
+
+    assert {name: photo["state"] for name, photo in found.items()} == {
+        "livre.jpg": "none",
+        "tela.png": "auto",
+        "fora.jpg": "discarded",
+        "fica.jpg": "kept",
+    }
+    # Voltar a "sem decisão" devolve a sugestão automática.
+    decide(client, [item_id(client, "tela.png")], "keep")
+    assert photos(client)["tela.png"]["state"] == "kept"
+    decide(client, [item_id(client, "tela.png")], None)
+    assert photos(client)["tela.png"]["state"] == "auto"
+
+
+def test_the_summary_counts_the_four_states(env: Env, make_client) -> None:
+    client = states_env(env, make_client)
+
+    summary = client.get(f"{CLEANUP}/summary").json()
+
+    assert (summary["photos"], summary["none"], summary["auto"]) == (4, 1, 1)
+    assert (summary["discarded"], summary["kept"], summary["marked"]) == (1, 1, 2)
+
+
+@pytest.mark.parametrize(
+    ("state", "names", "total_days"),
+    [
+        ("all", ["livre.jpg", "tela.png", "fora.jpg", "fica.jpg"], 2),
+        ("none", ["livre.jpg"], 1),
+        ("auto", ["tela.png"], 1),
+        ("discarded", ["fora.jpg"], 1),
+        ("kept", ["fica.jpg"], 1),
+    ],
+)
+def test_the_days_keep_only_the_photos_of_the_requested_state(
+    env: Env, make_client, state: str, names: list[str], total_days: int
+) -> None:
+    client = states_env(env, make_client)
+
+    page = state_days(client, state)
+
+    assert [photo["relative_path"] for day in page["days"] for photo in day["photos"]] == names
+    assert page["total_photos"] == len(names)
+    assert page["total_days"] == total_days
+
+
+def test_the_state_defaults_to_all_and_a_day_without_photos_of_it_does_not_appear(
+    env: Env, make_client
+) -> None:
+    client = states_env(env, make_client)
+
+    assert days(client)["total_photos"] == 4
+    assert [day["day"] for day in state_days(client, "none")["days"]] == ["2024-01-02"]
+    assert [day["day"] for day in state_days(client, "kept")["days"]] == ["2024-03-05"]
+
+
+def test_the_days_of_a_state_page_by_day(env: Env, make_client) -> None:
+    client = states_env(env, make_client)
+    # Os dois dias passam a ter uma foto sem decisão.
+    decide(client, [item_id(client, "fora.jpg")], None)
+    decide(client, [item_id(client, "fica.jpg")], None)
+    with state(client).session() as session:
+        for item in session.query(InventoryItem):
+            item.cleanup_reason = None
+        session.commit()
+
+    first = state_days(client, "none", offset=0, limit=1)
+    second = state_days(client, "none", offset=1, limit=1)
+
+    assert (first["total_days"], first["total_photos"]) == (2, 4)
+    assert [day["day"] for day in first["days"]] == ["2024-01-02"]
+    assert [day["day"] for day in second["days"]] == ["2024-03-05"]
+    assert len(second["days"][0]["photos"]) == 2
+
+
+def test_the_days_after_a_day_do_not_shift_when_photos_change_state(env: Env, make_client) -> None:
+    client = states_env(env, make_client)
+    # Os dois dias passam a ter só fotos sem decisão.
+    decide(client, [item_id(client, "fora.jpg"), item_id(client, "fica.jpg")], None)
+    with state(client).session() as session:
+        for item in session.query(InventoryItem):
+            item.cleanup_reason = None
+        session.commit()
+    first = state_days(client, "none", limit=1)
+    assert [day["day"] for day in first["days"]] == ["2024-01-02"]
+
+    # O primeiro dia sai da aba: o `offset` já aponta para depois do segundo, o `after` não.
+    decide(client, [item_id(client, "livre.jpg"), item_id(client, "tela.png")], "keep")
+    by_offset = state_days(client, "none", offset=1, limit=1)
+    after = state_days(client, "none", limit=1, after="2024-01-02")
+
+    assert by_offset["days"] == []
+    assert [day["day"] for day in after["days"]] == ["2024-03-05"]
+
+
+def test_an_unknown_state_is_refused(env: Env, make_client) -> None:
+    client = make_client()
+    assert client.get(f"{CLEANUP}/days", params={"state": "outro"}).status_code == 422
 
 
 # --- os dias --------------------------------------------------------------------------------
@@ -317,11 +550,14 @@ def test_a_video_is_not_premarked_as_blurry_but_a_screen_recording_is_a_print(
 
     found = photos(client)
 
-    assert (found["filme.mp4"]["reason"], found["filme.mp4"]["marked"]) == (None, False)
+    assert (found["filme.mp4"]["reason"], marked(found["filme.mp4"])) == (
+        None,
+        False,
+    )
     assert found["Screen_Recording_20240131.mp4"]["reason"] == "print"
     # O vídeo se descarta à mão.
     decide(client, [found["filme.mp4"]["item_id"]], "discard")
-    assert photos(client)["filme.mp4"]["marked"]
+    assert marked(photos(client)["filme.mp4"])
 
 
 def test_discarding_a_video_sends_it_to_the_trash_with_the_sidecar(env: Env, make_client) -> None:
@@ -353,15 +589,21 @@ def test_the_decision_is_saved_and_the_marking_follows_it(env: Env, make_client)
     assert decide(client, [blurry], "keep").status_code == 204
 
     found = photos(client)
-    assert (found["boa.jpg"]["decision"], found["boa.jpg"]["marked"]) == ("discard", True)
-    assert (found["tremida.jpg"]["decision"], found["tremida.jpg"]["marked"]) == ("keep", False)
+    assert (found["boa.jpg"]["decision"], marked(found["boa.jpg"])) == (
+        "discard",
+        True,
+    )
+    assert (
+        found["tremida.jpg"]["decision"],
+        marked(found["tremida.jpg"]),
+    ) == ("keep", False)
     summary = client.get(f"{CLEANUP}/summary").json()
     assert (summary["marked"], summary["kept"]) == (1, 1)
 
     assert decide(client, [good, blurry], None).status_code == 204
     found = photos(client)
-    assert found["boa.jpg"]["decision"] is None and not found["boa.jpg"]["marked"]
-    assert found["tremida.jpg"]["marked"]
+    assert found["boa.jpg"]["decision"] is None and not marked(found["boa.jpg"])
+    assert marked(found["tremida.jpg"])
 
 
 def test_a_decision_without_photos_is_refused(env: Env, make_client) -> None:
@@ -455,8 +697,8 @@ def test_discarding_sends_the_marked_photos_to_the_trash_and_undo_brings_them_ba
     assert set(found) == {"boa.jpg", "Evento/tela.png", "decidida.jpg"}
     # A foto volta sem decisão: a que era só decidida deixa de estar marcada, a print volta a ser
     # sugerida.
-    assert found["decidida.jpg"]["decision"] is None and not found["decidida.jpg"]["marked"]
-    assert found["Evento/tela.png"]["decision"] is None and found["Evento/tela.png"]["marked"]
+    assert found["decidida.jpg"]["decision"] is None and not marked(found["decidida.jpg"])
+    assert found["Evento/tela.png"]["decision"] is None and marked(found["Evento/tela.png"])
 
 
 def test_restoring_from_the_trash_brings_the_photo_back_without_a_decision(
@@ -474,7 +716,7 @@ def test_restoring_from_the_trash_brings_the_photo_back_without_a_decision(
 
     assert (env.inbox / "decidida.jpg").exists()
     found = photos(client)
-    assert found["decidida.jpg"]["decision"] is None and not found["decidida.jpg"]["marked"]
+    assert found["decidida.jpg"]["decision"] is None and not marked(found["decidida.jpg"])
 
 
 def test_a_preview_that_changed_answers_409_and_touches_nothing(env: Env, make_client) -> None:

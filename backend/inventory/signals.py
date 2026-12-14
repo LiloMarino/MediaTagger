@@ -1,7 +1,8 @@
-"""Os sinais da Limpeza e a pré-marcação de descarte que sai deles: print de tela e foto tremida.
+"""Os sinais da Limpeza e a pré-marcação de descarte que sai deles: print de tela, foto de resolução
+baixa e foto tremida.
 
 Os sinais saem uma vez por foto (a nitidez, da miniatura guardada, e o EXIF); a pré-marcação é a
-regra aplicada a eles, ao caminho e ao limite de nitidez de agora."""
+regra aplicada a eles, ao caminho e aos limites de agora (nitidez e lado maior)."""
 
 import io
 import re
@@ -13,7 +14,7 @@ from PIL import Image
 
 from ..mediafiles import MediaKind
 
-CleanupReason = Literal["print", "blurry"]
+CleanupReason = Literal["print", "low_res", "blurry"]
 
 # `Screenshot_20240131-153000.png`, `Screenshot 2024-01-31.png`, `Captura de tela 2024.png`,
 # `Captura_de_tela_2024.png`, `Screen_Recording_20240131.mp4`, `Screenrecorder-2024.mp4`,
@@ -68,20 +69,27 @@ def premark_reason(
     relative_path: str,
     *,
     kind: MediaKind = "photo",
+    width: int | None,
+    height: int | None,
     sharpness: float | None,
     has_camera_data: bool | None,
     blur_limit: float,
+    min_side: int,
 ) -> CleanupReason | None:
-    """Por que a mídia sai sugerida para descarte: `print` pelo nome ou pela pasta (foto e vídeo),
-    ou por ser PNG sem marca nem modelo de câmera no EXIF; `blurry` pela nitidez abaixo do limite,
-    só na foto: o borrão de movimento num quadro não diz que o vídeo é ruim. Um JPEG sem EXIF não
-    conta: a foto que chega por mensageiro perde o EXIF. Sinal ainda não calculado não marca."""
+    """Por que a mídia sai sugerida para descarte, um motivo só, na ordem de prioridade: `print`
+    pelo nome ou pela pasta (foto e vídeo), ou por ser PNG sem marca nem modelo de câmera no EXIF;
+    `low_res` pelo lado maior abaixo de `min_side`; `blurry` pela nitidez abaixo do limite. Os dois
+    últimos valem só para a foto: o borrão de movimento num quadro não diz que o vídeo é ruim, e a
+    resolução de um vídeo não é a de uma foto. Um JPEG sem EXIF não conta: a foto que chega por
+    mensageiro perde o EXIF. Sinal ainda não calculado e tamanho desconhecido não marcam."""
     if is_screenshot_by_name(relative_path):
         return "print"
     if kind == "video":
         return None
     if relative_path.lower().endswith(_PNG_EXTENSION) and has_camera_data is False:
         return "print"
+    if width is not None and height is not None and max(width, height) < min_side:
+        return "low_res"
     if sharpness is not None and sharpness < blur_limit:
         return "blurry"
     return None

@@ -16,9 +16,9 @@ from sqlalchemy.orm import Session
 
 from ..config import AppConfig
 from ..inventory.cleanup import (
-    DISCARD,
-    KEEP,
+    CleanupState,
     candidate_photos,
+    cleanup_state,
     marked_for_cleanup,
     remark,
 )
@@ -36,6 +36,9 @@ from ..trash.service import send_to_trash
 PHASE_SIGNALS = "Sinais da Limpeza"
 
 CleanupDecision = Literal["discard", "keep"]
+
+# A aba da grade: um dos quatro estados, ou todos.
+CleanupStateFilter = Literal["all", "none", "auto", "discarded", "kept"]
 
 
 class CleanupPhoto(BaseModel):
@@ -55,8 +58,9 @@ class CleanupPhoto(BaseModel):
     reason: CleanupReason | None
     # A decisão de quem usa; vazia vale a sugestão.
     decision: CleanupDecision | None
-    # A foto sai ao descartar: foi decidida para sair, ou não foi decidida e o app a sugere.
-    marked: bool
+    # Sem decisão, descartada automaticamente (motivo e sem decisão), descartada por quem usa ou
+    # mantida. Descartada e automática saem ao descartar.
+    state: CleanupState
 
 
 class CleanupDay(BaseModel):
@@ -65,18 +69,21 @@ class CleanupDay(BaseModel):
 
 
 class CleanupDaysPage(BaseModel):
-    # Quantos dias e quantas fotos há, em todas as páginas.
+    # Quantos dias e quantas fotos há do estado pedido, em todas as páginas.
     total_days: int
     total_photos: int
     days: list[CleanupDay]
 
 
 class CleanupSummary(BaseModel):
-    # As fotos da entrada que a Limpeza mostra.
+    # As fotos da entrada que a Limpeza mostra, e quantas há em cada um dos quatro estados.
     photos: int
-    # As que saem ao descartar, e as que quem usa decidiu manter.
-    marked: int
+    none: int
+    auto: int
+    discarded: int
     kept: int
+    # As que saem ao descartar: as descartadas por quem usa e as automáticas.
+    marked: int
     # As fotos cujos sinais (nitidez e EXIF) ainda não foram calculados.
     missing_signals: int
 
@@ -107,10 +114,6 @@ class CleanupPreviewChanged(BaseModel):
     preview: CleanupPreview
 
 
-def _is_marked(decision: str | None, reason: str | None) -> bool:
-    return decision == DISCARD or (decision is None and reason is not None)
-
-
 def _count(session: Session, *conditions: ColumnElement[bool]) -> int:
     return session.scalar(select(func.count()).select_from(InventoryItem).where(*conditions)) or 0
 
@@ -126,31 +129,50 @@ def _missing_signals_condition() -> list[ColumnElement[bool]]:
 
 
 def summarize(session: Session) -> CleanupSummary:
-    candidates = candidate_photos()
+    state = cleanup_state()
+    rows = session.execute(select(state, func.count()).where(*candidate_photos()).group_by(state))
+    counts = {name: count for name, count in rows}
     return CleanupSummary(
-        photos=_count(session, *candidates),
-        marked=_count(session, *candidates, marked_for_cleanup()),
-        kept=_count(session, *candidates, InventoryItem.cleanup_decision == KEEP),
+        photos=sum(counts.values()),
+        none=counts.get("none", 0),
+        auto=counts.get("auto", 0),
+        discarded=counts.get("discarded", 0),
+        kept=counts.get("kept", 0),
+        marked=counts.get("auto", 0) + counts.get("discarded", 0),
         missing_signals=_count(session, *_missing_signals_condition()),
     )
 
 
-def list_days(session: Session, inbox: str, offset: int, limit: int) -> CleanupDaysPage:
+def list_days(
+    session: Session,
+    inbox: str,
+    offset: int,
+    limit: int,
+    state: CleanupStateFilter = "all",
+    after: date | None = None,
+) -> CleanupDaysPage:
     """Os dias da entrada em ordem, `limit` por vez a partir de `offset`, cada um com as fotos na
-    ordem da hora. O dia é o da data de captura da foto."""
-    candidates = candidate_photos()
+    ordem da hora. O dia é o da data de captura da foto; `state` deixa só as fotos daquele estado
+    (e só os dias que ainda têm alguma). Com `after`, a página parte do dia seguinte a ele: quem
+    percorre a lista enquanto as fotos mudam de estado pede a próxima página pelo último dia que
+    já tem, que não se desloca como o `offset`. Os totais são os do estado inteiro."""
+    state_expression = cleanup_state()
+    conditions = candidate_photos()
+    if state != "all":
+        conditions.append(state_expression == state)
     day = func.date(InventoryItem.taken_at)
-    total_days = session.scalar(select(func.count(func.distinct(day))).where(*candidates)) or 0
+    total_days = session.scalar(select(func.count(func.distinct(day))).where(*conditions)) or 0
+    page_conditions = conditions if after is None else [*conditions, day > after.isoformat()]
     page = session.scalars(
-        select(day).where(*candidates).group_by(day).order_by(day).offset(offset).limit(limit)
+        select(day).where(*page_conditions).group_by(day).order_by(day).offset(offset).limit(limit)
     ).all()
-    items = session.scalars(
-        select(InventoryItem)
-        .where(*candidates, day.in_(page))
+    rows = session.execute(
+        select(InventoryItem, state_expression)
+        .where(*conditions, day.in_(page))
         .order_by(InventoryItem.taken_at, InventoryItem.path)
-    ).all()
+    )
     by_day: dict[str, list[CleanupPhoto]] = {name: [] for name in page}
-    for item in items:
+    for item, item_state in rows:
         taken_at = cast(datetime, item.taken_at)
         by_day[taken_at.date().isoformat()].append(
             CleanupPhoto(
@@ -165,12 +187,12 @@ def list_days(session: Session, inbox: str, offset: int, limit: int) -> CleanupD
                 sharpness=item.sharpness,
                 reason=cast(CleanupReason | None, item.cleanup_reason),
                 decision=cast(CleanupDecision | None, item.cleanup_decision),
-                marked=_is_marked(item.cleanup_decision, item.cleanup_reason),
+                state=cast(CleanupState, item_state),
             )
         )
     return CleanupDaysPage(
         total_days=total_days,
-        total_photos=_count(session, *candidates),
+        total_photos=_count(session, *conditions),
         days=[CleanupDay(day=date.fromisoformat(name), photos=by_day[name]) for name in page],
     )
 
@@ -289,7 +311,12 @@ def make_signals_work(database: StateDatabase, config: AppConfig, item_ids: Sequ
                 _calculate_signals(database, item_id)
                 context.advance(done)
         finally:
-            remark(database, config.paths.inbox, config.cleanup.blur_limit)
+            remark(
+                database,
+                config.paths.inbox,
+                config.cleanup.blur_limit,
+                config.cleanup.min_side,
+            )
 
     return work
 

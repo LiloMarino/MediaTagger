@@ -4,6 +4,7 @@ import { cn } from 'cn'
 const SIZES = {
   default: { frame: 'max-h-[65vh]', image: 'max-h-[65vh]' },
   compact: { frame: 'max-h-[45vh]', image: 'max-h-[45vh]' },
+  large: { frame: 'max-h-[80vh]', image: 'max-h-[80vh]' },
 } as const
 
 type PreviewImageProps = {

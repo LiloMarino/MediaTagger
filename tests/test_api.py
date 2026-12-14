@@ -78,6 +78,17 @@ def test_the_maximum_similarity_defaults_to_100(client) -> None:
     assert client.get("/api/config").json()["config"]["duplicates"]["max_similarity"] == 100
 
 
+def test_the_minimum_side_of_the_cleanup_defaults_to_800_and_the_patch_accepts_it(client) -> None:
+    config.save_config(AppConfig())
+    assert client.get("/api/config").json()["config"]["cleanup"]["min_side"] == 800
+
+    response = patch(client, "cleanup.min_side", 1200)
+
+    assert response.status_code == 200
+    assert response.json()["config"]["cleanup"]["min_side"] == 1200
+    assert config.load_config().cleanup.min_side == 1200
+
+
 def test_patch_config_accepts_a_null_for_an_optional_limit(client) -> None:
     config.save_config(AppConfig(classification=ClassificationConfig(max_items=50)))
 
@@ -120,6 +131,7 @@ def test_patch_config_keeps_the_library_options_in_the_answer(client, app_dirs: 
         ("duplicates.phash_limit", 1.5, "Informe um número inteiro."),
         ("duplicates.max_similarity", 74, "O valor mínimo é 75."),
         ("duplicates.max_similarity", 101, "O valor máximo é 100."),
+        ("cleanup.min_side", 0, "O valor mínimo é 1."),
         ("model.max_side", 10, "O valor mínimo é 64."),
         ("classification.stop_at", "25:00", "Informe o horário no formato HH:MM."),
     ],

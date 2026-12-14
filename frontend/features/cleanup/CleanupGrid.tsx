@@ -1,24 +1,38 @@
-import { type KeyboardEvent, type MouseEvent, useRef, useState } from 'react'
+import { ArrowRightIcon, TrashIcon } from 'lucide-react'
+import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 import { MediaThumbnail } from '@/shared/components/MediaThumbnail'
+import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Kbd } from '@/shared/components/ui/kbd'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
 
-import { type CleanupPhoto, type CleanupSummary, useCleanupDays, useSetDecision } from './api'
-import { baseName, formatDay, formatTime } from './labels'
+import {
+  type CleanupPhoto,
+  type CleanupStateFilter,
+  type CleanupSummary,
+  useCleanupDays,
+  useSetDecision,
+} from './api'
+import { EmptyCard } from './EmptyCard'
+import { baseName, formatDay, formatTime, TAB_LABELS } from './labels'
 import { PhotoBadges } from './PhotoBadges'
-import { ShortcutLegend } from './ShortcutLegend'
 import { ZoomDialog } from './ZoomDialog'
 
 type Decision = CleanupPhoto['decision']
 
 type CleanupGridProps = {
+  // A aba aberta: a grade mostra só as fotos desse estado.
+  state: CleanupStateFilter
   summary: CleanupSummary
-  // O limite de nitidez de agora, que a lupa compara com o valor de cada foto.
+  // Os limites de agora: a lupa compara a nitidez da foto com o primeiro, e o aviso da aba
+  // vazia cita os dois.
   blurLimit: number
+  minSide: number
   // Outra tarefa em curso: descartar espera ela terminar.
   busy: boolean
   onDiscardMarked: () => void
@@ -35,14 +49,29 @@ const ARROWS: Record<string, { x: number; y: number }> = {
 // A tecla de cada decisão: X descarta, P mantém, U volta a "sem decisão".
 const DECISION_KEYS: Record<string, Decision> = { x: 'discard', p: 'keep', u: null }
 
-// A grade da Limpeza: as fotos por dia, com o foco e a seleção no teclado e no mouse. Só uma foto
-// está na ordem de tabulação (a que tem o foco); as setas movem o foco entre elas.
-export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: CleanupGridProps) {
-  const days = useCleanupDays()
+// O tom do quadro de cada estado: a decidida para sair escurece; a sugestão tem a moldura própria.
+const TONES: Record<CleanupPhoto['state'], 'default' | 'auto' | 'discarded'> = {
+  none: 'default',
+  auto: 'auto',
+  discarded: 'discarded',
+  kept: 'default',
+}
+
+// A grade da Limpeza: as fotos de uma aba por dia, com o foco e a seleção no teclado e no mouse.
+// Só uma foto está na ordem de tabulação (a que tem o foco); as setas movem o foco entre elas.
+export function CleanupGrid({
+  state,
+  summary,
+  blurLimit,
+  minSide,
+  busy,
+  onDiscardMarked,
+}: CleanupGridProps) {
+  const days = useCleanupDays(state)
   const setDecision = useSetDecision()
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [anchorId, setAnchorId] = useState<number | null>(null)
-  const [focusId, setFocusId] = useState<number | null>(null)
+  const [focus, setFocus] = useState<{ id: number; index: number } | null>(null)
   const [zoomId, setZoomId] = useState<number | null>(null)
   const tiles = useRef(new Map<number, HTMLElement>())
 
@@ -50,9 +79,25 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
   const photos = loadedDays.flatMap((day) => day.photos)
   const total = days.data?.pages[0]?.total_days ?? 0
   const ids = photos.map((photo) => photo.item_id)
-  // O foco que saiu da lista (a foto foi descartada) cai na primeira.
-  const currentId = focusId !== null && ids.includes(focusId) ? focusId : (ids[0] ?? null)
+  // A foto que sai da aba (decidida, com a lista lida de novo) passa o foco para a que ocupa o
+  // lugar dela.
+  const currentId =
+    focus !== null && ids.includes(focus.id)
+      ? focus.id
+      : (ids[Math.min(focus?.index ?? 0, ids.length - 1)] ?? null)
   const zoomed = photos.find((photo) => photo.item_id === zoomId) ?? null
+  const selectedCount = ids.filter((id) => selected.has(id)).length
+  const loadMore = useSentinel(
+    () => void days.fetchNextPage(),
+    Boolean(days.hasNextPage) && !days.isFetchingNextPage && !days.isFetchNextPageError,
+  )
+
+  // O foco do teclado acompanha a foto que o recebeu depois que a anterior saiu da lista.
+  useEffect(() => {
+    if (focus !== null && currentId !== null && document.activeElement === document.body) {
+      tiles.current.get(currentId)?.focus()
+    }
+  }, [focus, currentId])
 
   const range = (from: number, to: number) => {
     const start = ids.indexOf(from)
@@ -71,8 +116,10 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
     if (itemIds.length > 0) setDecision.mutate({ item_ids: itemIds, decision })
   }
 
+  const focusOn = (id: number) => setFocus({ id, index: ids.indexOf(id) })
+
   const moveTo = (id: number, options: { extend?: boolean; focus?: boolean } = {}) => {
-    setFocusId(id)
+    focusOn(id)
     if (options.extend) {
       setSelected(new Set(range(anchorId ?? currentId ?? id, id)))
     } else {
@@ -127,7 +174,7 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
   }
 
   const handleClick = (id: number, event: MouseEvent) => {
-    setFocusId(id)
+    focusOn(id)
     if (event.shiftKey) {
       setSelected(new Set(range(anchorId ?? currentId ?? id, id)))
     } else if (event.ctrlKey || event.metaKey) {
@@ -168,7 +215,7 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
       {/* Barra de ação */}
       <SelectionBar sticky className="flex flex-wrap items-center gap-2">
         <span className="tabular-nums">
-          {formatCount(selected.size, 'foto selecionada', 'fotos selecionadas')}
+          {formatCount(selectedCount, 'foto selecionada', 'fotos selecionadas')}
         </span>
         <div className="flex flex-wrap gap-1.5">
           <Button
@@ -202,21 +249,40 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
           disabled={summary.marked === 0 || busy}
           onClick={onDiscardMarked}
         >
-          Descartar marcadas ({formatNumber(summary.marked)})
+          <TrashIcon aria-hidden />
+          Mandar {formatNumber(summary.marked)} para a Lixeira
         </Button>
       </SelectionBar>
 
-      {/* Atalhos */}
-      <ShortcutLegend />
+      {/* Carregando e erro */}
+      {days.isPending && (
+        <div className="flex flex-col gap-3">
+          <Skeleton className="h-5 w-72" />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-3">
+            {Array.from({ length: 12 }, (_, index) => (
+              <Skeleton key={index} className="aspect-square" />
+            ))}
+          </div>
+        </div>
+      )}
+      {days.isError && !days.data && (
+        <Alert variant="destructive">
+          <AlertTitle>As fotos não carregaram</AlertTitle>
+          <AlertDescription>
+            {days.error.message} As decisões que você já tomou estão salvas.
+            <Button variant="outline" size="sm" onClick={() => void days.refetch()}>
+              Tentar de novo
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Aba vazia */}
+      {days.data && photos.length === 0 && (
+        <EmptyTab state={state} summary={summary} blurLimit={blurLimit} minSide={minSide} />
+      )}
 
       {/* Dias */}
-      {days.isPending && <Skeleton className="h-40 w-full" />}
-      {days.data && photos.length === 0 && (
-        <p className="text-sm text-muted-foreground">
-          Nenhuma foto na entrada para limpar. A Limpeza mostra as fotos que ainda não são cópia
-          marcada na tela Duplicatas.
-        </p>
-      )}
       <div
         role="listbox"
         aria-label="Fotos da entrada por dia"
@@ -255,7 +321,7 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
                   caption={`${formatTime(photo.taken_at)} · ${baseName(photo.relative_path)}`}
                   captionTitle={photo.relative_path}
                   selected={selected.has(photo.item_id)}
-                  tone={photo.marked ? 'discarded' : 'default'}
+                  tone={TONES[photo.state]}
                   badge={<PhotoBadges photo={photo} />}
                   onClick={(event) => handleClick(photo.item_id, event)}
                   onDoubleClick={() => setZoomId(photo.item_id)}
@@ -266,21 +332,23 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
         ))}
       </div>
 
-      {/* Paginação */}
+      {/* Fim da lista: o sentinela pede o próximo dia ao aparecer */}
       {days.data && (
-        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-          <span>
-            Mostrando {formatCount(loadedDays.length, 'dia', 'dias')} de {formatNumber(total)}.
-          </span>
-          {days.hasNextPage && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={days.isFetchingNextPage}
-              onClick={() => days.fetchNextPage()}
-            >
-              Mostrar mais dias
-            </Button>
+        <div
+          ref={loadMore}
+          className="flex flex-col gap-2 text-center text-sm text-muted-foreground"
+        >
+          {days.isFetchingNextPage && <p>Carregando mais dias…</p>}
+          {days.isFetchNextPageError && (
+            <p>
+              Não foi possível carregar mais dias.{' '}
+              <Button variant="link" onClick={() => void days.fetchNextPage()}>
+                Tentar de novo
+              </Button>
+            </p>
+          )}
+          {!days.hasNextPage && photos.length > 0 && (
+            <p>{formatCount(total, 'dia', 'dias')} no total.</p>
           )}
         </div>
       )}
@@ -295,4 +363,41 @@ export function CleanupGrid({ summary, blurLimit, busy, onDiscardMarked }: Clean
       />
     </div>
   )
+}
+
+type EmptyTabProps = {
+  state: CleanupStateFilter
+  summary: CleanupSummary
+  blurLimit: number
+  minSide: number
+}
+
+// O que a aba diz quando não tem foto: a automática explica a regra e segue para a Classificação.
+function EmptyTab({ state, summary, blurLimit, minSide }: EmptyTabProps) {
+  if (state === 'auto') {
+    return (
+      <EmptyCard
+        title="Nenhuma foto descartada automaticamente"
+        actions={
+          <Button nativeButton={false} render={<Link to="/classification" />}>
+            Ir para a Classificação
+            <ArrowRightIcon aria-hidden />
+          </Button>
+        }
+      >
+        Nenhum print, foto tremida (nitidez abaixo de {formatNumber(blurLimit)}) ou foto com o lado
+        maior abaixo de {formatNumber(minSide)} px nas {formatNumber(summary.photos)} da entrada.
+        Você pode seguir para a Classificação.
+      </EmptyCard>
+    )
+  }
+  if (state === 'all') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nenhuma foto na entrada para limpar. A Limpeza mostra as fotos que ainda não são cópia
+        marcada na tela Duplicatas.
+      </p>
+    )
+  }
+  return <p className="text-sm text-muted-foreground">Nenhuma foto em “{TAB_LABELS[state]}”.</p>
 }

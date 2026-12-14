@@ -6,6 +6,7 @@ import { ApplyPage } from '@/pages/ApplyPage'
 import { ClassificationLayout } from '@/pages/ClassificationLayout'
 import { ClassificationPage } from '@/pages/ClassificationPage'
 import { CleanupPage } from '@/pages/CleanupPage'
+import { CleanupReviewPage } from '@/pages/CleanupReviewPage'
 import { ComparePage } from '@/pages/ComparePage'
 import { ConfigPage } from '@/pages/ConfigPage'
 import { DiagnosticsPage } from '@/pages/DiagnosticsPage'
@@ -91,6 +92,7 @@ export default function App() {
         <Route path="apply" element={<ApplyPage />} />
         <Route path="duplicates" element={<DuplicatesPage />} />
         <Route path="cleanup" element={<CleanupPage />} />
+        <Route path="cleanup/review" element={<CleanupReviewPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="trash" element={<TrashPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -1,9 +1,9 @@
 """O estado da Limpeza no inventário: as mídias (foto e vídeo) que a etapa considera, quais estão
 marcadas para descarte e a pré-marcação refeita a partir dos sinais guardados."""
 
-from typing import cast
+from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, and_, bindparam, or_, select, update
+from sqlalchemy import ColumnElement, bindparam, case, select, update
 
 from ..mediafiles import MediaKind, relative_to_inbox
 from ..state import StateDatabase
@@ -13,6 +13,10 @@ from .signals import premark_reason
 
 DISCARD = "discard"
 KEEP = "keep"
+
+# Os quatro estados de uma mídia na Limpeza: sem decisão (nem motivo nem decisão), descartada
+# automaticamente (motivo e sem decisão), descartada por quem usa e mantida.
+CleanupState = Literal["none", "auto", "discarded", "kept"]
 
 
 def candidate_photos() -> list[ColumnElement[bool]]:
@@ -27,46 +31,56 @@ def candidate_photos() -> list[ColumnElement[bool]]:
     ]
 
 
+def cleanup_state() -> ColumnElement[str]:
+    """O estado de cada mídia na Limpeza: a decisão de quem usa vale; sem decisão, o motivo da
+    pré-marcação faz dela uma sugestão automática."""
+    return case(
+        (InventoryItem.cleanup_decision == DISCARD, "discarded"),
+        (InventoryItem.cleanup_decision == KEEP, "kept"),
+        (InventoryItem.cleanup_reason.is_not(None), "auto"),
+        else_="none",
+    )
+
+
 def marked_for_cleanup() -> ColumnElement[bool]:
     """A foto vai para o descarte: a pessoa decidiu descartar, ou não decidiu e a pré-marcação a
     sugere."""
-    return or_(
-        InventoryItem.cleanup_decision == DISCARD,
-        and_(InventoryItem.cleanup_decision.is_(None), InventoryItem.cleanup_reason.is_not(None)),
-    )
+    return cleanup_state().in_(("discarded", "auto"))
 
 
 def not_marked_for_cleanup() -> ColumnElement[bool]:
     """A foto segue o fluxo: a pessoa decidiu mantê-la, ou não decidiu e nada a sugere."""
-    return or_(
-        InventoryItem.cleanup_decision == KEEP,
-        and_(InventoryItem.cleanup_decision.is_(None), InventoryItem.cleanup_reason.is_(None)),
-    )
+    return cleanup_state().in_(("kept", "none"))
 
 
-def remark(database: StateDatabase, inbox: str, blur_limit: float) -> int:
+def remark(database: StateDatabase, inbox: str, blur_limit: float, min_side: int) -> int:
     """Refaz a pré-marcação de toda foto e vídeo registrados a partir dos sinais guardados, do
-    caminho e do limite de agora; as decisões de quem usa ficam como estão. Devolve quantas mídias
-    mudaram."""
+    caminho e dos limites de agora (nitidez e lado maior); as decisões de quem usa ficam como
+    estão. Devolve quantas mídias mudaram."""
     with database.session() as session:
         rows = session.execute(
             select(
                 InventoryItem.id,
                 InventoryItem.path,
                 InventoryItem.kind,
+                InventoryItem.width,
+                InventoryItem.height,
                 InventoryItem.sharpness,
                 InventoryItem.has_camera_data,
                 InventoryItem.cleanup_reason,
             ).where(InventoryItem.kind.in_(("photo", "video")))
         ).all()
         changes = []
-        for item_id, path, kind, sharpness, has_camera_data, current in rows:
+        for item_id, path, kind, width, height, sharpness, has_camera_data, current in rows:
             reason = premark_reason(
                 relative_to_inbox(path, inbox),
                 kind=cast(MediaKind, kind),
+                width=width,
+                height=height,
                 sharpness=sharpness,
                 has_camera_data=has_camera_data,
                 blur_limit=blur_limit,
+                min_side=min_side,
             )
             if reason != current:
                 changes.append({"item_id": item_id, "reason": reason})

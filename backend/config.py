@@ -28,6 +28,8 @@ MAX_PHASH_LIMIT = 16
 # O 50 fica acima do desfoque forte (6 px ou mais) e abaixo do moderado (3 px), então só a foto
 # claramente borrada é marcada.
 DEFAULT_BLUR_LIMIT = 50.0
+# O lado maior mínimo da Limpeza, em pixels: a foto abaixo dele é marcada como de resolução baixa.
+DEFAULT_MIN_SIDE = 800
 # O horário de parada do lote, em hora local: "HH:MM".
 STOP_AT_PATTERN = r"^([01]\d|2[0-3]):[0-5]\d$"
 
@@ -86,6 +88,8 @@ class DuplicatesConfig(ConfigModel):
 class CleanupConfig(ConfigModel):
     # Abaixo desta nitidez (variância do laplaciano da miniatura) a foto é marcada como tremida.
     blur_limit: float = Field(default=DEFAULT_BLUR_LIMIT, ge=0)
+    # Abaixo deste lado maior (em pixels) a foto é marcada como de resolução baixa.
+    min_side: int = Field(default=DEFAULT_MIN_SIDE, ge=1)
 
 
 class ClassificationConfig(ConfigModel):

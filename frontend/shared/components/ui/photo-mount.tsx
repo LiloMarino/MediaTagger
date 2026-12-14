@@ -6,7 +6,8 @@ import * as React from 'react'
 import { formatClock } from '@/shared/lib/format'
 
 // `discarded` é a moldura de quem vai sair: fundo apagado e a foto esmaecida; o selo e a legenda
-// ficam com a cor de sempre.
+// ficam com a cor de sempre. `auto` é a de uma sugestão: a foto com a cor própria e um contorno
+// tracejado.
 const photoMountVariants = cva(
   'group/mount relative flex flex-col rounded-sm px-1.5 shadow-mount transition-shadow outline-none hover:shadow-mount-hover focus-visible:ring-3 focus-visible:ring-selection data-selected:bg-selection-tint data-selected:ring-2 data-selected:ring-selection data-selected:focus-visible:ring-3',
   {
@@ -14,6 +15,7 @@ const photoMountVariants = cva(
       tone: {
         default: 'bg-card',
         discarded: 'bg-muted',
+        auto: 'bg-card',
       },
     },
     defaultVariants: { tone: 'default' },
@@ -53,11 +55,13 @@ function PhotoMount({
       className={cn(photoMountVariants({ tone }), className)}
       {...props}
     >
-      <div className="relative mt-1.5 aspect-square overflow-hidden bg-border text-muted-foreground">
+      <div className="relative mt-1.5 aspect-square overflow-hidden bg-border text-muted-foreground group-data-[tone=auto]/mount:outline-1 group-data-[tone=auto]/mount:-outline-offset-1 group-data-[tone=auto]/mount:outline-muted-foreground group-data-[tone=auto]/mount:outline-dashed">
         <div className="flex size-full items-center justify-center group-data-[tone=discarded]/mount:opacity-40">
           {children}
         </div>
-        {badge && <div className="absolute top-1 left-1">{badge}</div>}
+        {badge && (
+          <div className="absolute top-1 right-1 left-1 flex *:min-w-0 *:shrink">{badge}</div>
+        )}
         {duration != null && (
           <span
             data-slot="photo-mount-duration"

@@ -12,6 +12,7 @@ from backend import journal, moves
 from backend.config import (
     DEFAULT_PHASH_LIMIT,
     AppConfig,
+    CleanupConfig,
     DigikamConfig,
     DuplicatesConfig,
     PathsConfig,
@@ -62,6 +63,8 @@ class Env(Workspace):
                 digikam=DigikamConfig(database=str(self.database) if digikam else ""),
                 paths=PathsConfig(inbox=str(self.inbox), library=str(library)),
                 duplicates=DuplicatesConfig(phash_limit=limit),
+                # As fotos sintéticas são pequenas: nenhuma entra na limpeza por resolução baixa.
+                cleanup=CleanupConfig(min_side=1),
             )
         )
 

@@ -1,6 +1,7 @@
 """Rotas da Limpeza, sob `/api/cleanup`: o resumo, os dias com as fotos, a decisão de cada foto, a
 pré-marcação de novo, os sinais que faltam e descartar as marcadas (D7: prévia e execução)."""
 
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -22,6 +23,7 @@ from .service import (
     CleanupDecision,
     CleanupPreview,
     CleanupPreviewChanged,
+    CleanupStateFilter,
     CleanupSummary,
     build_preview,
     list_days,
@@ -67,13 +69,23 @@ def get_cleanup_summary(database: Database) -> CleanupSummary:
 
 @router.get("/days")
 def get_cleanup_days(
-    database: Database, offset: int = 0, limit: int = DAYS_PAGE_LIMIT
+    database: Database,
+    offset: int = 0,
+    limit: int = DAYS_PAGE_LIMIT,
+    state: CleanupStateFilter = "all",
+    after: date | None = None,
 ) -> CleanupDaysPage:
-    """Os dias da entrada, uma página por vez, cada um com as fotos dele."""
+    """Os dias da entrada, uma página por vez, cada um com as fotos dele; `state` deixa só as
+    fotos de um dos quatro estados e `after` começa a página depois daquele dia."""
     config = load_config_or_400()
     with database.session() as session:
         return list_days(
-            session, config.paths.inbox, max(offset, 0), min(max(limit, 1), DAYS_PAGE_LIMIT)
+            session,
+            config.paths.inbox,
+            max(offset, 0),
+            min(max(limit, 1), DAYS_PAGE_LIMIT),
+            state,
+            after,
         )
 
 
@@ -87,9 +99,10 @@ def post_cleanup_decision(request: SetDecisionRequest, database: Database) -> No
 
 @router.post("/remark", status_code=204)
 def remark_cleanup(database: Database) -> None:
-    """Refaz só a pré-marcação, com o limite de nitidez de agora e os sinais já guardados."""
+    """Refaz só a pré-marcação, com os limites de agora (nitidez e lado maior) e os sinais já
+    guardados."""
     config = load_config_or_400()
-    remark(database, config.paths.inbox, config.cleanup.blur_limit)
+    remark(database, config.paths.inbox, config.cleanup.blur_limit, config.cleanup.min_side)
 
 
 @router.post("/signals", response_model=JobInfo)

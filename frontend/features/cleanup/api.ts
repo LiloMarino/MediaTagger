@@ -8,12 +8,16 @@ import {
 
 import { ApiError, apiFetch } from '@/shared/api/client'
 import type { JobInfo } from '@/shared/api/jobs'
-import type { components } from '@/shared/api/schema'
+import type { components, operations } from '@/shared/api/schema'
 
 export type CleanupSummary = components['schemas']['CleanupSummary']
 export type CleanupDaysPage = components['schemas']['CleanupDaysPage']
 export type CleanupDay = CleanupDaysPage['days'][number]
 export type CleanupPhoto = CleanupDay['photos'][number]
+// A aba da grade: um dos quatro estados da foto, ou todos.
+export type CleanupStateFilter = NonNullable<
+  NonNullable<operations['get_cleanup_days']['parameters']['query']>['state']
+>
 export type CleanupPreview = components['schemas']['CleanupPreview']
 type CleanupPreviewChanged = components['schemas']['CleanupPreviewChanged']
 type SetDecisionRequest = components['schemas']['SetDecisionRequest']
@@ -22,8 +26,9 @@ type DiscardRequest = components['schemas']['DiscardRequest']
 const SUMMARY_KEY = ['cleanup', 'summary']
 const DAYS_KEY = ['cleanup', 'days']
 const PREVIEW_KEY = ['cleanup', 'preview']
-// Cada "Mostrar mais dias" traz este tanto de dias.
+// Cada página da grade traz este tanto de dias, e a revisão uma a uma, o máximo que a API dá.
 const DAYS_PAGE_SIZE = 3
+const QUEUE_PAGE_SIZE = 10
 
 export function useCleanupSummary() {
   return useQuery({
@@ -32,12 +37,14 @@ export function useCleanupSummary() {
   })
 }
 
-// Os dias vêm por página: a próxima só é pedida quando a pessoa pede.
-export function useCleanupDays() {
+// Os dias de uma aba, por página: a próxima é pedida quando o fim da lista aparece na tela.
+export function useCleanupDays(state: CleanupStateFilter) {
   return useInfiniteQuery({
-    queryKey: DAYS_KEY,
+    queryKey: [...DAYS_KEY, state],
     queryFn: ({ pageParam }) =>
-      apiFetch<CleanupDaysPage>(`/cleanup/days?offset=${pageParam}&limit=${DAYS_PAGE_SIZE}`),
+      apiFetch<CleanupDaysPage>(
+        `/cleanup/days?offset=${pageParam}&limit=${DAYS_PAGE_SIZE}&state=${state}`,
+      ),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const loaded = pages.reduce((sum, page) => sum + page.days.length, 0)
@@ -46,13 +53,40 @@ export function useCleanupDays() {
   })
 }
 
-// A foto sai ao descartar quando foi decidida para sair ou, sem decisão, quando o app a sugere.
-function isMarked(decision: CleanupPhoto['decision'], reason: CleanupPhoto['reason']) {
-  return decision === 'discard' || (decision === null && reason !== null)
+// A fila da revisão uma a uma: a lista da aba no momento em que a revisão abre. Ela não é lida de
+// novo quando as decisões mudam o estado das fotos (a chave fica fora de `cleanup`, que as
+// decisões revalidam), e cada página parte do último dia já carregado, que não se desloca quando
+// as fotos saem da aba. A fila some do cache ao sair da revisão.
+export function useCleanupQueue(state: CleanupStateFilter) {
+  return useInfiniteQuery({
+    queryKey: ['cleanup-queue', state],
+    queryFn: ({ pageParam }) =>
+      apiFetch<CleanupDaysPage>(
+        `/cleanup/days?limit=${QUEUE_PAGE_SIZE}&state=${state}${pageParam ? `&after=${pageParam}` : ''}`,
+      ),
+    initialPageParam: '',
+    getNextPageParam: (last) =>
+      last.days.length < QUEUE_PAGE_SIZE ? undefined : last.days.at(-1)?.day,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  })
 }
 
-// A decisão aparece na tela antes da resposta do servidor; se o servidor recusar, a lista é lida
-// de novo.
+// O estado da foto depois de uma decisão: a decisão de quem usa vale; sem decisão, o motivo faz
+// dela uma sugestão automática.
+function stateAfter(
+  decision: CleanupPhoto['decision'],
+  reason: CleanupPhoto['reason'],
+): CleanupPhoto['state'] {
+  if (decision === 'discard') return 'discarded'
+  if (decision === 'keep') return 'kept'
+  return reason === null ? 'none' : 'auto'
+}
+
+// A decisão aparece na tela antes da resposta do servidor; a foto que deixa a aba aberta sai
+// quando as listas são lidas de novo, e se o servidor recusar elas também são lidas de novo.
 export function useSetDecision() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -61,8 +95,8 @@ export function useSetDecision() {
     onMutate: async (request) => {
       await queryClient.cancelQueries({ queryKey: DAYS_KEY })
       const chosen = new Set(request.item_ids)
-      queryClient.setQueryData<InfiniteData<CleanupDaysPage>>(
-        DAYS_KEY,
+      queryClient.setQueriesData<InfiniteData<CleanupDaysPage>>(
+        { queryKey: DAYS_KEY },
         (data) =>
           data && {
             ...data,
@@ -75,7 +109,7 @@ export function useSetDecision() {
                     ? {
                         ...photo,
                         decision: request.decision,
-                        marked: isMarked(request.decision, photo.reason),
+                        state: stateAfter(request.decision, photo.reason),
                       }
                     : photo,
                 ),
@@ -85,7 +119,11 @@ export function useSetDecision() {
       )
     },
     onError: () => queryClient.invalidateQueries({ queryKey: DAYS_KEY }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: SUMMARY_KEY }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: SUMMARY_KEY }),
+        queryClient.invalidateQueries({ queryKey: DAYS_KEY }),
+      ]),
   })
 }
 

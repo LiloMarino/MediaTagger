@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 
 import { useCalculateSignals, useCleanupSummary, useRemark } from '@/features/cleanup/api'
-import { BlurLimitCard } from '@/features/cleanup/BlurLimitCard'
 import { CleanupGrid } from '@/features/cleanup/CleanupGrid'
+import { CleanupLimitsCard } from '@/features/cleanup/CleanupLimitsCard'
+import { CleanupTabs } from '@/features/cleanup/CleanupTabs'
 import { DiscardDialog } from '@/features/cleanup/DiscardDialog'
+import { parseTab } from '@/features/cleanup/labels'
+import { ShortcutLegend } from '@/features/cleanup/ShortcutLegend'
 import { useConfig } from '@/shared/api/config'
 import { useFlow } from '@/shared/api/flow'
 import { useCurrentJob } from '@/shared/api/jobs'
@@ -24,7 +27,11 @@ export function CleanupPage() {
   const remark = useRemark()
   const signals = useCalculateSignals()
   const [discarding, setDiscarding] = useState(false)
-  const [discarded, setDiscarded] = useState(false)
+  // A revisão uma a uma volta para cá com o descarte já feito.
+  const location = useLocation()
+  const [discarded, setDiscarded] = useState(location.state?.discarded === true)
+  const [params, setParams] = useSearchParams()
+  const tab = parseTab(params.get('state'))
 
   // As fotos inventariadas antes da Limpeza ganham os sinais na primeira abertura: um pedido só
   // por visita, e a tarefa entra na fila como qualquer outra.
@@ -40,14 +47,15 @@ export function CleanupPage() {
       {/* Cabeçalho */}
       <PageHeader
         title="Limpeza"
-        description="Etapa opcional: prints e fotos tremidas chegam sugeridos para descarte."
+        description="Etapa opcional: prints, fotos tremidas e de resolução baixa chegam sugeridos para descarte."
         back={{ to: '/duplicates', label: 'Duplicatas' }}
       />
 
-      {/* Limite de nitidez */}
+      {/* Limites da sugestão */}
       {config && (
-        <BlurLimitCard
+        <CleanupLimitsCard
           blurLimit={config.config.cleanup.blur_limit}
+          minSide={config.config.cleanup.min_side}
           onRemark={() => remark.mutate()}
           remarkDisabled={remark.isPending || !!job}
           remarking={remark.isPending}
@@ -88,12 +96,27 @@ export function CleanupPage() {
         </Alert>
       )}
 
+      {/* Abas por decisão */}
+      {summary && (
+        <CleanupTabs
+          value={tab}
+          summary={summary}
+          onChange={(next) => setParams(next === 'all' ? {} : { state: next }, { replace: true })}
+        />
+      )}
+
+      {/* Atalhos */}
+      <ShortcutLegend />
+
       {/* Grade por dia */}
       {!summary && <Skeleton className="h-40 w-full" />}
       {summary && config && (
         <CleanupGrid
+          key={tab}
+          state={tab}
           summary={summary}
           blurLimit={config.config.cleanup.blur_limit}
+          minSide={config.config.cleanup.min_side}
           busy={!!job}
           onDiscardMarked={() => setDiscarding(true)}
         />

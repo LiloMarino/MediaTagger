@@ -902,7 +902,8 @@ export interface paths {
         };
         /**
          * Get Cleanup Days
-         * @description Os dias da entrada, uma página por vez, cada um com as fotos dele.
+         * @description Os dias da entrada, uma página por vez, cada um com as fotos dele; `state` deixa só as
+         *     fotos de um dos quatro estados e `after` começa a página depois daquele dia.
          */
         get: operations["get_cleanup_days"];
         put?: never;
@@ -944,7 +945,8 @@ export interface paths {
         put?: never;
         /**
          * Remark Cleanup
-         * @description Refaz só a pré-marcação, com o limite de nitidez de agora e os sinais já guardados.
+         * @description Refaz só a pré-marcação, com os limites de agora (nitidez e lado maior) e os sinais já
+         *     guardados.
          */
         post: operations["remark_cleanup"];
         delete?: never;
@@ -1583,6 +1585,11 @@ export interface components {
              * @default 50
              */
             blur_limit: number;
+            /**
+             * Min Side
+             * @default 800
+             */
+            min_side: number;
         };
         /** CleanupDay */
         CleanupDay: {
@@ -1616,7 +1623,7 @@ export interface components {
             /** Has Sidecar */
             has_sidecar: boolean;
             /** Reason */
-            reason: ("print" | "blurry") | null;
+            reason: ("print" | "low_res" | "blurry") | null;
             /** Decision */
             decision: ("discard" | "keep") | null;
         };
@@ -1647,11 +1654,14 @@ export interface components {
             /** Sharpness */
             sharpness: number | null;
             /** Reason */
-            reason: ("print" | "blurry") | null;
+            reason: ("print" | "low_res" | "blurry") | null;
             /** Decision */
             decision: ("discard" | "keep") | null;
-            /** Marked */
-            marked: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "none" | "auto" | "discarded" | "kept";
         };
         /** CleanupPreview */
         CleanupPreview: {
@@ -1675,10 +1685,16 @@ export interface components {
         CleanupSummary: {
             /** Photos */
             photos: number;
-            /** Marked */
-            marked: number;
+            /** None */
+            none: number;
+            /** Auto */
+            auto: number;
+            /** Discarded */
+            discarded: number;
             /** Kept */
             kept: number;
+            /** Marked */
+            marked: number;
             /** Missing Signals */
             missing_signals: number;
         };
@@ -4241,6 +4257,8 @@ export interface operations {
             query?: {
                 offset?: number;
                 limit?: number;
+                state?: "all" | "none" | "auto" | "discarded" | "kept";
+                after?: string | null;
             };
             header?: never;
             path?: never;
