@@ -291,6 +291,8 @@ O que muda:
 
 O desenho das abas e do modo uma a uma passa pela design-canvas junto da F52.
 
+Decidido em 14/12/2026: a foto leva um motivo só, na prioridade print, resolução baixa, tremida (uma foto de 640×480 tremida aparece como "resolução baixa", porque a nitidez medida numa foto pequena é menos confiável); o modo uma a uma percorre a aba escolhida.
+
 ---
 
 ## 🔍 Em avaliação
