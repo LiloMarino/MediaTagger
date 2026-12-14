@@ -33,12 +33,11 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | Médio | Bom | ⏳ |
 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (50 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (51 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -92,6 +91,7 @@
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | — | — | ✅ |
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | — | — | ✅ |
+| [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -104,7 +104,8 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 · 11º | 2 | Médio | Bom | ⏳ |
+| [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 · 12º | 0 | Médio | Bom | ⏳ |
+| [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 · 13º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -174,7 +175,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 10/13 concluídos
+> **Progresso:** 11/13 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -188,7 +189,7 @@
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ✅ Concluído |
 | 9 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | — | ✅ Concluído |
 | 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ✅ Concluído |
-| 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ⏳ Pendente |
+| 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ✅ Concluído |
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | [F52](#f52) | ⏳ Pendente |
 | 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | [F52](#f52) | ⏳ Pendente |
 
@@ -227,7 +228,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 | — | Médio | Baixo | Alto | Bom |
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 | [F52](#f52) | Médio | Baixo | Alto | Bom |
 | **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 | [F52](#f52) | Médio | Médio | Alto | Bom |
 
@@ -236,18 +236,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f52"></a>
-**F52 — Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable.** Hoje as telas levam os atalhos para outra tela ("Abrir o Histórico" na Lixeira, "Abrir o Diagnóstico" na Configuração, "Voltar às Duplicatas" e "Ir para a Classificação" na Limpeza) como `Button variant="link"` soltos numa linha sob a descrição (`children` do `frontend/shared/components/PageHeader.tsx`). No playtest de 14/12, quem usa achou esses links desarmônicos e a tela da Limpeza feia, e pediu a avaliação da impeccable. A F24 passou a Revisão pela crítica e por variantes; Duplicatas e Limpeza só seguiram o `DESIGN.md`.
-
-A crítica (23 de 40 nas heurísticas de Nielsen) apontou o atalho com cara de texto solto e recuado do título, os atalhos de etapa repetindo a barra do topo, a tela estreita (896 px) para julgar fotos, a falta de comparação lado a lado em Duplicatas e a sugestão da Limpeza parecendo decisão. Decidido em 14/12/2026, entre duas variantes de cada peça ao lado do "Hoje" (desenhadas com a impeccable, sobre fotos sintéticas):
-
-- **Cabeçalho (variante 2):** a descrição vira uma frase. Acima do título, uma trilha pequena com a etapa anterior ("← Entrada") à esquerda e a tela relacionada (Histórico, Diagnóstico) à direita, em texto cinza com ícone e sublinhado no hover, alinhada à borda do título: nasce `Button variant="nav"` no design system, sem padding lateral. A próxima etapa sai do cabeçalho e vira um cartão "Próxima etapa" no fim da tela, com a contagem dela ("Limpeza · 7 fotos sugeridas para descarte" e o botão "Ir para a Limpeza →"), componente compartilhado.
-- **Duplicatas (variante 1):** um grupo por linha, a referência numa coluna à esquerda e as cópias grandes (~250 px) ao lado, cada uma com "Comparar" (só as parecidas), "Manter as duas" e "Deixar esta"; "Comparar" abre a referência e a cópia lado a lado na prévia de 1600 px, com o que difere destacado e ← → entre as cópias.
-- **Limpeza (variante 1):** abas por estado no topo com contagem e o botão "Revisar uma a uma" ao lado; o modo uma a uma ocupa a página, com a foto grande, o progresso ("3 de 7"), "Última: … Desfazer" e a barra de três botões grandes (← Descartar, Espaço Pular, Manter →).
-- **Comum às duas telas:** Duplicatas e Limpeza ocupam a largura da tela (até ~1640 px) no lugar do `max-w-4xl` do `AppLayout`, que continua valendo para as outras; o selo de sucesso ganha texto mais escuro (o verde sobre o verde claro dá 4,1 para 1, abaixo de 4,5 para 1).
-
-O que nasce aqui para a F53 e a F54 usarem: o `PageHeader` com a trilha, o cartão de próxima etapa, a largura das telas de foto, o sentinela de rolagem contínua (hook em `shared/`), a prévia grande promovida de `features/cleanup/ZoomDialog.tsx` para `shared/` e o Slider (`@base-ui/react/slider`, de duas alças).
 
 <a id="f53"></a>
 **F53 — Duplicatas: semelhança em %, marcar por corte e rolagem contínua.** Hoje a tolerância é um campo "Tolerância (bits)" (`ToleranceCard.tsx`), com o equivalente em % ao lado; a seleção é cópia a cópia, pelo checkbox, e a miniatura não responde ao clique (`DuplicateMemberCard.tsx`); a lista carrega 10 grupos por vez com o botão "Mostrar mais" (`DuplicatesList.tsx`, já sobre `useInfiniteQuery`). No playtest de 14/12, quem usa disse que esperava escolher a semelhança em %, num slider, que clicar na foto a selecionasse, que desse para marcar de uma vez tudo o que passa de um corte (ex.: acima de 99%) e que o "Mostrar mais" é um fluxo ruim.
@@ -381,6 +369,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F44** | Spike | Testes rápidos do pedido ao modelo | N1 | D13, D8 | M3 |
 | **F50** | Correção | Correções do playtest de 14/12 | N1 | — | M3 |
 | **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 |
+| **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -681,6 +670,18 @@ Decidido em 14/12/2026, na implementação:
 - **A lista das mantidas sai do `KeptDuplicate`**, porque o papel PROTECTED vale também para a mídia da Biblioteca.
 
 Testes: tirar só as idênticas mantém o grupo com as parecidas; o rescan o remonta; a desmarcada fica fora da Classificação; "Manter as duas" tira a cópia do grupo e "Voltar a ser duplicata" a devolve.
+
+<a id="f52"></a>
+**F52 — Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable.** Hoje as telas levam os atalhos para outra tela ("Abrir o Histórico" na Lixeira, "Abrir o Diagnóstico" na Configuração, "Voltar às Duplicatas" e "Ir para a Classificação" na Limpeza) como `Button variant="link"` soltos numa linha sob a descrição (`children` do `frontend/shared/components/PageHeader.tsx`). No playtest de 14/12, quem usa achou esses links desarmônicos e a tela da Limpeza feia, e pediu a avaliação da impeccable. A F24 passou a Revisão pela crítica e por variantes; Duplicatas e Limpeza só seguiram o `DESIGN.md`.
+
+A crítica (23 de 40 nas heurísticas de Nielsen) apontou o atalho com cara de texto solto e recuado do título, os atalhos de etapa repetindo a barra do topo, a tela estreita (896 px) para julgar fotos, a falta de comparação lado a lado em Duplicatas e a sugestão da Limpeza parecendo decisão. Decidido em 14/12/2026, entre duas variantes de cada peça ao lado do "Hoje" (desenhadas com a impeccable, sobre fotos sintéticas):
+
+- **Cabeçalho (variante 2):** a descrição vira uma frase. Acima do título, uma trilha pequena com a etapa anterior ("← Entrada") à esquerda e a tela relacionada (Histórico, Diagnóstico) à direita, em texto cinza com ícone e sublinhado no hover, alinhada à borda do título: nasce `Button variant="nav"` no design system, sem padding lateral. A próxima etapa sai do cabeçalho e vira um cartão "Próxima etapa" no fim da tela, com a contagem dela ("Limpeza · 7 fotos sugeridas para descarte" e o botão "Ir para a Limpeza →"), componente compartilhado.
+- **Duplicatas (variante 1):** um grupo por linha, a referência numa coluna à esquerda e as cópias grandes (~250 px) ao lado, cada uma com "Comparar" (só as parecidas), "Manter as duas" e "Deixar esta"; "Comparar" abre a referência e a cópia lado a lado na prévia de 1600 px, com o que difere destacado e ← → entre as cópias.
+- **Limpeza (variante 1):** abas por estado no topo com contagem e o botão "Revisar uma a uma" ao lado; o modo uma a uma ocupa a página, com a foto grande, o progresso ("3 de 7"), "Última: … Desfazer" e a barra de três botões grandes (← Descartar, Espaço Pular, Manter →).
+- **Comum às duas telas:** Duplicatas e Limpeza ocupam a largura da tela (até ~1640 px) no lugar do `max-w-4xl` do `AppLayout`, que continua valendo para as outras; o selo de sucesso ganha texto mais escuro (o verde sobre o verde claro dá 4,1 para 1, abaixo de 4,5 para 1).
+
+O que nasce aqui para a F53 e a F54 usarem: o `PageHeader` com a trilha, o cartão de próxima etapa, a largura das telas de foto, o sentinela de rolagem contínua (hook em `shared/`), a prévia grande promovida de `features/cleanup/ZoomDialog.tsx` para `shared/` e o Slider (`@base-ui/react/slider`, de duas alças).
 
 ---
 
