@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-12):** Registrado o retrabalho depois do primeiro uso: a identidade visual e o redesenho entram no M2 com 11 cards novos, o M3 vira a primeira versão (vídeo, executável mais leve, migrações num ponto só e o ensaio com o modelo real), e a D12 (lixeira do app) revê a D9.
+> **Última mudança (2026-12-14):** Triado o playtest de 14/12: F50 junta os consertos pequenos, F51 faz da parecida desmarcada uma decisão adiada, F52 leva cabeçalho, Duplicatas e Limpeza à crítica da impeccable, e F53/F54 refazem as duas telas sobre o desenho escolhido.
 
 ## Glossário
 
@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -33,6 +33,11 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
+| [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | Baixo | Excelente | ⏳ |
+| [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | Médio | Bom | ⏳ |
+| [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
+| [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | Médio | Bom | ⏳ |
+| [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | Médio | Bom | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (48 itens — clique pra expandir)</strong></summary>
@@ -44,8 +49,8 @@
 | **D3** | — | Formato do sidecar | — | [F1](#f1), [F10](#f10), [F11](#f11), [F12](#f12), [F14](#f14) | — | — | ✅ |
 | **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21), [F35](#f35), [F42](#f42) | — | — | ✅ |
 | **D5** | — | Eventos: grupos pelo tempo, classificados com o contexto do acervo | — | [F8](#f8), [F14](#f14), [F35](#f35), [F41](#f41), [F42](#f42), [F46](#f46) | — | — | ✅ |
-| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25), [F26](#f26) | — | — | ✅ |
-| **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22), [F28](#f28), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F38](#f38) | — | — | ✅ |
+| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25), [F26](#f26), [F52](#f52) | — | — | ✅ |
+| **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22), [F28](#f28), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F38](#f38), [F51](#f51) | — | — | ✅ |
 | **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39), [F42](#f42), [F44](#f44) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
@@ -99,6 +104,9 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
+| [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 · 9º | 0 | Baixo | Excelente | ⏳ |
+| [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 · 10º | 0 | Médio | Bom | ⏳ |
+| [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 · 11º | 2 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -168,7 +176,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 8/8 concluídos
+> **Progresso:** 8/13 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -180,6 +188,11 @@
 | 6 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | — | ✅ Concluído |
 | 7 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | — | ✅ Concluído |
 | 8 | [**F39**](#f39) | Spike | Ensaio de ponta a ponta com o modelo real | — | ✅ Concluído |
+| 9 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | — | ⏳ Pendente |
+| 10 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | — | ⏳ Pendente |
+| 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ⏳ Pendente |
+| 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | [F52](#f52) | ⏳ Pendente |
+| 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | [F52](#f52) | ⏳ Pendente |
 
 ### M4 — HD
 
@@ -216,12 +229,60 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
+| **F50** | Correção | Correções do playtest de 14/12 | N1 | — | M3 | — | Baixo | Baixo | Médio | Excelente |
+| **F51** | Correção | Parecida desmarcada continua duplicata | N1 | D7 | M3 | — | Médio | Médio | Alto | Bom |
+| **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 | — | Médio | Baixo | Alto | Bom |
+| **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 | [F52](#f52) | Médio | Baixo | Alto | Bom |
+| **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 | [F52](#f52) | Médio | Médio | Alto | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
+
+<a id="f50"></a>
+**F50 — Correções do playtest de 14/12.** Lote dos consertos pequenos que saíram da primeira sessão com `pnpm dev` depois do ensaio da F39.
+
+- **Barra de cima com buraco em Duplicatas.** Antes da primeira busca (não existe `DuplicateRound`), `flow.duplicates` vem `null` e o `FlowLink` do `frontend/layouts/TopBar.tsx` desenha um `&nbsp;` no lugar da contagem, então Duplicatas fica sem a segunda linha que as outras etapas têm. Reproduz apagando `%LOCALAPPDATA%\mediatagger` e abrindo o app. Conserto: a etapa mostra "falta buscar", como o resumo da Entrada já diz.
+- **Assistente só na raiz.** Quem decide abrir o assistente é o `StartScreen` da rota `/` (`frontend/App.tsx`), pelo `GET /api/setup`, que olha a configuração em `%APPDATA%\mediatagger` e se o banco do digiKam, a entrada e a Biblioteca existem. Abrir direto outra rota (o Vite guarda a última aberta) monta a tela sem configuração, e cada tela falha com o próprio erro 400. Conserto: a guarda passa para o `AppLayout`, e toda rota fora do assistente vai para ele enquanto `needed` for verdadeiro. Apagar só `%LOCALAPPDATA%` mantém a configuração e, por isso, não abre o assistente: isso é o esperado, e o `conferir.md` diz para apagar as duas pastas.
+- **Log vazio.** Não há configuração de `logging`: o `pnpm dev` (`backend/dev.py`) não grava nada em `mediatagger.log`, e o executável só desvia `stdout`/`stderr` para lá, com o uvicorn em `warning`, então uma sessão normal deixa o arquivo com 0 byte. Conserto: um `configure_logging()` chamado pelas duas entradas, com um `RotatingFileHandler` em `%LOCALAPPDATA%\mediatagger\mediatagger.log` no nível INFO, o log de acesso do uvicorn fora, e uma linha INFO no começo e no fim de cada tarefa da fila (nome, total, tempo, erro).
+
+Triagem pendente: nenhuma.
+
+<a id="f51"></a>
+**F51 — Parecida desmarcada continua duplicata.** Sintoma: num grupo com cópias idênticas e parecidas, quem tira só as idênticas vê "Execução concluída", a lista vazia, e "Buscar de novo" não traz o grupo de volta, embora a parecida continue na entrada ao lado da referência. Causa, pelo código: a execução de "Tirar as cópias" grava toda cópia da prévia que não foi marcada como mantida (`kept_ids` em `backend/duplicates/routes.py`, `_record_kept` em `backend/duplicates/service.py`), o papel dela passa de COPY a PROTECTED, `prune_groups` apaga o grupo sem COPY, e no rescan `assemble_group` não monta grupo só de referência e protegidas. Como as parecidas começam desmarcadas, o padrão da tela transforma toda parecida em "não é duplicata" para sempre, e nada desfaz o `KeptDuplicate`.
+
+Decidido no playtest de 14/12: desmarcar é só não tirar agora. A execução de "Tirar as cópias" passa a mover só as marcadas e não grava mais `kept_ids`; a cópia desmarcada continua COPY, o grupo fica com a referência e as que restam, e "Buscar de novo" o remonta igual. "Não é duplicata" vira ação explícita: "Manter as duas" na cópia (e na seleção) grava o `KeptDuplicate` como hoje, com um aviso de "Desfazer" e, na tela, um filtro "Mantidas" com "Voltar a ser duplicata", que apaga o `KeptDuplicate` e devolve o papel COPY. A Classificação continua deixando de fora só as cópias marcadas; a desmarcada é classificada normalmente. Testes: tirar só as idênticas mantém o grupo com as parecidas; o rescan o remonta; "Manter as duas" tira a cópia do grupo e "Voltar a ser duplicata" a devolve.
+
+<a id="f52"></a>
+**F52 — Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable.** Hoje as telas levam os atalhos para outra tela ("Abrir o Histórico" na Lixeira, "Abrir o Diagnóstico" na Configuração, "Voltar às Duplicatas" e "Ir para a Classificação" na Limpeza) como `Button variant="link"` soltos numa linha sob a descrição (`children` do `frontend/shared/components/PageHeader.tsx`). No playtest de 14/12, quem usa achou esses links desarmônicos e a tela da Limpeza feia, e pediu a avaliação da impeccable. A F24 passou a Revisão pela crítica e por variantes; Duplicatas e Limpeza só seguiram o `DESIGN.md`.
+
+O que muda, pela skill design-canvas: a crítica da impeccable do cabeçalho com atalhos (nas três telas), de Duplicatas e de Limpeza, e duas variantes de cada uma ao lado do "Hoje", já com o que a F53 e a F54 acrescentam (slider, barra de corte, comparador, abas por estado, modo uma a uma), sobre fotos sintéticas. Quem usa escolhe; a forma escolhida entra no `PageHeader` (um lugar próprio para os atalhos, ou variante nova no `Button` do design system) e nas duas telas, e a F53 e a F54 se implementam sobre ela.
+
+<a id="f53"></a>
+**F53 — Duplicatas: semelhança em %, marcar por corte e rolagem contínua.** Hoje a tolerância é um campo "Tolerância (bits)" (`ToleranceCard.tsx`), com o equivalente em % ao lado; a seleção é cópia a cópia, pelo checkbox, e a miniatura não responde ao clique (`DuplicateMemberCard.tsx`); a lista carrega 10 grupos por vez com o botão "Mostrar mais" (`DuplicatesList.tsx`, já sobre `useInfiniteQuery`). No playtest de 14/12, quem usa disse que esperava escolher a semelhança em %, num slider, que clicar na foto a selecionasse, que desse para marcar de uma vez tudo o que passa de um corte (ex.: acima de 99%) e que o "Mostrar mais" é um fluxo ruim.
+
+O que muda:
+- **Semelhança em %:** o campo vira um slider de semelhança, de 90% a 100%, que grava `duplicates.phash_limit` em bits por baixo (cada bit a mais de diferença tira 1,6 ponto: 100% = 0 bit, 98% = 1, 97% = 2, 94% = 4). A dica explica o que a % mede: a parte dos 64 pontos da impressão digital da foto reduzida que é igual entre as duas.
+- **Clique seleciona:** clicar na miniatura de uma cópia alterna a marca, como o checkbox; a referência continua sem marca.
+- **Marcar por corte:** na barra de seleção, "Marcar acima de N%" marca toda cópia com semelhança maior ou igual ao corte e desmarca o resto; o corte começa em 100% (as idênticas, o padrão de hoje).
+- **Conferir de perto:** uma cópia acima do corte que não é idêntica ganha "Comparar", que abre a referência e a cópia lado a lado em tamanho grande (a prévia de 1600 px que a lupa da Limpeza já usa), para ver se é a mesma foto ou só uma muito parecida.
+- **Rolagem contínua:** o botão sai e um sentinela no fim da lista (`IntersectionObserver`) chama `fetchNextPage` quando aparece na tela.
+
+O desenho da barra e do comparador passa pela design-canvas junto da F52.
+
+<a id="f54"></a>
+**F54 — Limpeza: descarte automático à parte, filtros por decisão e revisão uma a uma.** Hoje o print e a foto tremida já vêm sugeridos para descarte (`cleanup_reason` preenchido e `cleanup_decision` vazio, em `backend/inventory/models.py`), mas a tela não dá nome a essa categoria: o selo "Print" aparece como se fosse uma decisão, e não dá para ver só as descartadas, só as mantidas ou só as sem decisão (`GET /api/cleanup/days` aceita só `offset` e `limit`). No playtest de 14/12, quem usa achou o fluxo ruim para decidir, confundiu o print com uma decisão e pediu um modo de ver uma foto por vez, ampliada, decidindo manter ou descartar.
+
+O que muda:
+- **Quatro estados com nome:** "Descartada por você", "Descartada automaticamente" (motivo no selo: print, tremida), "Mantida" e "Sem decisão". O dado já separa os quatro; muda o rótulo, o tom do quadro (a automática com um tom próprio, mais leve que a decidida) e o resumo, que conta cada um.
+- **Resolução baixa:** foto com o lado maior abaixo de `cleanup.min_side` (padrão 800 px, ajustável na tela ao lado do limite de nitidez, com "Marcar de novo") entra como "Descartada automaticamente: resolução baixa", pelo `width`/`height` que o inventário já guarda; vídeo fica de fora. O `premark_reason` ganha o motivo `low_res`, e o print continua tendo prioridade no selo.
+- **Filtros:** abas por estado em cima da grade, com a contagem; o `GET /api/cleanup/days` ganha `state=` e devolve só os dias e as fotos daquele estado. A aba "Descartada automaticamente" é onde se valida a regra, foto a foto.
+- **Uma a uma:** um modo de revisão no estilo de um app de swipe, aberto pela aba escolhida: uma foto por vez, grande e centrada, com a barra de ações fixa no rodapé — ← descarta, → mantém, Espaço pula (fica sem decisão), cada botão com a tecla ao lado — e o avanço para a próxima do filtro. Em cima, o progresso ("12 de 80") e a última ação com "Desfazer"; clicar na foto ou Z abre a prévia de 1600 px em tela cheia (a do `ZoomDialog.tsx`); as próximas três prévias são carregadas antes para a troca ser imediata. Os motivos automáticos (print, tremida, resolução baixa) aparecem como selo sobre a foto.
+- **Rolagem contínua:** o "Mostrar mais dias" sai, pelo mesmo sentinela da F53.
+
+O desenho das abas e do modo uma a uma passa pela design-canvas junto da F52.
 
 ---
 
