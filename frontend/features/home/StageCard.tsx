@@ -6,7 +6,8 @@ import { formatNumber } from '@/shared/lib/format'
 
 type StageCardProps = {
   title: string
-  count: number
+  // Vazio quando a etapa ainda não tem contagem.
+  count: number | null
   // De que a contagem é feita.
   description: string
   // Uma linha à parte, para o que a contagem deixou de fora.
@@ -22,7 +23,7 @@ export function StageCard({ title, count, description, note, to }: StageCardProp
       <CardContent className="flex items-center gap-4">
         {/* Contagem */}
         <p className="w-16 shrink-0 text-right font-heading text-xl font-semibold">
-          {formatNumber(count)}
+          {count === null ? '—' : formatNumber(count)}
         </p>
 
         {/* Etapa */}

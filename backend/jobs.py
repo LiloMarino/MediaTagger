@@ -401,6 +401,13 @@ class JobRunner:
         )
         with self._lock:
             self._recent.appendleft(info)
+        logger.info(
+            "Tarefa %s (%s) terminou sem começar: %s%s",
+            entry.queue_id,
+            entry.kind,
+            status,
+            f", {error or stop_reason}" if error or stop_reason else "",
+        )
         return info
 
     def _launch(self, entry: _Entry, prepared: Prepared) -> JobInfo:
@@ -419,6 +426,13 @@ class JobRunner:
             session.commit()
             job_id = job.id
             info = info_of(job, queue_id=entry.queue_id)
+        logger.info(
+            "Tarefa %s (%s) começou: total %s, já feitos %s",
+            entry.queue_id,
+            entry.kind,
+            prepared.total,
+            prepared.done,
+        )
         stop = threading.Event()
         pace = Pace(self._clock, prepared.done)
         thread = threading.Thread(
@@ -486,9 +500,20 @@ class JobRunner:
                     job.status = "stopped"
                 else:
                     job.status = "done"
-                job.finished_at = utc_now()
+                finished_at = job.finished_at = utc_now()
                 session.commit()
                 info = info_of(job, queue_id=entry.queue_id)
+                seconds = (finished_at - job.started_at).total_seconds()
+                logger.info(
+                    "Tarefa %s (%s) terminou como %s: %s de %s em %.1f s%s",
+                    entry.queue_id,
+                    job.kind,
+                    job.status,
+                    job.done,
+                    job.total,
+                    seconds,
+                    f", erro: {job.error}" if job.error else "",
+                )
         # O trabalho só deixa de estar ativo com o estado final já no banco.
         with self._lock:
             self._active = False

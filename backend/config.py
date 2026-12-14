@@ -9,6 +9,7 @@ import tomli_w
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 APP_DIR_NAME = "mediatagger"
+LOG_FILE_NAME = "mediatagger.log"
 DEFAULT_MODEL_URL = "http://localhost:1234/v1"
 DEFAULT_MAX_SIDE = 1024
 # O valor 768, o padrão antigo, vale como o padrão de agora ao carregar.
@@ -122,6 +123,10 @@ def state_dir() -> Path:
     path = local_appdata_dir() / APP_DIR_NAME
     path.mkdir(parents=True, exist_ok=True)
     return path
+
+
+def log_path() -> Path:
+    return state_dir() / LOG_FILE_NAME
 
 
 def config_exists() -> bool:

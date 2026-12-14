@@ -14,8 +14,8 @@ import { TaskPanel } from './TaskPanel'
 type FlowStep = {
   to: string
   label: string
-  // A linha de contagem: o número vem sempre; a palavra que o explica some na janela estreita.
-  count: (flow: FlowCounts) => { value: string; words: string } | null
+  // A linha de contagem: o valor vem sempre; a palavra que o explica some na janela estreita.
+  count: (flow: FlowCounts) => { value: string; words: string }
 }
 
 // As etapas na ordem de uso.
@@ -30,7 +30,7 @@ const FLOW_STEPS: FlowStep[] = [
     label: 'Duplicatas',
     count: (flow) =>
       flow.duplicates === null
-        ? null
+        ? { value: 'falta buscar', words: '' }
         : {
             value: formatNumber(flow.duplicates),
             words: flow.duplicates === 1 ? ' marcada' : ' marcadas',

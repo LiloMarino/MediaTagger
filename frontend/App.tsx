@@ -25,12 +25,12 @@ import { TestPage } from '@/pages/TestPage'
 import { TrashPage } from '@/pages/TrashPage'
 import { useQuickDiagnostics } from '@/shared/api/diagnostics'
 import { useSetup } from '@/shared/api/setup'
-import { Spinner } from '@/shared/components/ui/spinner'
+import { Checking } from '@/shared/components/Checking'
 
-// Falta de configuração abre o assistente; com a configuração completa, alguma checagem em erro
-// leva ao Diagnóstico; senão, a tela Início. Quem conclui o assistente chega direto ao Início
-// (`setupDone`): o servidor do modelo fora do ar, que o assistente deixa passar, fica para o
-// Diagnóstico e a Classificação.
+// Com a configuração completa (o `AppLayout` leva ao assistente quando falta), alguma checagem em
+// erro leva ao Diagnóstico; senão, a tela Início. Quem conclui o assistente chega direto ao
+// Início (`setupDone`): o servidor do modelo fora do ar, que o assistente deixa passar, fica para
+// o Diagnóstico e a Classificação.
 function StartScreen() {
   const { state } = useLocation()
   const setupDone = state?.setupDone === true
@@ -41,20 +41,10 @@ function StartScreen() {
 
   if (setupError) return <Navigate to="/diagnostics" replace />
   if (!setup || checkingSetup) return <Checking />
-  if (setup.needed) return <Navigate to="/setup" replace />
   if (setupDone) return <HomePage />
   if (error || diagnostics?.has_errors) return <Navigate to="/diagnostics" replace />
   if (!diagnostics) return <Checking />
   return <HomePage />
-}
-
-function Checking() {
-  return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Spinner />
-      Verificando o ambiente.
-    </p>
-  )
 }
 
 // Os endereços antigos de Testar e Avaliação levam à aba nova, com os parâmetros da rota.

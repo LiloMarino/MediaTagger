@@ -37,14 +37,16 @@ export function HomePage() {
             note={flow.inbox_others > 0 ? formatOtherFiles(flow.inbox_others) : undefined}
             to="/inventory"
           />
-          {flow.duplicates != null && (
-            <StageCard
-              title="Duplicatas marcadas"
-              count={flow.duplicates}
-              description={`${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')}`}
-              to="/duplicates"
-            />
-          )}
+          <StageCard
+            title="Duplicatas marcadas"
+            count={flow.duplicates}
+            description={
+              flow.duplicates === null
+                ? 'Falta buscar: a busca de duplicatas ainda não rodou para esta entrada.'
+                : `${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')}`
+            }
+            to="/duplicates"
+          />
           {flow.eligible > 0 && (
             <StageCard
               title="Classificadas"
