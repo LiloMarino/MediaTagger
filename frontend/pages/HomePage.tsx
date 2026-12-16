@@ -11,7 +11,8 @@ import {
   formatProportion,
 } from '@/shared/lib/format'
 
-// A contagem de mídias por etapa do fluxo, lida do mesmo retorno que a barra de cima usa.
+// Uma linha por etapa do fluxo, na ordem da barra de cima, com a contagem lida do mesmo retorno
+// dela; a etapa sem dado mostra o que falta.
 export function HomePage() {
   const { data: flow, error } = useFlow()
 
@@ -31,40 +32,76 @@ export function HomePage() {
       {flow && (
         <div className="flex flex-col gap-3">
           <StageCard
-            title="Inventariadas"
-            count={flow.inbox}
-            description={formatMediaCounts(flow.inbox_photos, flow.inbox_videos)}
+            title="Entrada"
+            count={flow.inbox === 0 ? null : flow.inbox}
+            description={
+              flow.inbox === 0
+                ? 'Falta inventariar: nenhuma foto ou vídeo da pasta de entrada foi lido ainda.'
+                : formatMediaCounts(flow.inbox_photos, flow.inbox_videos)
+            }
             note={flow.inbox_others > 0 ? formatOtherFiles(flow.inbox_others) : undefined}
             to="/inventory"
           />
           <StageCard
-            title="Duplicatas marcadas"
+            title="Duplicatas"
             count={flow.duplicates}
             description={
               flow.duplicates === null
                 ? 'Falta buscar: a busca de duplicatas ainda não rodou para esta entrada.'
-                : `${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')}`
+                : `${formatCount(flow.duplicates_exact ?? 0, 'exata', 'exatas')} e ${formatCount(flow.duplicates_perceptual ?? 0, 'perceptual', 'perceptuais')} marcadas`
             }
             to="/duplicates"
           />
-          {flow.eligible > 0 && (
-            <StageCard
-              title="Classificadas"
-              count={flow.answered}
-              description={`${formatNumber(flow.suggestion)} com sugestão, ${formatNumber(flow.new_tag)} com tag nova e ${formatNumber(flow.none_of_these)} "nenhuma destas"`}
-              note={`${formatProportion(flow.answered, flow.eligible)} das fotos para classificar; ${formatCount(flow.waiting, 'espera', 'esperam')} resposta e ${formatCount(flow.failed, 'falhou', 'falharam')}.`}
-              to="/classification"
-            />
-          )}
-          {flow.review_answered > 0 && (
-            <StageCard
-              title="Revisadas"
-              count={flow.ready}
-              description={`${formatNumber(flow.approved)} aprovadas e ${formatNumber(flow.rejected)} rejeitadas`}
-              note={`${formatProportion(flow.ready, flow.review_answered)} das fotos com resposta; ${formatCount(flow.to_review, 'espera', 'esperam')} a revisão.`}
-              to="/review"
-            />
-          )}
+          <StageCard
+            title="Limpeza"
+            count={flow.inbox_photos === 0 ? null : flow.cleanup}
+            description={
+              flow.inbox_photos === 0
+                ? 'Falta inventariar: a Limpeza trabalha sobre as fotos da entrada.'
+                : `${formatCount(flow.cleanup, 'foto marcada', 'fotos marcadas')} para descarte, entre ${formatCount(flow.inbox_photos, 'foto', 'fotos')} da entrada`
+            }
+            to="/cleanup"
+          />
+          <StageCard
+            title="Classificação"
+            count={flow.eligible === 0 ? null : flow.answered}
+            description={
+              flow.eligible === 0
+                ? 'Falta inventariar: não há fotos da entrada para classificar.'
+                : `${formatNumber(flow.suggestion)} com sugestão, ${formatNumber(flow.new_tag)} com tag nova e ${formatNumber(flow.none_of_these)} "nenhuma destas"`
+            }
+            note={
+              flow.eligible === 0
+                ? undefined
+                : `${formatProportion(flow.answered, flow.eligible)} das fotos para classificar; ${formatCount(flow.waiting, 'espera', 'esperam')} resposta e ${formatCount(flow.failed, 'falhou', 'falharam')}.`
+            }
+            to="/classification"
+          />
+          <StageCard
+            title="Revisão"
+            count={flow.review_answered === 0 ? null : flow.to_review}
+            description={
+              flow.review_answered === 0
+                ? 'Falta classificar: a revisão começa com as fotos que o modelo já respondeu.'
+                : `${formatCount(flow.to_review, 'foto a revisar', 'fotos a revisar')}, com ou sem edição`
+            }
+            note={
+              flow.review_answered === 0
+                ? undefined
+                : `${formatProportion(flow.ready, flow.review_answered)} das fotos com resposta já decididas.`
+            }
+            to="/review"
+          />
+          <StageCard
+            title="Aplicar"
+            count={flow.ready === 0 ? null : flow.ready}
+            description={
+              flow.ready === 0
+                ? 'Falta revisar: nenhuma foto foi aprovada ou rejeitada ainda.'
+                : `${formatNumber(flow.approved)} aprovadas e ${formatNumber(flow.rejected)} rejeitadas, prontas para o acervo`
+            }
+            to="/apply"
+          />
         </div>
       )}
     </div>

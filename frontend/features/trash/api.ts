@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from '@/shared/api/client'
+import { invalidateAfter, PREVIEW_META } from '@/shared/api/invalidation'
 import type { JobInfo } from '@/shared/api/jobs'
 import type { components } from '@/shared/api/schema'
 
@@ -26,6 +27,7 @@ export function useTrash(enabled: boolean) {
 export function useRestorePreview(operationIds: TrashItem['operation_id'][]) {
   return useQuery({
     queryKey: ['trash', 'restore-preview', operationIds],
+    meta: PREVIEW_META,
     queryFn: () =>
       apiFetch<RestorePreview>('/trash/restore/preview', {
         method: 'POST',
@@ -40,6 +42,7 @@ export function useRestorePreview(operationIds: TrashItem['operation_id'][]) {
 export function useEmptyPreview() {
   return useQuery({
     queryKey: ['trash', 'empty-preview'],
+    meta: PREVIEW_META,
     queryFn: () => apiFetch<EmptyPreview>('/trash/empty/preview', { method: 'POST' }),
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -58,14 +61,6 @@ export function isPreviewChanged(error: Error | null): boolean {
   return error !== null && changedPreview(error) !== null
 }
 
-function invalidateAfterJob(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all(
-    ['trash', 'history', 'inventory', 'duplicates', 'jobs'].map((key) =>
-      queryClient.invalidateQueries({ queryKey: [key] }),
-    ),
-  )
-}
-
 export function useRestore(operationIds: TrashItem['operation_id'][]) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -74,7 +69,7 @@ export function useRestore(operationIds: TrashItem['operation_id'][]) {
         method: 'POST',
         body: JSON.stringify({ operation_ids: operationIds, fingerprint }),
       }),
-    onSuccess: () => invalidateAfterJob(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'moveFiles'),
     onError: (error) => {
       const preview = changedPreview<RestorePreview>(error)
       if (preview) {
@@ -89,7 +84,7 @@ export function useEmptyTrash() {
   return useMutation({
     mutationFn: (fingerprint: EmptyPreview['fingerprint']) =>
       apiFetch<JobInfo>('/trash/empty', { method: 'POST', body: JSON.stringify({ fingerprint }) }),
-    onSuccess: () => invalidateAfterJob(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'moveFiles'),
     onError: (error) => {
       const preview = changedPreview<EmptyPreview>(error)
       if (preview) queryClient.setQueryData(['trash', 'empty-preview'], preview)

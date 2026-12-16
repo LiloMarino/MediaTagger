@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import random
 import shutil
 import subprocess
 from pathlib import Path
@@ -497,6 +498,42 @@ def test_the_matrix_blocks_give_the_same_groups_as_one_big_matrix(
 
     assert len(whole) >= 10
     assert by_id(blocks) == by_id(whole)
+
+
+@pytest.mark.parametrize("count", [1, 8, 25])
+@pytest.mark.parametrize("seed", range(6))
+def test_the_components_of_the_seeds_are_the_ones_of_the_full_search(
+    seed: int, count: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(duplicates, "MATRIX_CELLS", 40)
+    rng = random.Random(seed)
+    inbox = [
+        inbox_record(
+            f"i{n:02d}.jpg",
+            n,
+            content=f"c{rng.randrange(25)}",
+            bits=rng.choice([0, 1, 2, 3, 6, 8, 12, None]),
+            kind=rng.choice(["photo", "photo", "photo", "video"]),
+        )
+        for n in range(30)
+    ]
+    library = [
+        library_record(f"l{n:02d}.jpg", content=f"l{rng.randrange(25)}", bits=rng.choice([0, 4, 9]))
+        for n in range(12)
+    ]
+
+    def confirm(first: MediaRecord, second: MediaRecord) -> bool:
+        return (sum(map(ord, first.path)) + sum(map(ord, second.path))) % 3 != 0
+
+    def parts(found: list[list[MediaRecord]]) -> set[frozenset[str]]:
+        return {frozenset(record.path for record in part) for part in found}
+
+    full = parts(duplicates.connected_media(inbox, library, 3, confirm))
+    seeds = [record.path for record in rng.sample([*inbox, *library], count)]
+
+    from_seeds = parts(duplicates.connected_media(inbox, library, 3, confirm, seeds))
+
+    assert from_seeds == {part for part in full if part & set(seeds)}
 
 
 def test_similarity_is_100_for_exact_and_falls_with_the_distance() -> None:
@@ -1252,9 +1289,15 @@ def test_the_run_never_changes_the_inbox_or_the_library(make_client, work: Works
 # --- a prévia de 1600 px de cada mídia do grupo ----------------------------------------------
 
 
-def member_ids(client: TestClient) -> dict[str, int]:
+def preview_urls(client: TestClient) -> dict[str, str]:
+    """A URL da prévia de cada mídia dos grupos: a entrada pelo item, a Biblioteca pelo caminho."""
     with state(client).session() as session:
-        return {Path(member.path).name: member.id for member in session.query(DuplicateMember)}
+        return {
+            Path(member.path).name: f"/api/inventory/items/{member.item_id}/preview"
+            if member.item_id is not None
+            else f"/api/duplicates/library/preview?path={quote(member.path)}"
+            for member in session.query(DuplicateMember)
+        }
 
 
 def test_the_member_preview_serves_a_resized_image_of_the_inbox_and_of_the_library_member(
@@ -1267,25 +1310,26 @@ def test_the_member_preview_serves_a_resized_image_of_the_inbox_and_of_the_libra
     work.put("copia.jpg", in_inbox)
     client = make_client()
     run_entry(client)
-    ids = member_ids(client)
+    urls = preview_urls(client)
 
     for name, original in (("copia.jpg", in_inbox), ("original.jpg", in_library)):
-        response = client.get(f"/api/duplicates/members/{ids[name]}/preview")
+        response = client.get(urls[name])
 
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/webp"
         with Image.open(io.BytesIO(response.content)) as image:
             assert max(image.size) == 1600
         assert response.content != original
-        assert (
-            client.get(f"/api/duplicates/members/{ids[name]}/preview").content == response.content
-        )
+        assert client.get(urls[name]).content == response.content
     assert (work.inbox / "copia.jpg").read_bytes() == in_inbox
     assert (work.library / "original.jpg").read_bytes() == in_library
 
 
-def test_the_member_preview_of_an_unknown_id_is_404(make_client, work: Workspace) -> None:
+def test_the_preview_of_an_unknown_media_is_404(make_client, work: Workspace) -> None:
     client = make_client()
     run_entry(client)
 
-    assert client.get("/api/duplicates/members/99999/preview").status_code == 404
+    assert client.get("/api/inventory/items/99999/preview").status_code == 404
+    path = quote(str(work.library / "fora.jpg"))
+    assert client.get(f"/api/duplicates/library/preview?path={path}").status_code == 404
+    assert client.get(f"/api/duplicates/library/thumbnail?path={path}").status_code == 404

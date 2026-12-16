@@ -21,6 +21,7 @@ const RESTORING_ACTIONS = new Set<UndoPreview['steps'][number]['action']>([
   'remove_copy',
   'restore_sidecar',
   'remove_sidecar',
+  'unkeep',
 ])
 
 type UndoDialogProps = {

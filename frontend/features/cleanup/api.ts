@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from '@/shared/api/client'
+import { invalidateAfter, PREVIEW_META } from '@/shared/api/invalidation'
 import type { JobInfo } from '@/shared/api/jobs'
 import type { components, operations } from '@/shared/api/schema'
 
@@ -149,6 +150,7 @@ export function useCalculateSignals() {
 export function useDiscardPreview(enabled: boolean) {
   return useQuery({
     queryKey: PREVIEW_KEY,
+    meta: PREVIEW_META,
     queryFn: () => apiFetch<CleanupPreview>('/cleanup/preview', { method: 'POST' }),
     enabled,
     gcTime: 0,
@@ -173,12 +175,7 @@ export function useDiscardMarked() {
   return useMutation({
     mutationFn: (request: DiscardRequest) =>
       apiFetch<JobInfo>('/cleanup/discard', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () =>
-      Promise.all(
-        ['cleanup', 'jobs', 'history', 'inventory'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
+    onSuccess: () => invalidateAfter(queryClient, 'cleanupDiscard'),
     onError: (error) => {
       const preview = changedPreview(error)
       if (preview) queryClient.setQueryData(PREVIEW_KEY, preview)

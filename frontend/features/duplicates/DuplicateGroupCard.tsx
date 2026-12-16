@@ -8,9 +8,10 @@ type DuplicateGroupCardProps = {
   group: DuplicateGroup
   isSelected: (itemId: number) => boolean
   onSelectedChange: (itemId: number, selected: boolean) => void
-  onCompare: (memberId: number) => void
+  onCompare: (memberPath: string) => void
   onMakeReference: (key: string, itemId: number) => void
   onKeep: (itemId: number) => void
+  locked: boolean
 }
 
 // Um grupo de duplicatas numa linha: a referência na coluna da esquerda e, ao lado, cada cópia
@@ -22,6 +23,7 @@ export function DuplicateGroupCard({
   onCompare,
   onMakeReference,
   onKeep,
+  locked,
 }: DuplicateGroupCardProps) {
   const reference = group.members.find((member) => member.role === 'reference')
   const others = group.members.filter((member) => member.role !== 'reference')
@@ -56,16 +58,14 @@ export function DuplicateGroupCard({
               const isCopy = member.role === 'copy'
               return (
                 <DuplicateMemberCard
-                  key={member.member_id}
+                  key={member.path}
                   member={member}
                   selected={itemId !== null && isSelected(itemId)}
                   onSelectedChange={(selected) =>
                     itemId !== null && onSelectedChange(itemId, selected)
                   }
                   onCompare={
-                    isCopy && member.match === 'similar'
-                      ? () => onCompare(member.member_id)
-                      : undefined
+                    isCopy && member.match === 'similar' ? () => onCompare(member.path) : undefined
                   }
                   onMakeReference={
                     !group.reference_locked && itemId !== null
@@ -73,6 +73,7 @@ export function DuplicateGroupCard({
                       : undefined
                   }
                   onKeep={itemId !== null && isCopy ? () => onKeep(itemId) : undefined}
+                  locked={locked}
                 />
               )
             })}

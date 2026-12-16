@@ -372,6 +372,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/items/{item_id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Inventory Preview
+         * @description A imagem de até 1600 px de uma mídia da entrada, para a comparação: a foto, ou o quadro do
+         *     meio do vídeo, gerada na primeira vez e guardada. O caminho vem do registro do item, não da
+         *     requisição, e o original só é lido.
+         */
+        get: operations["get_inventory_preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/classification/run": {
         parameters: {
             query?: never;
@@ -805,7 +827,8 @@ export interface paths {
         put?: never;
         /**
          * Restore Duplicates
-         * @description Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela acaba.
+         * @description Apaga a decisão de manter e devolve a mídia ao grupo na mesma chamada, comparando só ela com
+         *     os hashes guardados.
          */
         post: operations["restore_duplicates"];
         delete?: never;
@@ -834,7 +857,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/duplicates/members/{member_id}/thumbnail": {
+    "/api/duplicates/library/thumbnail": {
         parameters: {
             query?: never;
             header?: never;
@@ -842,10 +865,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Member Thumbnail
-         * @description A miniatura de uma mídia do grupo: o caminho vem do registro dela, não da requisição.
+         * Get Library Thumbnail
+         * @description A miniatura de uma foto da Biblioteca, identificada pelo caminho dela.
          */
-        get: operations["get_member_thumbnail"];
+        get: operations["get_library_thumbnail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -854,7 +877,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/duplicates/members/{member_id}/preview": {
+    "/api/duplicates/library/preview": {
         parameters: {
             query?: never;
             header?: never;
@@ -862,12 +885,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Member Preview
-         * @description A imagem de até 1600 px de uma mídia do grupo, para a comparação: a foto, ou o quadro do
-         *     meio do vídeo da entrada, gerada na primeira vez e guardada. O caminho vem do registro do
-         *     membro, não da requisição, e o original só é lido.
+         * Get Library Preview
+         * @description A imagem de até 1600 px de uma foto da Biblioteca, para a comparação; o original só é
+         *     lido.
          */
-        get: operations["get_member_preview"];
+        get: operations["get_library_preview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2002,8 +2024,6 @@ export interface components {
          * @description Uma mídia do grupo como a tela a mostra.
          */
         GroupMemberInfo: {
-            /** Member Id */
-            member_id: number;
             /** Item Id */
             item_id: number | null;
             /** Path */
@@ -2184,7 +2204,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "move_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "move_duplicates" | "keep_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /**
              * Status
              * @enum {string}
@@ -2374,7 +2394,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar" | "sidecar_write" | "purge";
+            role: "media" | "sidecar" | "sidecar_write" | "purge" | "keep";
             /** Source */
             source: string;
             /** Destination */
@@ -2873,7 +2893,7 @@ export interface components {
              * Run Kind
              * @enum {string}
              */
-            run_kind: "move_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            run_kind: "move_duplicates" | "keep_duplicates" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /**
              * Trashed At
              * Format: date-time
@@ -2928,7 +2948,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "media" | "sidecar" | "sidecar_write" | "purge";
+            role: "media" | "sidecar" | "sidecar_write" | "purge" | "keep";
             /** Source */
             source: string;
             /** Destination */
@@ -2937,7 +2957,7 @@ export interface components {
              * Action
              * @enum {string}
              */
-            action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost" | "restore_sidecar" | "remove_sidecar" | "sidecar_changed" | "backup_missing";
+            action: "restore" | "remove_copy" | "conflict" | "already_back" | "lost" | "restore_sidecar" | "remove_sidecar" | "sidecar_changed" | "backup_missing" | "unkeep";
             /** Message */
             message: string;
         };
@@ -3485,6 +3505,35 @@ export interface operations {
         };
     };
     get_inventory_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_inventory_preview: {
         parameters: {
             query?: never;
             header?: never;
@@ -4135,13 +4184,11 @@ export interface operations {
         };
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["JobInfo"];
-                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4174,13 +4221,13 @@ export interface operations {
             };
         };
     };
-    get_member_thumbnail: {
+    get_library_thumbnail: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                member_id: number;
+            query: {
+                path: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -4203,13 +4250,13 @@ export interface operations {
             };
         };
     };
-    get_member_preview: {
+    get_library_preview: {
         parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                member_id: number;
+            query: {
+                path: string;
             };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

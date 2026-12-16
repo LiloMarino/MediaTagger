@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from './client'
+import { invalidateAfter, PREVIEW_META } from './invalidation'
 import type { JobInfo } from './jobs'
 import type { components } from './schema'
 
@@ -31,6 +32,7 @@ export function useRunReport(runId: number) {
 export function useUndoPreview(runId: number) {
   return useQuery({
     queryKey: ['history', 'undo-preview', runId],
+    meta: PREVIEW_META,
     queryFn: () => apiFetch<UndoPreview>(`/history/runs/${runId}/undo/preview`, { method: 'POST' }),
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -56,12 +58,7 @@ export function useUndoRun(runId: number) {
         method: 'POST',
         body: JSON.stringify({ fingerprint }),
       }),
-    onSuccess: () =>
-      Promise.all(
-        ['history', 'inventory', 'duplicates', 'jobs'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
+    onSuccess: () => invalidateAfter(queryClient, 'historyUndo'),
     onError: (error) => {
       const preview = changedPreview(error)
       if (preview) {

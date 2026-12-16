@@ -7,24 +7,20 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400, preview_changed_response
 from ..inventory.duplicates import (
-    INBOX,
     PHASE_DUPLICATES,
     GroupNotFound,
     ReferenceNotAllowed,
     change_reference,
-    has_library_cache,
+    library_compared,
     refresh_groups,
+    rejoin_returned,
 )
-from ..inventory.models import DuplicateMember, InventoryItem
-from ..inventory.thumbnails import (
-    item_preview,
-    library_preview,
-    original_thumbnail,
-    thumbnail_path,
-)
+from ..inventory.models import LibraryHash
+from ..inventory.thumbnails import library_preview, original_thumbnail
 from ..jobs import JobContext, JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal
 from ..media import MediaError
@@ -138,8 +134,7 @@ def _submit_search(jobs: JobRunner, database: StateDatabase) -> JobInfo:
             raise HTTPException(
                 status_code=400, detail="Escolha a pasta de entrada na tela Entrada."
             )
-        with database.session() as session:
-            compare_library = bool(config.digikam.database.strip()) and has_library_cache(session)
+        compare_library = library_compared(database, config)
 
         def work(context: JobContext) -> None:
             refresh_groups(
@@ -220,18 +215,24 @@ def keep_duplicates(request: ItemIdsRequest, jobs: Jobs, database: Database) -> 
         ) from error
 
 
-@router.post("/restore", response_model=JobInfo)
-def restore_duplicates(request: ItemIdsRequest, jobs: Jobs, database: Database) -> JobInfo:
-    """Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela acaba."""
+@router.post("/restore", status_code=204)
+def restore_duplicates(request: ItemIdsRequest, jobs: Jobs, database: Database) -> None:
+    """Apaga a decisão de manter e devolve a mídia ao grupo na mesma chamada, comparando só ela com
+    os hashes guardados."""
+    if jobs.current() is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="Espere a tarefa em andamento terminar para voltar a ser duplicata.",
+        )
     if not request.item_ids:
         raise HTTPException(status_code=400, detail="Escolha ao menos uma mídia mantida.")
     try:
-        forget_kept(database, request.item_ids)
+        paths = forget_kept(database, request.item_ids)
     except NothingKept as error:
         raise HTTPException(
             status_code=404, detail="A mídia já não está mantida: abra a lista de novo."
         ) from error
-    return _submit_search(jobs, database)
+    rejoin_returned(database, paths)
 
 
 @router.get("/kept")
@@ -242,54 +243,36 @@ def get_kept_duplicates(database: Database) -> KeptMediaList:
         return list_kept(session, config)
 
 
-@router.get("/members/{member_id}/thumbnail", response_class=FileResponse)
-def get_member_thumbnail(member_id: int, database: Database) -> FileResponse:
-    """A miniatura de uma mídia do grupo: o caminho vem do registro dela, não da requisição."""
+def _library_photo(database: StateDatabase, path: str) -> str:
+    """O caminho de uma foto que o cache da Biblioteca conhece: o da requisição só vale se for
+    igual a um dele."""
     with database.session() as session:
-        member = session.get(DuplicateMember, member_id)
-        found = None if member is None else (member.item_id, member.path, member.location)
-    if found is None:
-        raise HTTPException(status_code=404, detail="Não há mídia de grupo com este id.")
-    item_id, member_path, location = found
-    # A mídia da entrada, foto ou vídeo, tem a miniatura do inventário.
-    if location == INBOX and item_id is not None:
-        path = thumbnail_path(item_id)
-        if not path.is_file():
-            raise HTTPException(status_code=404, detail="Miniatura não encontrada.")
-        return FileResponse(path, media_type="image/webp")
-    if media_kind(member_path) != "photo":
+        known = session.scalar(select(LibraryHash.id).where(LibraryHash.path == path))
+    if known is None:
+        raise HTTPException(status_code=404, detail="A Biblioteca não tem mídia com este caminho.")
+    if media_kind(path) != "photo":
         raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+    return os.path.normpath(path)
+
+
+@router.get("/library/thumbnail", response_class=FileResponse)
+def get_library_thumbnail(path: str, database: Database) -> FileResponse:
+    """A miniatura de uma foto da Biblioteca, identificada pelo caminho dela."""
+    photo = _library_photo(database, path)
     try:
-        path = original_thumbnail(os.path.normpath(member_path))
+        target = original_thumbnail(photo)
     except (OSError, MediaError) as error:
         raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
-    return FileResponse(path, media_type="image/webp")
+    return FileResponse(target, media_type="image/webp")
 
 
-@router.get("/members/{member_id}/preview", response_class=FileResponse)
-def get_member_preview(member_id: int, database: Database) -> FileResponse:
-    """A imagem de até 1600 px de uma mídia do grupo, para a comparação: a foto, ou o quadro do
-    meio do vídeo da entrada, gerada na primeira vez e guardada. O caminho vem do registro do
-    membro, não da requisição, e o original só é lido."""
-    with database.session() as session:
-        member = session.get(DuplicateMember, member_id)
-        if member is None:
-            raise HTTPException(status_code=404, detail="Não há mídia de grupo com este id.")
-        member_path, item_id = member.path, member.item_id
-        item = None if item_id is None else session.get(InventoryItem, item_id)
-        duration_seconds = None if item is None else item.duration_seconds
+@router.get("/library/preview", response_class=FileResponse)
+def get_library_preview(path: str, database: Database) -> FileResponse:
+    """A imagem de até 1600 px de uma foto da Biblioteca, para a comparação; o original só é
+    lido."""
+    photo = _library_photo(database, path)
     try:
-        if item_id is None:
-            if media_kind(member_path) != "photo":
-                raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
-            target = library_preview(os.path.normpath(member_path))
-        else:
-            target = item_preview(
-                item_id,
-                member_path,
-                video=media_kind(member_path) == "video",
-                duration_seconds=duration_seconds,
-            )
+        target = library_preview(photo)
     except (OSError, MediaError) as error:
         raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
     return FileResponse(target, media_type="image/webp")

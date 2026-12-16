@@ -4,16 +4,17 @@ a sua referência. Nada é movido nem apagado: o resultado são só as marcas.""
 
 import hashlib
 import os
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, cast
 
 import numpy as np
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, Select, delete, func, select
+from sqlalchemy import ColumnElement, CursorResult, Select, delete, func, select
 from sqlalchemy.orm import Session
 
+from ..config import AppConfig, ConfigError, load_config
 from ..state import StateDatabase, utc_now
 from .dates import EMBEDDED_SOURCES
 from .models import (
@@ -145,6 +146,66 @@ def _link_by_content(nodes: Sequence[MediaRecord], components: _Components) -> N
         components.union(first_of_hash.setdefault(node.content_hash, index), index)
 
 
+class _PhotoIndex:
+    """Os pHashes das fotos como matrizes, montados uma vez para quantas consultas vierem."""
+
+    def __init__(self, nodes: Sequence[MediaRecord], inbox_count: int) -> None:
+        self._inbox_count = inbox_count
+        self._photos = [
+            index for index, node in enumerate(nodes) if node.kind == "photo" and node.phash
+        ]
+        self._photo_hashes = _hash_array([nodes[index] for index in self._photos])
+        self._photo_row = {index: row for row, index in enumerate(self._photos)}
+        self._inbox_rows = [row for row, index in enumerate(self._photos) if index < inbox_count]
+        self._inbox_hashes = self._photo_hashes[self._inbox_rows]
+
+    def sources(self, indexes: Iterable[int]) -> list[int]:
+        """Dos índices dados, os das fotos com pHash."""
+        return [index for index in indexes if index in self._photo_row]
+
+    def pairs(
+        self, sources: Sequence[int], limit: int, *, after_only: bool = False
+    ) -> Iterator[tuple[int, int]]:
+        """Os pares (origem, vizinha) de fotos com pHash até o `limit`. A foto da entrada tem como
+        vizinhas as fotos da entrada e da Biblioteca; a da Biblioteca, só as da entrada. Com
+        `after_only`, a vizinha tem índice maior que a origem, e o par entre duas fotos da entrada
+        sai uma vez só."""
+        inbox = [index for index in sources if index < self._inbox_count]
+        library = [index for index in sources if index >= self._inbox_count]
+        inbox_candidates = [self._photos[row] for row in self._inbox_rows]
+        for group, candidates, hashes in (
+            (inbox, self._photos, self._photo_hashes),
+            (library, inbox_candidates, self._inbox_hashes),
+        ):
+            if group and candidates:
+                yield from self._near(group, candidates, hashes, limit, after_only)
+
+    def _near(
+        self,
+        group: Sequence[int],
+        candidates: Sequence[int],
+        hashes: np.ndarray,
+        limit: int,
+        after_only: bool,
+    ) -> Iterator[tuple[int, int]]:
+        group_hashes = self._photo_hashes[[self._photo_row[index] for index in group]]
+        block = _row_block(len(candidates))
+        candidate_indexes = np.array(candidates)
+        for start in range(0, len(group), block):
+            chunk = group_hashes[start : start + block]
+            # O XOR deixa 1 nos bits que diferem; contá-los dá a distância de Hamming.
+            distances = np.bitwise_count(chunk[:, None] ^ hashes[None, :])
+            near = distances <= limit
+            if after_only:
+                source_indexes = np.array(group[start : start + len(chunk)])
+                near &= candidate_indexes[None, :] > source_indexes[:, None]
+            for row, column in np.argwhere(near):
+                source = group[start + int(row)]
+                neighbour = candidates[int(column)]
+                if source != neighbour:
+                    yield source, neighbour
+
+
 def _link_by_phash(
     nodes: Sequence[MediaRecord],
     inbox_count: int,
@@ -155,27 +216,61 @@ def _link_by_phash(
     """Cada foto da entrada se liga às fotos (da entrada e da Biblioteca) até o limite de pHash
     que a conferência das miniaturas aceita. Só a ligação entre componentes ainda separados
     precisa da conferência: o par dentro de um grupo já não muda o resultado."""
-    photos = [index for index, node in enumerate(nodes) if node.kind == "photo" and node.phash]
-    inbox_photos = [index for index in photos if index < inbox_count]
-    if not inbox_photos:
-        return
-    hashes = _hash_array([nodes[index] for index in photos])
-    inbox_hashes = hashes[: len(inbox_photos)]
-    block = _row_block(len(photos))
-    for start in range(0, len(inbox_photos), block):
-        chunk = inbox_hashes[start : start + block]
-        # O XOR deixa 1 nos bits que diferem; contá-los dá a distância de Hamming.
-        distances = np.bitwise_count(chunk[:, None] ^ hashes[None, :])
-        near = distances <= limit
-        # O par entre duas fotos da entrada entra uma vez só: o lado de índice maior.
-        near &= np.arange(len(photos))[None, :] > np.arange(start, start + len(chunk))[:, None]
-        for row, column in np.argwhere(near):
-            first_index = inbox_photos[start + int(row)]
-            second_index = photos[int(column)]
-            if components.find(first_index) != components.find(second_index) and confirm(
-                nodes[first_index], nodes[second_index]
-            ):
-                components.union(first_index, second_index)
+    photos = _PhotoIndex(nodes, inbox_count)
+    inbox_sources = photos.sources(range(inbox_count))
+    for first_index, second_index in photos.pairs(inbox_sources, limit, after_only=True):
+        if components.find(first_index) != components.find(second_index) and confirm(
+            nodes[first_index], nodes[second_index]
+        ):
+            components.union(first_index, second_index)
+
+
+def _link_from_seeds(
+    nodes: Sequence[MediaRecord],
+    inbox_count: int,
+    seeds: Collection[str],
+    limit: int,
+    confirm: Confirm,
+    components: _Components,
+) -> set[int]:
+    """Liga só os componentes das sementes (caminhos), pelos mesmos pares que `_link_by_phash`:
+    o resultado de cada componente é o da busca completa. Uma só busca em largura parte de todas
+    as sementes; o par entre dois componentes ainda separados passa pela conferência, e o par
+    recusado não é conferido de novo. Devolve os índices das mídias alcançadas."""
+    by_content: dict[int, list[int]] = {}
+    for index in range(len(nodes)):
+        by_content.setdefault(components.find(index), []).append(index)
+    content_of = {index: members for members in by_content.values() for index in members}
+    index_of = {node.path: index for index, node in enumerate(nodes)}
+    photos = _PhotoIndex(nodes, inbox_count)
+
+    region: set[int] = set()
+    frontier: list[int] = []
+    for seed in seeds:
+        start = index_of.get(seed)
+        if start is not None and start not in region:
+            region.update(content_of[start])
+            frontier.extend(content_of[start])
+
+    refused: set[tuple[int, int]] = set()
+    while frontier:
+        joined: list[int] = []
+        for source, neighbour in photos.pairs(photos.sources(frontier), limit):
+            if components.find(source) == components.find(neighbour):
+                continue
+            # A conferência recebe o par na ordem da busca completa: índice menor primeiro.
+            pair = (min(source, neighbour), max(source, neighbour))
+            if pair in refused:
+                continue
+            if not confirm(nodes[pair[0]], nodes[pair[1]]):
+                refused.add(pair)
+                continue
+            components.union(source, neighbour)
+            fresh = [index for index in content_of[neighbour] if index not in region]
+            region.update(fresh)
+            joined.extend(fresh)
+        frontier = joined
+    return region
 
 
 def _reference_order(record: MediaRecord) -> tuple[int, int, float, str]:
@@ -237,6 +332,34 @@ def assemble_group(
     return FoundGroup(key, (GroupMember(reference, REFERENCE, EXACT, 0), *found))
 
 
+def connected_media(
+    inbox: Sequence[MediaRecord],
+    library: Sequence[MediaRecord],
+    limit: int,
+    confirm: Confirm,
+    seeds: Collection[str] | None = None,
+) -> list[list[MediaRecord]]:
+    """Os componentes conexos (com 2 mídias ou mais) dos pares: conteúdo igual (exata) ou pHash
+    até o `limit` com a conferência de `confirm` (perceptual). Com `seeds` (caminhos), saem só os
+    componentes dessas mídias, idênticos aos da busca completa."""
+    inbox = sorted(inbox, key=lambda record: record.path)
+    library = sorted(library, key=lambda record: record.path)
+    nodes = [*inbox, *library]
+    components = _Components(len(nodes))
+    _link_by_content(nodes, components)
+    wanted: set[int] | None = None
+    if seeds is None:
+        _link_by_phash(nodes, len(inbox), limit, confirm, components)
+    else:
+        wanted = _link_from_seeds(nodes, len(inbox), seeds, limit, confirm, components)
+
+    by_root: dict[int, list[MediaRecord]] = {}
+    for index, node in enumerate(nodes):
+        if wanted is None or index in wanted:
+            by_root.setdefault(components.find(index), []).append(node)
+    return [members for members in by_root.values() if len(members) >= 2]
+
+
 def compute_groups(
     inbox: Sequence[MediaRecord],
     library: Sequence[MediaRecord],
@@ -246,32 +369,26 @@ def compute_groups(
     chosen: Mapping[str, str] | None = None,
     max_similarity: int = 100,
 ) -> list[FoundGroup]:
-    """Os grupos são os componentes conexos dos pares: conteúdo igual (exata) ou pHash até o
-    `limit` com a conferência de `confirm` (perceptual). O grupo só existe se tem ao menos uma
-    cópia da entrada que pode sair: a da Biblioteca e a mídia mantida (`kept`, os ids dos itens)
-    nunca saem. A referência é a da Biblioteca, quando há; senão a escolha da pessoa em `chosen`
-    (chave do grupo para o caminho), se vale, ou a primeira pelo critério de resolução, tamanho e
-    idade. Uma mídia mais semelhante à referência que `max_similarity` (em %) sai do grupo."""
-    chosen = chosen or {}
-    inbox = sorted(inbox, key=lambda record: record.path)
-    library = sorted(library, key=lambda record: record.path)
-    nodes = [*inbox, *library]
-    components = _Components(len(nodes))
-    _link_by_content(nodes, components)
-    _link_by_phash(nodes, len(inbox), limit, confirm, components)
-
-    by_root: dict[int, list[MediaRecord]] = {}
-    for index, node in enumerate(nodes):
-        by_root.setdefault(components.find(index), []).append(node)
-
-    groups: list[FoundGroup] = []
-    for members in by_root.values():
-        if (
-            len(members) >= 2
-            and (found := assemble_group(members, kept, chosen, max_similarity)) is not None
-        ):
-            groups.append(found)
+    """Os grupos de cópias dos componentes de `connected_media`. O grupo só existe se tem ao menos
+    uma cópia da entrada que pode sair: a da Biblioteca e a mídia mantida (`kept`, os ids dos
+    itens) nunca saem. A referência é a da Biblioteca, quando há; senão a escolha da pessoa em
+    `chosen` (chave do grupo para o caminho), se vale, ou a primeira pelo critério de resolução,
+    tamanho e idade. Uma mídia mais semelhante à referência que `max_similarity` (em %) sai do
+    grupo."""
+    groups = _assemble_all(
+        connected_media(inbox, library, limit, confirm), kept, chosen or {}, max_similarity
+    )
     return sorted(groups, key=lambda group: group.members[0].record.path)
+
+
+def _assemble_all(
+    components: Sequence[Sequence[MediaRecord]],
+    kept: frozenset[int],
+    chosen: Mapping[str, str],
+    max_similarity: int,
+) -> list[FoundGroup]:
+    found = (assemble_group(members, kept, chosen, max_similarity) for members in components)
+    return [group for group in found if group is not None]
 
 
 def _inbox_records(
@@ -436,6 +553,104 @@ def refresh_groups(
             _add_group(session, found)
         session.add(DuplicateRound(library_compared=compare_library, finished_at=utc_now()))
         session.commit()
+
+
+def rejoin_groups(
+    database: StateDatabase,
+    inbox: str,
+    paths: Collection[str],
+    limit: int,
+    *,
+    compare_library: bool,
+    max_similarity: int = 100,
+    comparer: ThumbnailComparer | None = None,
+) -> None:
+    """Devolve aos grupos as mídias de `paths` (que deixaram de ser mantidas ou voltaram à entrada),
+    comparando só o componente delas com os hashes e as miniaturas do cache. O grupo que sai é o
+    mesmo que `refresh_groups` marcaria, com a mesma referência escolhida; sem busca anterior,
+    nada é marcado."""
+    comparer = comparer or ThumbnailComparer()
+    with database.session() as session:
+        if session.scalars(select(DuplicateRound)).first() is None:
+            return
+        inbox_records = _inbox_records(session, inbox)
+        present = {record.path for record in inbox_records}
+        seeds = [path for path in paths if path in present]
+        if not seeds:
+            return
+        library_records = _library_records(session, None) if compare_library else []
+        chosen = {
+            key: path
+            for key, path in session.execute(
+                select(DuplicateReference.group_key, DuplicateReference.path)
+            )
+        }
+        components = connected_media(
+            inbox_records,
+            library_records,
+            limit,
+            lambda first, second: comparer.confirms(first.thumbnail, second.thumbnail),
+            seeds,
+        )
+        found = _assemble_all(components, _kept_item_ids(session), chosen, max_similarity)
+
+        # O grupo antigo que toca o componente é substituído por inteiro.
+        paths = [record.path for part in components for record in part]
+        old = session.execute(
+            select(DuplicateGroup.id, DuplicateGroup.key).where(
+                DuplicateGroup.id.in_(
+                    select(DuplicateMember.group_id).where(DuplicateMember.path.in_(paths))
+                )
+            )
+        ).all()
+        old_ids = [group_id for group_id, _ in old]
+        session.execute(delete(DuplicateMember).where(DuplicateMember.group_id.in_(old_ids)))
+        session.execute(delete(DuplicateGroup).where(DuplicateGroup.id.in_(old_ids)))
+        new_keys = {group.key for group in found}
+        gone = [key for _, key in old if key not in new_keys]
+        session.execute(delete(DuplicateReference).where(DuplicateReference.group_key.in_(gone)))
+        for group in found:
+            _add_group(session, group)
+        session.commit()
+
+
+def forget_kept_at(database: StateDatabase, path: str) -> bool:
+    """Apaga a decisão de manter a mídia em `path`; diz se havia decisão."""
+    with database.session() as session:
+        item_id = session.scalar(select(InventoryItem.id).where(InventoryItem.path == path))
+        if item_id is None:
+            return False
+        result = session.execute(delete(KeptDuplicate).where(KeptDuplicate.item_id == item_id))
+        session.commit()
+        return bool(cast(CursorResult[Any], result).rowcount)
+
+
+def rejoin_returned(database: StateDatabase, paths: Collection[str]) -> None:
+    """Devolve aos grupos as mídias que voltaram à entrada ou deixaram de ser mantidas, com a
+    configuração e os hashes de agora. Sem pasta de entrada ou configuração legível, não há grupo
+    a refazer."""
+    try:
+        config = load_config()
+    except ConfigError:
+        return
+    inbox = config.paths.inbox.strip()
+    if not inbox:
+        return
+    rejoin_groups(
+        database,
+        inbox,
+        paths,
+        config.duplicates.phash_limit,
+        compare_library=library_compared(database, config),
+        max_similarity=config.duplicates.max_similarity,
+    )
+
+
+def library_compared(database: StateDatabase, config: AppConfig) -> bool:
+    """A busca compara com a Biblioteca quando o banco do digiKam está configurado e o cache dela
+    tem hashes."""
+    with database.session() as session:
+        return bool(config.digikam.database.strip()) and has_library_cache(session)
 
 
 def _add_group(session: Session, found: FoundGroup) -> None:

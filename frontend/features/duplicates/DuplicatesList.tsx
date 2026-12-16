@@ -26,11 +26,14 @@ import { SCALE } from './similarityScale'
 type DuplicatesListProps = {
   preview: DuplicateMovePreview
   onMove: (itemIds: number[], onDone: () => void) => void
+  // A execução pedida ainda está sendo enviada ou rodando.
   moving: boolean
+  // Uma tarefa em andamento trava as ações que mudam os grupos.
+  locked: boolean
 }
 
-// A cópia que a pessoa abriu na comparação: o grupo e o registro dela nele.
-type Comparing = { groupKey: string; memberId: number }
+// A cópia que a pessoa abriu na comparação: o grupo e o caminho dela, que a identifica em qualquer busca.
+type Comparing = { groupKey: string; memberPath: string }
 
 // O corte de partida marca só as idênticas.
 const IDENTICAL_CUT = 100
@@ -39,8 +42,8 @@ const IDENTICAL_CUT = 100
 // grupos de páginas ainda não carregadas: o corte marca toda cópia com semelhança a partir dele
 // (ou nenhuma, depois de "Desmarcar tudo"), e cada cópia que a pessoa liga ou desliga entra como
 // exceção.
-export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps) {
-  const groups = useDuplicateGroups(true)
+export function DuplicatesList({ preview, onMove, moving, locked }: DuplicatesListProps) {
+  const groups = useDuplicateGroups(true, locked)
   const changeReference = useChangeReference()
   const keepDuplicates = useKeepDuplicates()
   const restoreDuplicates = useRestoreDuplicates()
@@ -97,7 +100,7 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
                 restoreDuplicates.mutateAsync({ item_ids: itemIds }).then(
                   () =>
                     toast(
-                      'Busca de duplicatas na fila: a cópia volta ao grupo quando ela terminar.',
+                      `${formatCount(itemIds.length, 'cópia voltou', 'cópias voltaram')} ao grupo.`,
                     ),
                   (error: Error) => toast.error(error.message),
                 ),
@@ -117,12 +120,12 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
   const comparable = (openGroup?.members ?? []).filter(
     (member) => member.role === 'copy' && member.match === 'similar',
   )
-  const openIndex = comparable.findIndex((member) => member.member_id === comparing?.memberId)
+  const openIndex = comparable.findIndex((member) => member.path === comparing?.memberPath)
   const openCopy = comparable[openIndex] ?? null
   const openReference = openGroup?.members.find((member) => member.role === 'reference')
   const stepCompare = (step: number) => {
     const next = comparable[openIndex + step]
-    if (openGroup && next) setComparing({ groupKey: openGroup.key, memberId: next.member_id })
+    if (openGroup && next) setComparing({ groupKey: openGroup.key, memberPath: next.path })
   }
 
   return (
@@ -166,14 +169,14 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
           <Button
             variant="outline"
             size="sm"
-            disabled={selectedIds.length === 0 || keepDuplicates.isPending}
+            disabled={selectedIds.length === 0 || keepDuplicates.isPending || locked}
             onClick={() => keep(selectedIds)}
           >
             Manter as marcadas ({formatNumber(selectedIds.length)})
           </Button>
           <Button
             size="sm"
-            disabled={selectedIds.length === 0 || moving}
+            disabled={selectedIds.length === 0 || moving || locked}
             onClick={() => onMove(selectedIds, reset)}
           >
             {moving && <Spinner />}
@@ -225,9 +228,10 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
               group={group}
               isSelected={isSelected}
               onSelectedChange={select}
-              onCompare={(memberId) => setComparing({ groupKey: group.key, memberId })}
+              onCompare={(memberPath) => setComparing({ groupKey: group.key, memberPath })}
               onMakeReference={(key, itemId) => changeReference.mutate({ key, item_id: itemId })}
               onKeep={(itemId) => keep([itemId])}
+              locked={locked}
             />
           </li>
         ))}
@@ -273,7 +277,7 @@ export function DuplicatesList({ preview, onMove, moving }: DuplicatesListProps)
           onRemove={() => {
             if (openCopy?.item_id != null) onMove([openCopy.item_id], () => setComparing(null))
           }}
-          removing={moving}
+          locked={locked}
           onClose={() => setComparing(null)}
         />
       )}

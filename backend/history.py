@@ -10,6 +10,8 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .api import get_database, get_jobs, preview_changed_response
+from .inventory.duplicates import forget_kept_at, rejoin_returned
+from .inventory.models import InventoryItem, KeptDuplicate
 from .inventory.service import mark_present
 from .jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from .journal import (
@@ -33,6 +35,9 @@ from .journal import (
 )
 from .review.service import sync_index_at
 from .state import StateDatabase
+
+# Quantas mídias entram numa consulta só (o SQLite limita as variáveis de uma consulta).
+KEPT_LOOKUP_BATCH = 500
 
 router = APIRouter(prefix="/api/history", generate_unique_id_function=lambda route: route.name)
 
@@ -113,6 +118,21 @@ class UndoRequest(BaseModel):
     fingerprint: str
 
 
+def _keep_still_held(session: Session, operations: list[JournalOperation]) -> bool:
+    """Alguma das mídias que a execução de manter decidiu manter continua mantida."""
+    paths = [operation.source for operation in operations if operation.role == "keep"]
+    for start in range(0, len(paths), KEPT_LOOKUP_BATCH):
+        held = session.scalar(
+            select(KeptDuplicate.item_id)
+            .join(InventoryItem, InventoryItem.id == KeptDuplicate.item_id)
+            .where(InventoryItem.path.in_(paths[start : start + KEPT_LOOKUP_BATCH]))
+            .limit(1)
+        )
+        if held is not None:
+            return True
+    return False
+
+
 def _run_info(session: Session, run: JournalRun) -> JournalRunInfo:
     counts = {
         status: count
@@ -131,12 +151,17 @@ def _run_info(session: Session, run: JournalRun) -> JournalRunInfo:
         is not None
     )
     emptied_at = trash_emptied_at(session, run.id)
+    undoable = undoable_operations(session, run.id)
+    # A execução de manter só se desfaz enquanto alguma cópia dela continua mantida.
+    has_work = (
+        _keep_still_held(session, undoable) if run.kind == "keep_duplicates" else bool(undoable)
+    )
     can_undo = (
         run.kind not in ("undo", "restore", "empty_trash")
         and run.status != "running"
         and not undone
         and emptied_at is None
-        and bool(undoable_operations(session, run.id))
+        and has_work
     )
     return JournalRunInfo(
         id=run.id,
@@ -263,7 +288,12 @@ def undo_run(
             total=len(steps),
             subject_id=undo_run_id,
             work=make_undo_work(
-                database, undo_run_id, steps, lambda path: back_in_entry(database, path)
+                database,
+                undo_run_id,
+                steps,
+                lambda path: back_in_entry(database, path),
+                lambda path: forget_kept_at(database, path),
+                lambda paths: rejoin_returned(database, paths),
             ),
         )
 

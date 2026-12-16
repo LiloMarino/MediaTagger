@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from '@/shared/api/client'
+import { invalidateAfter } from '@/shared/api/invalidation'
 import type { JobInfo } from '@/shared/api/jobs'
 import type { components } from '@/shared/api/schema'
 
@@ -20,21 +21,25 @@ const PREVIEW_KEY = ['duplicates', 'preview']
 const GROUPS_KEY = ['duplicates', 'groups']
 const KEPT_KEY = ['duplicates', 'kept']
 const GROUPS_PAGE_SIZE = 10
+const LIVE_INTERVAL_MS = 1000
 
 // A prévia é uma consulta que muda de valor só quando a execução a invalida: o foco da janela não
-// a refaz debaixo da seleção da pessoa.
-export function useDuplicatesPreview(enabled: boolean) {
+// a refaz debaixo da seleção da pessoa. Com uma execução rodando (`live`), ela é lida a cada segundo
+// e as cópias que saíram deixam a prévia.
+export function useDuplicatesPreview(enabled: boolean, live = false) {
   return useQuery({
     queryKey: PREVIEW_KEY,
     queryFn: () => apiFetch<DuplicateMovePreview>('/duplicates/preview', { method: 'POST' }),
     enabled,
+    refetchInterval: live ? LIVE_INTERVAL_MS : false,
     refetchOnWindowFocus: false,
     retry: false,
   })
 }
 
-// Os grupos vêm por página: a próxima só é pedida quando a pessoa pede.
-export function useDuplicateGroups(enabled: boolean) {
+// Os grupos vêm por página: a próxima só é pedida quando a pessoa pede. Com uma execução rodando
+// (`live`), as páginas carregadas são lidas a cada segundo e a cópia que saiu some da lista.
+export function useDuplicateGroups(enabled: boolean, live = false) {
   return useInfiniteQuery({
     queryKey: GROUPS_KEY,
     queryFn: ({ pageParam }) =>
@@ -47,26 +52,20 @@ export function useDuplicateGroups(enabled: boolean) {
       return loaded < last.total ? loaded : undefined
     },
     enabled,
+    refetchInterval: live ? LIVE_INTERVAL_MS : false,
     refetchOnWindowFocus: false,
   })
 }
 
 // As mídias que a pessoa decidiu manter, fora de qualquer grupo.
-export function useKeptMedia(enabled: boolean) {
+export function useKeptMedia(enabled: boolean, live = false) {
   return useQuery({
     queryKey: KEPT_KEY,
     queryFn: () => apiFetch<KeptMediaList>('/duplicates/kept'),
     enabled,
+    refetchInterval: live ? LIVE_INTERVAL_MS : false,
     refetchOnWindowFocus: false,
   })
-}
-
-function invalidateDuplicates(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all(
-    ['duplicates', 'inventory', 'jobs', 'history'].map((key) =>
-      queryClient.invalidateQueries({ queryKey: [key] }),
-    ),
-  )
 }
 
 // Refaz só a comparação, com a tolerância de agora e os hashes que já estão no cache.
@@ -74,7 +73,7 @@ export function useSearchDuplicates() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => apiFetch<JobInfo>('/duplicates/search', { method: 'POST' }),
-    onSuccess: () => invalidateDuplicates(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'duplicateGroups'),
   })
 }
 
@@ -86,7 +85,7 @@ export function useChangeReference() {
         method: 'POST',
         body: JSON.stringify(request),
       }),
-    onSuccess: () => invalidateDuplicates(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'duplicateGroups'),
   })
 }
 
@@ -96,17 +95,17 @@ export function useKeepDuplicates() {
   return useMutation({
     mutationFn: (request: ItemIdsRequest) =>
       apiFetch<void>('/duplicates/keep', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () => invalidateDuplicates(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'duplicateGroups'),
   })
 }
 
-// Apaga a decisão de manter e põe a busca na fila: a mídia volta ao grupo quando ela termina.
+// Apaga a decisão de manter e devolve a mídia ao grupo na mesma resposta.
 export function useRestoreDuplicates() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (request: ItemIdsRequest) =>
-      apiFetch<JobInfo>('/duplicates/restore', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () => invalidateDuplicates(queryClient),
+      apiFetch<void>('/duplicates/restore', { method: 'POST', body: JSON.stringify(request) }),
+    onSuccess: () => invalidateAfter(queryClient, 'duplicateGroups'),
   })
 }
 
@@ -122,7 +121,7 @@ export function useMoveDuplicates() {
   return useMutation({
     mutationFn: (request: MoveDuplicatesRequest) =>
       apiFetch<JobInfo>('/duplicates/move', { method: 'POST', body: JSON.stringify(request) }),
-    onSuccess: () => invalidateDuplicates(queryClient),
+    onSuccess: () => invalidateAfter(queryClient, 'moveFiles'),
     onError: (error) => {
       const preview = changedPreview(error)
       if (preview) queryClient.setQueryData(PREVIEW_KEY, preview)

@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { useEffect } from 'react'
 
 import { apiFetch } from './client'
+import { isRefreshable } from './invalidation'
 import type { components } from './schema'
 
 export type JobInfo = components['schemas']['JobInfo']
@@ -39,16 +40,21 @@ export function useUnstartedJob(kinds: JobInfo['kind'][]) {
   })
 }
 
-// Quando a tarefa que roda muda (uma terminou, outra começou), os dados das etapas são lidos de
-// novo: listas, contagens e cards refletem o que a tarefa gravou.
+// Quando a tarefa que roda muda ou uma tarefa termina, os dados das etapas são lidos de novo:
+// listas, contagens e cards refletem o que a tarefa gravou. A última tarefa terminada entra na
+// dependência porque uma tarefa curta começa e acaba entre duas leituras, e então nunca aparece
+// como a que roda.
 export function useRefreshOnJobChange() {
   const queryClient = useQueryClient()
-  const { data: running } = useCurrentJob()
-  const queueId = running?.queue_id ?? null
+  const { data: overview } = useJobs()
+  const runningId = overview?.running?.queue_id ?? null
+  const finishedId = overview?.recent[0]?.queue_id ?? null
 
   useEffect(() => {
-    void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'jobs' })
-  }, [queryClient, queueId])
+    void queryClient.invalidateQueries({
+      predicate: (query) => query.queryKey[0] !== 'jobs' && isRefreshable(query),
+    })
+  }, [queryClient, runningId, finishedId])
 }
 
 export function useStopJob() {

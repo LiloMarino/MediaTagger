@@ -23,10 +23,14 @@ from backend.inventory.models import (
 from helpers import ORIGIN, encode, make_video, scene
 from test_duplicates import run_entry, state
 from test_move_duplicates import (
+    RUNS,
     Env,
     hold_executor,
     move_all,
     photo,
+    runs,
+    undo,
+    undo_preview,
     wait,
 )
 
@@ -374,9 +378,8 @@ def test_returning_to_be_a_duplicate_forgets_the_decision_and_the_search_brings_
 
     response = restore(client, [b_id])
 
-    assert response.status_code == 200
-    assert response.json()["kind"] == "find_duplicates"
-    wait(client)
+    assert response.status_code == 204
+    assert client.get("/api/jobs/current").json() is None
     assert kept_names(client) == []
     with state(client).session() as session:
         assert session.query(KeptDuplicate).count() == 0
@@ -385,20 +388,17 @@ def test_returning_to_be_a_duplicate_forgets_the_decision_and_the_search_brings_
     assert group["members"][1]["role"] == "copy"
 
 
-def test_returning_while_another_job_runs_queues_the_search_and_keeping_is_refused(
-    make_client, env: Env
-) -> None:
+def test_keeping_and_returning_are_refused_while_a_job_runs(make_client, env: Env) -> None:
     client, b_id = two_identical(make_client, env)
     keep(client, [b_id])
     release = hold_executor(client)
 
     assert keep(client, [b_id]).status_code == 409
-    response = restore(client, [b_id])
-
-    assert (response.json()["status"], response.json()["kind"]) == ("queued", "find_duplicates")
+    assert restore(client, [b_id]).status_code == 409
     assert groups(client)["total"] == 0
     release.set()
     wait(client)
+    assert restore(client, [b_id]).status_code == 204
     assert groups(client)["total"] == 1
 
 
@@ -482,6 +482,228 @@ def test_a_video_member_shows_its_duration_and_serves_its_thumbnail(
 
     for member in group["members"]:
         assert member["duration_seconds"] == pytest.approx(2, abs=0.2)
-        response = client.get(f"/api/duplicates/members/{member['member_id']}/thumbnail")
+        response = client.get(f"/api/inventory/items/{member['item_id']}/thumbnail")
         assert response.status_code == 200
         assert response.headers["content-type"] == "image/webp"
+
+
+# --- a miniatura nomeia a mídia, não o registro do grupo --------------------------------------
+
+
+def test_the_thumbnail_url_names_the_media_and_serves_the_same_image_after_a_new_search(
+    make_client, env: Env
+) -> None:
+    base = scene(8)
+    env.put("a.jpg", encode(base, quality=95))
+    env.put("b.jpg", encode(base.resize((800, 600)), quality=60))
+    client = make_client()
+    run_entry(client)
+
+    def thumbnails() -> dict[str, tuple[int, bytes]]:
+        [group] = groups(client)["groups"]
+        found = {}
+        for member in group["members"]:
+            assert "member_id" not in member
+            response = client.get(f"/api/inventory/items/{member['item_id']}/thumbnail")
+            assert response.status_code == 200
+            found[os.path.basename(member["path"])] = (member["item_id"], response.content)
+        return found
+
+    before = thumbnails()
+    search(client)
+
+    assert thumbnails() == before
+    assert before["a.jpg"][1] != before["b.jpg"][1]
+
+
+# --- voltar a ser duplicata na mesma chamada --------------------------------------------------
+
+
+def group_snapshot(client: TestClient) -> list[tuple]:
+    """Cada grupo com o papel, o tipo e a semelhança de cada mídia."""
+    return [
+        (
+            group["key"],
+            [
+                (m["path"], m["role"], m["match"], m["similarity"], m["item_id"])
+                for m in group["members"]
+            ],
+        )
+        for group in groups(client)["groups"]
+    ]
+
+
+def test_returning_a_kept_copy_brings_the_group_back_without_a_job_or_a_search(
+    make_client, env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, b_id = two_identical(make_client, env)
+    keep(client, [b_id])
+    assert groups(client)["total"] == 0
+    opened: list[str] = []
+    real_open = Image.open
+
+    def spy(fp, *args, **kwargs):
+        opened.append(os.fspath(fp) if isinstance(fp, str | Path) else "<stream>")
+        return real_open(fp, *args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", spy)
+    jobs_before = client.get("/api/jobs").json()
+
+    assert restore(client, [b_id]).status_code == 204
+
+    assert client.get("/api/jobs").json() == jobs_before
+    [group] = groups(client)["groups"]
+    assert names(group) == ["a.jpg", "b.jpg"]
+    assert client.get("/api/inventory/summary").json()["duplicates"]["copies"] == 1
+    assert not [path for path in opened if path.startswith(str(env.inbox))]
+
+
+def test_a_returned_copy_gives_the_same_groups_as_a_new_search(make_client, env: Env) -> None:
+    base = scene(8)
+    env.put("a.jpg", encode(base, quality=95))
+    env.put("b.jpg", encode(base, quality=95))
+    env.put("c.jpg", encode(base.resize((800, 600)), quality=60))
+    env.put("d.jpg", encode(base, quality=95))
+    env.put("outra.jpg", photo(2))
+    client = make_client()
+    run_entry(client)
+    [group] = groups(client)["groups"]
+    chosen = next(m for m in group["members"] if m["path"].endswith("c.jpg"))
+    client.post(
+        f"{GROUPS}/{group['key']}/reference", json={"item_id": chosen["item_id"]}, headers=ORIGIN
+    )
+    keep(client, [item_id_of(client, "b.jpg"), item_id_of(client, "d.jpg")])
+
+    assert restore(client, [item_id_of(client, "b.jpg")]).status_code == 204
+    after_restore = group_snapshot(client)
+    assert restore(client, [item_id_of(client, "d.jpg")]).status_code == 204
+    after_both = group_snapshot(client)
+    search(client)
+
+    assert group_snapshot(client) == after_both
+    assert after_restore != after_both
+    assert after_both[0][1][0][0].endswith("c.jpg")
+    with state(client).session() as session:
+        assert session.query(DuplicateReference).count() == 1
+
+
+def test_a_returned_copy_joins_the_library_group_like_a_new_search(make_client, env: Env) -> None:
+    content = photo(1)
+    env.configure()
+    env.add_to_library("original.jpg", content)
+    env.put("a.jpg", content)
+    env.put("b.jpg", content)
+    client = make_client()
+    run_entry(client)
+    keep(client, [item_id_of(client, "b.jpg")])
+
+    restore(client, [item_id_of(client, "b.jpg")])
+    snapshot = group_snapshot(client)
+    search(client)
+
+    assert group_snapshot(client) == snapshot
+    assert snapshot[0][1][0][0].endswith("original.jpg")
+
+
+def test_a_returned_copy_respects_the_max_similarity_of_the_search(make_client, env: Env) -> None:
+    base = scene(8)
+    env.put("a.jpg", encode(base, quality=95))
+    env.put("b.jpg", encode(base, quality=95))
+    env.put("c.jpg", encode(base.resize((800, 600)), quality=60))
+    client = make_client()
+    run_entry(client)
+    b_id = item_id_of(client, "b.jpg")
+    keep(client, [b_id])
+    env.configure(digikam=False, max_similarity=99)
+
+    restore(client, [b_id])
+    snapshot = group_snapshot(client)
+    search(client)
+
+    assert group_snapshot(client) == snapshot
+    [(_, members)] = snapshot
+    assert [os.path.basename(path) for path, *_ in members] == ["a.jpg", "c.jpg"]
+
+
+# --- desfazer o mover cópias devolve as cópias aos grupos -------------------------------------
+
+
+def test_undoing_a_duplicate_move_brings_the_copies_back_to_the_groups(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+    expected = group_snapshot(client)
+    job = move_all(client)
+    assert groups(client)["total"] == 0
+
+    undo(client, job["subject_id"])
+
+    assert group_snapshot(client) == expected
+
+
+# --- manter as cópias entra no Histórico ------------------------------------------------------
+
+
+def test_keeping_copies_is_one_run_in_the_history_and_its_undo_returns_the_whole_batch(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+    before = group_snapshot(client)
+    ids = [item_id_of(client, "b.jpg"), item_id_of(client, "c.jpg")]
+    keep(client, ids)
+
+    [run] = runs(client)
+    assert (run["kind"], run["status"], run["done"], run["can_undo"]) == (
+        "keep_duplicates",
+        "done",
+        2,
+        True,
+    )
+    steps = undo_preview(client, run["id"])["steps"]
+    assert {(step["role"], step["action"]) for step in steps} == {("keep", "unkeep")}
+    assert groups(client)["total"] == 0
+
+    undo(client, run["id"])
+
+    assert group_snapshot(client) == before
+    assert kept_names(client) == []
+    undone, original = runs(client)
+    assert (undone["kind"], undone["status"], undone["undoes_run_id"]) == (
+        "undo",
+        "done",
+        run["id"],
+    )
+    assert original["undone"] is True and original["can_undo"] is False
+    assert client.get(f"{RUNS}/{run['id']}/report").status_code == 200
+
+
+def test_a_keep_run_offers_undo_only_while_some_copy_of_it_is_still_kept(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "b.jpg", "c.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+    b_id, c_id = item_id_of(client, "b.jpg"), item_id_of(client, "c.jpg")
+    keep(client, [b_id, c_id])
+    [run] = runs(client)
+    assert run["can_undo"] is True
+
+    restore(client, [b_id])
+    [run] = runs(client)
+    assert run["can_undo"] is True
+
+    restore(client, [c_id])
+    [run] = runs(client)
+    assert run["can_undo"] is False
+    assert run["undone"] is False
+    assert groups(client)["total"] == 1

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from ..api import get_database, get_jobs, preview_changed_response
 from ..history import UndoStepInfo, undo_step_info
+from ..inventory.duplicates import rejoin_returned
 from ..inventory.service import mark_present
 from ..inventory.thumbnails import original_thumbnail
 from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
@@ -143,7 +144,13 @@ def restore(request: RestoreRequest, jobs: Jobs, database: Database) -> JobInfo 
         return Prepared(
             total=len(steps),
             subject_id=run_id,
-            work=make_undo_work(database, run_id, steps, lambda path: back_to_flow(database, path)),
+            work=make_undo_work(
+                database,
+                run_id,
+                steps,
+                lambda path: back_to_flow(database, path),
+                on_finished=lambda paths: rejoin_returned(database, paths),
+            ),
         )
 
     try:

@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableRow } from '@/shared/components/ui/ta
 import { formatDateTimeShort, formatNumber, formatSize } from '@/shared/lib/format'
 
 import type { GroupMember } from './api'
+import { previewUrl } from './mediaUrls'
 
 type CompareDialogProps = {
   reference: GroupMember
@@ -26,11 +27,10 @@ type CompareDialogProps = {
   onStep: (step: number) => void
   onKeep: () => void
   onRemove: () => void
-  removing: boolean
+  // Uma tarefa em andamento trava as duas decisões.
+  locked: boolean
   onClose: () => void
 }
-
-const PREVIEW_URL = (member: GroupMember) => `/api/duplicates/members/${member.member_id}/preview`
 
 // Na entrada, a pasta a partir dela; na Biblioteca, a pasta inteira.
 function folderOf(member: GroupMember) {
@@ -61,7 +61,7 @@ export function CompareDialog({
   onStep,
   onKeep,
   onRemove,
-  removing,
+  locked,
   onClose,
 }: CompareDialogProps) {
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -95,9 +95,9 @@ export function CompareDialog({
             {/* Prévias */}
             <div className="grid gap-4 sm:grid-cols-2">
               {[reference, copy].map((member) => (
-                <div key={member.member_id} className="flex min-w-0 flex-col gap-2">
+                <div key={member.path} className="flex min-w-0 flex-col gap-2">
                   <PreviewImage
-                    src={PREVIEW_URL(member)}
+                    src={previewUrl(member)}
                     alt={member.relative_path}
                     size="compact"
                   />
@@ -149,10 +149,10 @@ export function CompareDialog({
                 <span className="sr-only">Próxima cópia</span>
               </Button>
               <span className="ml-auto flex flex-wrap items-center gap-2">
-                <Button variant="outline" onClick={onKeep}>
+                <Button variant="outline" disabled={locked} onClick={onKeep}>
                   Manter as duas
                 </Button>
-                <Button disabled={removing} onClick={onRemove}>
+                <Button disabled={locked} onClick={onRemove}>
                   <Trash2Icon data-icon="inline-start" />
                   Tirar a cópia
                 </Button>

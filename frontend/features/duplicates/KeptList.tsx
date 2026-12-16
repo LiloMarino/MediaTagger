@@ -5,10 +5,17 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 
 import { useKeptMedia, useRestoreDuplicates } from './api'
 
-// As mídias que a pessoa decidiu manter. "Voltar a ser duplicata" apaga a decisão e põe a busca
-// na fila: a mídia volta ao grupo quando ela termina.
-export function KeptList() {
-  const kept = useKeptMedia(true)
+// As mídias que a pessoa decidiu manter. "Voltar a ser duplicata" apaga a decisão e devolve a
+// mídia ao grupo na hora.
+type KeptListProps = {
+  // Uma tarefa em andamento trava o "Voltar a ser duplicata".
+  locked: boolean
+  // A execução rodando faz a lista ser lida a cada segundo.
+  live: boolean
+}
+
+export function KeptList({ locked, live }: KeptListProps) {
+  const kept = useKeptMedia(true, live)
   const restore = useRestoreDuplicates()
 
   if (kept.isPending) return <Skeleton className="h-32 w-full" />
@@ -44,7 +51,7 @@ export function KeptList() {
               <Button
                 variant="outline"
                 size="xs"
-                disabled={restore.isPending}
+                disabled={restore.isPending || locked}
                 onClick={() => restore.mutate({ item_ids: [item.item_id] })}
               >
                 Voltar a ser duplicata

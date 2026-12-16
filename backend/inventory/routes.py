@@ -9,6 +9,8 @@ from sqlalchemy import select
 
 from ..api import get_database, get_jobs, load_config_or_400
 from ..jobs import JobInfo, JobRunner, Prepared
+from ..media import MediaError
+from ..mediafiles import media_kind
 from ..state import StateDatabase
 from .models import InventoryItem
 from .service import (
@@ -20,7 +22,7 @@ from .service import (
     plan_inventory,
     summarize,
 )
-from .thumbnails import thumbnail_path
+from .thumbnails import item_preview, thumbnail_path
 
 router = APIRouter(prefix="/api/inventory", generate_unique_id_function=lambda route: route.name)
 
@@ -85,3 +87,26 @@ def get_inventory_thumbnail(item_id: int) -> FileResponse:
     if not path.is_file():
         raise HTTPException(status_code=404, detail="Miniatura não encontrada.")
     return FileResponse(path, media_type="image/webp")
+
+
+@router.get("/items/{item_id}/preview", response_class=FileResponse)
+def get_inventory_preview(item_id: int, database: Database) -> FileResponse:
+    """A imagem de até 1600 px de uma mídia da entrada, para a comparação: a foto, ou o quadro do
+    meio do vídeo, gerada na primeira vez e guardada. O caminho vem do registro do item, não da
+    requisição, e o original só é lido."""
+    with database.session() as session:
+        found = session.execute(
+            select(InventoryItem.path, InventoryItem.duration_seconds).where(
+                InventoryItem.id == item_id, InventoryItem.missing.is_(False)
+            )
+        ).first()
+    if found is None:
+        raise HTTPException(status_code=404, detail="Não há mídia na entrada com este id.")
+    path, duration_seconds = found
+    try:
+        target = item_preview(
+            item_id, path, video=media_kind(path) == "video", duration_seconds=duration_seconds
+        )
+    except (OSError, MediaError) as error:
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
+    return FileResponse(target, media_type="image/webp")

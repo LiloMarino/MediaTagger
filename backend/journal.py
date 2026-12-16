@@ -21,14 +21,18 @@ from .jobs import JobContext, Work
 from .moves import COLLISION_REASONS, PART_SUFFIX, MoveResult, collision_of, move_file, sha256_of
 from .state import Base, StateDatabase, UtcDateTime, utc_now
 
-# `restore` devolve mídias da lixeira ao lugar de origem; `empty_trash` apaga o que está nela.
-RunKind = Literal["move_duplicates", "cleanup", "apply", "undo", "restore", "empty_trash"]
+# `restore` devolve mídias da lixeira ao lugar de origem; `empty_trash` apaga o que está nela;
+# `keep_duplicates` é a decisão de manter cópias, que não move arquivo.
+RunKind = Literal[
+    "move_duplicates", "keep_duplicates", "cleanup", "apply", "undo", "restore", "empty_trash"
+]
 RunStatus = Literal["running", "done", "stopped", "failed", "interrupted"]
 OperationStatus = Literal["pending", "done", "skipped", "failed"]
 # `sidecar_write` é a gravação de tags num sidecar: a origem e o destino são o próprio sidecar.
 # `purge` é o apagamento de um arquivo da lixeira: a origem e o destino são o próprio arquivo, e
-# `reverts_id` aponta a operação que o levou para lá.
-OperationRole = Literal["media", "sidecar", "sidecar_write", "purge"]
+# `reverts_id` aponta a operação que o levou para lá. `keep` é a decisão de manter a cópia no
+# caminho `source` (igual a `destination`): só o banco muda, e o arquivo fica onde está.
+OperationRole = Literal["media", "sidecar", "sidecar_write", "purge", "keep"]
 # O que o desfazer faz com uma operação, conforme o que o disco mostra agora.
 UndoAction = Literal[
     "restore",
@@ -40,6 +44,7 @@ UndoAction = Literal[
     "remove_sidecar",
     "sidecar_changed",
     "backup_missing",
+    "unkeep",
 ]
 
 SIDECAR_SUFFIX = ".xmp"
@@ -54,6 +59,7 @@ UNDO_MESSAGES: dict[UndoAction, str] = {
     "remove_sidecar": "O sidecar nasceu na gravação: ele é removido.",
     "sidecar_changed": "O sidecar mudou depois da gravação: nada é tocado.",
     "backup_missing": "A cópia de segurança do sidecar não existe mais: nada é tocado.",
+    "unkeep": "A cópia deixa de ser mantida e volta ao grupo de duplicatas.",
 }
 
 
@@ -229,6 +235,11 @@ class Journal:
             reason=reason,
             reverts_id=reverts_id,
         )
+
+    def record_keep(self, run_id: int, path: str, *, reverts_id: int | None = None) -> None:
+        """Registra a decisão de manter (ou de voltar atrás dela, com `reverts_id`) a cópia em
+        `path`. Nenhum arquivo muda: a operação já nasce feita."""
+        self._open(run_id, "keep", path, path, status="done", reverts_id=reverts_id)
 
     def _move_recorded(
         self,
@@ -430,12 +441,16 @@ def classify_operation(
         return classify_sidecar_undo(
             location, operation.status, operation.sha256, operation.backup_path
         )
+    if operation.role == "keep":
+        return "unkeep"
     return classify_undo(operation.destination, operation.source)
 
 
 def classify_step(step: UndoStep) -> UndoAction:
     if step.role == "sidecar_write":
         return classify_sidecar_undo(step.destination, step.status, step.sha256, step.backup_path)
+    if step.role == "keep":
+        return "unkeep"
     return classify_undo(step.destination, step.source)
 
 
@@ -543,15 +558,34 @@ def make_undo_work(
     run_id: int,
     steps: Sequence[UndoStep],
     on_restored: Callable[[str], None],
+    on_unkept: Callable[[str], bool] | None = None,
+    on_finished: Callable[[Sequence[str]], None] | None = None,
 ) -> Work:
     """O trabalho do desfazer: cada passo é um arquivo que volta do destino para a origem, com as
-    regras de mover. `on_restored` recebe o caminho de origem das mídias que voltaram."""
+    regras de mover. `on_restored` recebe o caminho de origem das mídias que voltaram. `on_unkept`
+    desfaz a decisão de manter a cópia no caminho e diz se havia decisão. `on_finished` recebe uma
+    vez, ao fim (também numa parada ou falha), os caminhos de tudo o que voltou ao fluxo."""
     journal = Journal(database)
     ordered = undo_order(steps)
+    back: list[str] = []
 
     def undo_step(step: UndoStep) -> None:
         # O disco de agora manda: a ação é reclassificada no momento de agir.
         action = classify_step(step)
+        if action == "unkeep":
+            if on_unkept is not None and on_unkept(step.source):
+                journal.record_keep(run_id, step.source, reverts_id=step.operation_id)
+                back.append(step.source)
+            else:
+                journal.record_skip(
+                    run_id,
+                    "keep",
+                    step.source,
+                    step.source,
+                    "A cópia já não estava mantida.",
+                    reverts_id=step.operation_id,
+                )
+            return
         if action in ("restore_sidecar", "remove_sidecar"):
             if action == "restore_sidecar":
                 journal.restore_sidecar(run_id, step)
@@ -571,6 +605,7 @@ def make_undo_work(
                 )
             if result.status == "done" and step.role == "media":
                 on_restored(step.source)
+                back.append(step.source)
             return
         if action == "already_back" and step.status == "pending":
             journal.resolve(step.operation_id, "skipped", "Interrompida antes de acontecer.")
@@ -597,5 +632,8 @@ def make_undo_work(
         except Exception:
             journal.finish_run(run_id, "failed")
             raise
+        finally:
+            if on_finished is not None and back:
+                on_finished(back)
 
     return work

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, apiFetch } from '@/shared/api/client'
+import { invalidateAfter } from '@/shared/api/invalidation'
 import type { JobInfo } from '@/shared/api/jobs'
 import type { components } from '@/shared/api/schema'
 
@@ -39,12 +40,7 @@ export function useApply() {
         method: 'POST',
         body: JSON.stringify(request),
       }),
-    onSuccess: () =>
-      Promise.all(
-        ['apply', 'jobs', 'history'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
-      ),
+    onSuccess: () => invalidateAfter(queryClient, 'apply'),
     onError: (error) => {
       const preview = changedPreview(error)
       if (preview) queryClient.setQueryData(PREVIEW_KEY, preview)

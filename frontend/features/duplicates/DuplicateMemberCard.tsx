@@ -9,6 +9,7 @@ import { Checkbox } from '@/shared/components/ui/checkbox'
 import { formatDateTimeShort, formatNumber, formatSize } from '@/shared/lib/format'
 
 import type { GroupMember } from './api'
+import { thumbnailUrl } from './mediaUrls'
 
 type DuplicateMemberCardProps = {
   member: GroupMember
@@ -20,6 +21,8 @@ type DuplicateMemberCardProps = {
   onMakeReference?: () => void
   // Presente na cópia que pode sair: decide que ela não é duplicata.
   onKeep?: () => void
+  // Uma tarefa em andamento trava as ações que mudam o grupo.
+  locked?: boolean
 }
 
 // Na entrada, o caminho a partir dela; na Biblioteca, a pasta e o nome do arquivo (o caminho
@@ -46,6 +49,7 @@ export function DuplicateMemberCard({
   onCompare,
   onMakeReference,
   onKeep,
+  locked = false,
 }: DuplicateMemberCardProps) {
   const isCopy = member.role === 'copy'
   const resolution =
@@ -63,7 +67,7 @@ export function DuplicateMemberCard({
     <li className="flex min-w-0 flex-col gap-1.5">
       <MediaThumbnail
         className={cn('w-full', isCopy && 'cursor-pointer')}
-        src={`/api/duplicates/members/${member.member_id}/thumbnail`}
+        src={thumbnailUrl(member)}
         video={member.media_kind === 'video'}
         duration={member.duration_seconds}
         caption={shownPath(member)}
@@ -121,12 +125,12 @@ export function DuplicateMemberCard({
             </Button>
           )}
           {onKeep && (
-            <Button variant="outline" size="xs" onClick={onKeep}>
+            <Button variant="outline" size="xs" disabled={locked} onClick={onKeep}>
               Manter as duas
             </Button>
           )}
           {onMakeReference && (
-            <Button variant="ghost" size="xs" onClick={onMakeReference}>
+            <Button variant="ghost" size="xs" disabled={locked} onClick={onMakeReference}>
               Deixar esta
             </Button>
           )}

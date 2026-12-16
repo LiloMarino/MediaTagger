@@ -33,8 +33,9 @@ export function MediaThumbnail({
   className,
   ...props
 }: MediaThumbnailProps) {
-  const [failed, setFailed] = useState(false)
-  const showImage = src !== null && !failed
+  // A falha vale para a URL que falhou: uma URL nova tenta carregar de novo.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showImage = src !== null && failedSrc !== src
 
   return (
     <PhotoMount
@@ -51,7 +52,7 @@ export function MediaThumbnail({
           alt={caption}
           loading="lazy"
           className="size-full object-cover"
-          onError={() => setFailed(true)}
+          onError={() => setFailedSrc(src)}
         />
       ) : (
         <span className="flex flex-col items-center gap-1 text-xs">

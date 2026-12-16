@@ -3,6 +3,7 @@ import io
 import os
 import threading
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,7 +20,7 @@ from backend.config import (
     save_config,
 )
 from backend.duplicates import service as duplicates_service
-from backend.inventory.models import DuplicateMember, InventoryItem, KeptDuplicate
+from backend.inventory.models import DuplicateMember, InventoryItem, KeptDuplicate, LibraryHash
 from backend.journal import Journal, JournalOperation, JournalRun
 from backend.moves import MoveResult
 from helpers import (
@@ -55,6 +56,7 @@ class Env(Workspace):
         *,
         digikam: bool = True,
         limit: int = DEFAULT_PHASH_LIMIT,
+        max_similarity: int = 100,
         library: Path | None = None,
     ) -> None:
         library = self.library if library is None else library
@@ -62,7 +64,7 @@ class Env(Workspace):
             AppConfig(
                 digikam=DigikamConfig(database=str(self.database) if digikam else ""),
                 paths=PathsConfig(inbox=str(self.inbox), library=str(library)),
-                duplicates=DuplicatesConfig(phash_limit=limit),
+                duplicates=DuplicatesConfig(phash_limit=limit, max_similarity=max_similarity),
                 # As fotos sintéticas são pequenas: nenhuma entra na limpeza por resolução baixa.
                 cleanup=CleanupConfig(min_side=1),
             )
@@ -575,16 +577,8 @@ def test_the_preview_and_the_move_need_only_the_inbox(make_client, env: Env) -> 
 # --- a miniatura do original ----------------------------------------------------------------
 
 
-def member_thumbnail_url(member_id: int) -> str:
-    return f"/api/duplicates/members/{member_id}/thumbnail"
-
-
-def member_id_of(client: TestClient, name: str) -> int:
-    """O registro do grupo da mídia que termina em `name`."""
-    with state(client).session() as session:
-        return next(
-            member.id for member in session.query(DuplicateMember) if member.path.endswith(name)
-        )
+def library_thumbnail_url(path: str) -> str:
+    return f"/api/duplicates/library/thumbnail?path={quote(path)}"
 
 
 def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
@@ -597,10 +591,10 @@ def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
     env.configure(digikam=True)
     client = make_client()
     run_entry(client)
-    member_id = member_id_of(client, "original.jpg")
+    url = library_thumbnail_url(str(env.library / "original.jpg"))
     original_before = (env.library / "original.jpg").stat().st_mtime_ns
 
-    response = client.get(member_thumbnail_url(member_id))
+    response = client.get(url)
 
     assert response.status_code == 200
     assert response.headers["content-type"] == "image/webp"
@@ -611,7 +605,7 @@ def test_the_original_thumbnail_follows_the_exif_orientation_and_is_cached(
         (app_dirs / "localappdata" / "mediatagger" / "thumbnails" / "originals").glob("*")
     )
     assert len(cached) == 1
-    assert client.get(member_thumbnail_url(member_id)).status_code == 200
+    assert client.get(url).status_code == 200
     assert (env.library / "original.jpg").stat().st_mtime_ns == original_before
     assert (env.library / "original.jpg").read_bytes() == content
 
@@ -622,26 +616,20 @@ def _orientation(value: int) -> Image.Exif:
     return exif
 
 
-def test_the_member_thumbnail_serves_only_members_of_an_existing_group(
+def test_the_library_thumbnail_serves_only_the_paths_the_library_cache_knows(
     make_client, env: Env
 ) -> None:
     content = photo(1)
-    env.put("a.jpg", content)
-    env.put("z.jpg", content)
-    env.put("outra.jpg", photo(2))
+    env.add_to_library("original.jpg", content)
+    env.put("copia.jpg", content)
+    env.configure(digikam=True)
     client = make_client()
     run_entry(client)
-    reference = member_id_of(client, "a.jpg")
-    copy = member_id_of(client, "z.jpg")
 
-    # Os dois lados do grupo têm miniatura; `outra.jpg` não é duplicata e não tem registro.
-    assert client.get(member_thumbnail_url(reference)).status_code == 200
-    assert client.get(member_thumbnail_url(copy)).status_code == 200
-    assert client.get(member_thumbnail_url(987654)).status_code == 404
-
-    move_all(client)
-
-    assert client.get(member_thumbnail_url(copy)).status_code == 404
+    assert client.get(library_thumbnail_url(str(env.library / "original.jpg"))).status_code == 200
+    # O caminho de uma mídia da entrada, ou de um arquivo qualquer, não é da Biblioteca.
+    assert client.get(library_thumbnail_url(str(env.inbox / "copia.jpg"))).status_code == 404
+    assert client.get(library_thumbnail_url(str(env.root / "qualquer.jpg"))).status_code == 404
 
 
 def test_a_video_member_has_no_thumbnail(make_client, env: Env) -> None:
@@ -660,9 +648,12 @@ def test_a_video_member_has_no_thumbnail(make_client, env: Env) -> None:
             kind="exact",
             distance=0,
         )
+        session.add(
+            LibraryHash(path=str(video), size=5, mtime_ns=0, kind="video", content_hash="h")
+        )
         session.commit()
 
-    assert client.get(member_thumbnail_url(member_id_of(client, "filme.mp4"))).status_code == 404
+    assert client.get(library_thumbnail_url(str(video))).status_code == 404
 
 
 # --- Host e Origin --------------------------------------------------------------------------
@@ -694,7 +685,7 @@ def test_the_new_mutating_routes_check_the_origin(make_client, method: str, path
         ("get", f"{RUNS}/1/report"),
         ("post", f"{RUNS}/1/undo/preview"),
         ("post", f"{RUNS}/1/undo"),
-        ("get", member_thumbnail_url(1)),
+        ("get", library_thumbnail_url("x.jpg")),
     ],
 )
 def test_the_new_routes_check_the_host(make_client, method: str, path: str) -> None:

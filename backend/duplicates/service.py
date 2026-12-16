@@ -74,9 +74,8 @@ class DuplicatesPreviewChanged(BaseModel):
 class GroupMemberInfo(BaseModel):
     """Uma mídia do grupo como a tela a mostra."""
 
-    # O registro do membro: é por ele que a miniatura é pedida.
-    member_id: int
-    # O item da entrada; vazio na mídia da Biblioteca.
+    # O item da entrada, por onde a miniatura é pedida; vazio na mídia da Biblioteca, que a pede
+    # pelo caminho.
     item_id: int | None
     path: str
     # Na entrada, o caminho a partir dela; na Biblioteca, o caminho inteiro.
@@ -224,7 +223,6 @@ def list_groups(
         else:
             size, width, height, taken_at = 0, None, None, None
         return GroupMemberInfo(
-            member_id=member.id,
             item_id=member.item_id,
             path=member.path,
             relative_path=relative_to_inbox(member.path, inbox)
@@ -276,7 +274,8 @@ class NothingKept(LookupError):
 def keep_copies(database: StateDatabase, item_ids: Sequence[int]) -> None:
     """Grava a decisão de manter cada cópia, com o hash de conteúdo de agora: ela vira mídia
     protegida no grupo, e o grupo sem cópia que possa sair deixa de existir. É uma decisão no
-    banco, sem mexer em arquivo."""
+    banco, sem mexer em arquivo, e entra no diário como uma execução (`keep_duplicates`) que o
+    Histórico desfaz inteira."""
     if not item_ids:
         return
     with database.session() as session:
@@ -317,16 +316,37 @@ def keep_copies(database: StateDatabase, item_ids: Sequence[int]) -> None:
             .values(role=PROTECTED)
         )
         prune_groups(session)
+        paths = list(
+            session.scalars(
+                select(InventoryItem.path)
+                .where(InventoryItem.id.in_(item_ids))
+                .order_by(InventoryItem.path)
+            )
+        )
         session.commit()
+    journal = Journal(database)
+    run_id = journal.begin_run("keep_duplicates")
+    for path in paths:
+        journal.record_keep(run_id, path)
+    journal.finish_run(run_id, "done")
 
 
-def forget_kept(database: StateDatabase, item_ids: Sequence[int]) -> None:
-    """Apaga a decisão de manter: a mídia volta a ser candidata a duplicata na próxima busca."""
+def forget_kept(database: StateDatabase, item_ids: Sequence[int]) -> list[str]:
+    """Apaga a decisão de manter e devolve os caminhos das mídias: elas voltam a ser candidatas a
+    duplicata."""
     with database.session() as session:
+        paths = list(
+            session.scalars(
+                select(InventoryItem.path)
+                .join(KeptDuplicate, KeptDuplicate.item_id == InventoryItem.id)
+                .where(KeptDuplicate.item_id.in_(item_ids))
+            )
+        )
         result = session.execute(delete(KeptDuplicate).where(KeptDuplicate.item_id.in_(item_ids)))
         if not cast(CursorResult[Any], result).rowcount:
             raise NothingKept
         session.commit()
+        return paths
 
 
 def list_kept(session: Session, config: AppConfig) -> KeptMediaList:

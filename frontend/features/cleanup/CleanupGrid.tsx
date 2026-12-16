@@ -1,6 +1,14 @@
 import { ArrowRightIcon, TrashIcon } from 'lucide-react'
-import { type KeyboardEvent, type MouseEvent, useEffect, useRef, useState } from 'react'
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react'
 import { Link } from 'react-router'
+import { toast } from 'sonner'
 
 import { MediaThumbnail } from '@/shared/components/MediaThumbnail'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
@@ -10,6 +18,7 @@ import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
+import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
 import {
   type CleanupPhoto,
@@ -49,6 +58,17 @@ const ARROWS: Record<string, { x: number; y: number }> = {
 // A tecla de cada decisão: X descarta, P mantém, U volta a "sem decisão".
 const DECISION_KEYS: Record<string, Decision> = { x: 'discard', p: 'keep', u: null }
 
+// O aviso de cada decisão, no singular e no plural.
+const DECISION_TOASTS = {
+  discard: ['foto descartada', 'fotos descartadas'],
+  keep: ['foto mantida', 'fotos mantidas'],
+  none: ['foto sem decisão', 'fotos sem decisão'],
+} as const
+
+// Um lote decidido de uma vez, com a decisão que cada foto tinha antes: o Ctrl+Z e o "Desfazer" do
+// aviso devolvem cada foto a ela.
+type DecisionBatch = { previous: ReadonlyMap<number, Decision> }
+
 // O tom do quadro de cada estado: a decidida para sair escurece; a sugestão tem a moldura própria.
 const TONES: Record<CleanupPhoto['state'], 'default' | 'auto' | 'discarded'> = {
   none: 'default',
@@ -74,6 +94,9 @@ export function CleanupGrid({
   const [focus, setFocus] = useState<{ id: number; index: number } | null>(null)
   const [zoomId, setZoomId] = useState<number | null>(null)
   const tiles = useRef(new Map<number, HTMLElement>())
+  // Os lotes decididos nesta tela, do mais antigo ao mais novo; valem só enquanto a grade está
+  // aberta e não vão para o diário.
+  const batches = useRef<DecisionBatch[]>([])
 
   const loadedDays = days.data?.pages.flatMap((page) => page.days) ?? []
   const photos = loadedDays.flatMap((day) => day.photos)
@@ -111,10 +134,61 @@ export function CleanupGrid({
     return chosen.length > 0 ? chosen : currentId === null ? [] : [currentId]
   }
 
-  const decide = (decision: Decision) => {
-    const itemIds = targets()
-    if (itemIds.length > 0) setDecision.mutate({ item_ids: itemIds, decision })
+  // Devolve cada foto do lote à decisão de antes, uma requisição por decisão distinta.
+  const undoBatch = (batch: DecisionBatch) => {
+    const index = batches.current.indexOf(batch)
+    if (index === -1) return
+    batches.current.splice(index, 1)
+    const byDecision = new Map<Decision, number[]>()
+    for (const [id, decision] of batch.previous) {
+      byDecision.set(decision, [...(byDecision.get(decision) ?? []), id])
+    }
+    for (const [decision, itemIds] of byDecision) {
+      setDecision.mutate({ item_ids: itemIds, decision })
+    }
   }
+
+  const undoLast = () => {
+    const last = batches.current.at(-1)
+    if (last) undoBatch(last)
+  }
+
+  // Grava a decisão e avisa com o "Desfazer" do lote; só entram no lote as fotos que mudam.
+  const decideOn = (itemIds: number[], decision: Decision) => {
+    if (itemIds.length === 0) return
+    const previous = new Map(
+      photos
+        .filter((photo) => itemIds.includes(photo.item_id) && photo.decision !== decision)
+        .map((photo) => [photo.item_id, photo.decision] as const),
+    )
+    setDecision.mutate({ item_ids: itemIds, decision })
+    if (previous.size === 0) return
+    const batch: DecisionBatch = { previous }
+    batches.current.push(batch)
+    const [singular, plural] = DECISION_TOASTS[decision ?? 'none']
+    toast(formatCount(previous.size, singular, plural), {
+      duration: UNDO_TOAST_MS,
+      action: { label: 'Desfazer', onClick: () => undoBatch(batch) },
+    })
+  }
+
+  const decide = (decision: Decision) => decideOn(targets(), decision)
+
+  // Ctrl+Z (Cmd+Z) vale na página inteira, menos nos diálogos e nos campos de texto, que têm o
+  // desfazer deles.
+  const onUndoKey = useEffectEvent(undoLast)
+  useEffect(() => {
+    const listener = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return
+      if (event.key.toLowerCase() !== 'z' || event.repeat) return
+      const target = event.target
+      if (target instanceof Element && target.closest('[role="dialog"], input, textarea')) return
+      event.preventDefault()
+      onUndoKey()
+    }
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
 
   const focusOn = (id: number) => setFocus({ id, index: ids.indexOf(id) })
 
@@ -207,7 +281,7 @@ export function CleanupGrid({
   }
 
   const decideZoomed = (decision: Decision) => {
-    if (zoomId !== null) setDecision.mutate({ item_ids: [zoomId], decision })
+    if (zoomId !== null) decideOn([zoomId], decision)
   }
 
   return (

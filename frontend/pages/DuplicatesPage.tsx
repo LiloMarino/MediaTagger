@@ -32,11 +32,14 @@ export function DuplicatesPage() {
   const { data: job } = useCurrentJob()
   const { data: config } = useConfig()
   const { data: flow } = useFlow()
-  // Com um trabalho rodando os grupos mudam: a prévia espera ele terminar.
-  const { data: preview, error } = useDuplicatesPreview(!job)
-  const groups = useDuplicateGroups(!job)
+  // A execução de "Tirar as cópias" deixa a lista na tela, lida a cada segundo; qualquer outra
+  // tarefa (a busca) muda os grupos inteiros, e a lista espera ela terminar.
+  const moving = job?.kind === 'move_duplicates'
+  const listed = !job || moving
+  const { data: preview, error } = useDuplicatesPreview(listed, moving)
+  const groups = useDuplicateGroups(listed, moving)
   const firstPage = groups.data?.pages[0]
-  const kept = useKeptMedia(!job)
+  const kept = useKeptMedia(listed, moving)
   const move = useMoveDuplicates()
   const search = useSearchDuplicates()
 
@@ -61,8 +64,15 @@ export function DuplicatesPage() {
         />
       )}
 
-      {/* Progresso do trabalho em curso */}
-      <StageJobCard kinds={['find_duplicates', 'move_duplicates']} />
+      {/* Progresso da busca; o da execução fica no painel de tarefas do topo */}
+      {moving ? (
+        <p className="text-sm text-muted-foreground">
+          Tirando as cópias: o andamento está no painel de tarefas, no topo. Buscar de novo, manter,
+          trocar a referência e voltar a ser duplicata esperam a tarefa terminar.
+        </p>
+      ) : (
+        <StageJobCard kinds={['find_duplicates', 'move_duplicates']} />
+      )}
 
       {/* Erros da prévia, da busca e da execução */}
       {error && (
@@ -103,7 +113,7 @@ export function DuplicatesPage() {
       )}
 
       {/* Filtro */}
-      {!job && !error && (
+      {listed && !error && (
         <Tabs
           value={tab}
           onValueChange={(value: string) => {
@@ -120,27 +130,28 @@ export function DuplicatesPage() {
       )}
 
       {/* Mantidas */}
-      {!job && !error && tab === 'kept' && <KeptList />}
+      {listed && !error && tab === 'kept' && <KeptList locked={!!job} live={moving} />}
 
       {/* Grupos */}
-      {tab === 'groups' && !job && (!preview || !firstPage) && !error && (
+      {tab === 'groups' && listed && (!preview || !firstPage) && !error && (
         <Skeleton className="h-32 w-full" />
       )}
-      {tab === 'groups' && !job && preview && firstPage && !firstPage.searched && (
+      {tab === 'groups' && listed && preview && firstPage && !firstPage.searched && (
         <p className="text-sm text-muted-foreground">
           A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão Buscar de novo refaz
           a comparação a qualquer hora.
         </p>
       )}
-      {tab === 'groups' && !job && preview && firstPage?.searched && firstPage.total === 0 && (
+      {tab === 'groups' && listed && preview && firstPage?.searched && firstPage.total === 0 && (
         <p className="text-sm text-muted-foreground">
           Nenhuma duplicata encontrada com a semelhança de agora.
         </p>
       )}
-      {tab === 'groups' && !job && preview && firstPage && firstPage.total > 0 && (
+      {tab === 'groups' && listed && preview && firstPage && firstPage.total > 0 && (
         <DuplicatesList
           preview={preview}
-          moving={move.isPending}
+          moving={move.isPending || moving}
+          locked={!!job}
           onMove={(itemIds, onDone) =>
             move.mutate(
               { fingerprint: preview.fingerprint, item_ids: itemIds },

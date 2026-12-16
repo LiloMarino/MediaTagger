@@ -132,7 +132,8 @@ export function PhotoReview({
   }
 
   const handleKey = (event: KeyboardEvent) => {
-    if (viewerOpen || event.altKey) return
+    // A tecla segurada repete o keydown: só o primeiro decide ou pula.
+    if (viewerOpen || event.altKey || event.repeat) return
     const key = event.key.toLowerCase()
     const command = event.ctrlKey || event.metaKey
     if (command && key === 'z') {
