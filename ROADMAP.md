@@ -33,10 +33,9 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (58 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (59 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -98,6 +97,7 @@
 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | M3 | — | — | — | ✅ |
 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 | — | — | — | ✅ |
 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | M3 | — | — | — | ✅ |
+| [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -110,7 +110,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 · 19º | 0 | Baixo | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -180,7 +179,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 18/19 concluídos
+> **Progresso:** 19/19 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -202,7 +201,7 @@
 | 16 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | — | ✅ Concluído |
 | 17 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | — | ✅ Concluído |
 | 18 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | — | ✅ Concluído |
-| 19 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | — | ⏳ Pendente |
+| 19 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | — | ✅ Concluído |
 
 ### M4 — HD
 
@@ -239,20 +238,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F60** | Melhoria | Limpeza: selecionar todas as fotos da aba | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f60"></a>
-**F60 — Limpeza: selecionar todas as fotos da aba.** Achado na crítica da impeccable da rodada da F56: a grade da Limpeza (`features/cleanup/CleanupGrid.tsx`) seleciona por clique, Shift e setas, mas não tem Ctrl+A nem um "Selecionar as N da aba". Para descartar ou manter uma aba inteira (as 612 prints sugeridas, por exemplo), quem usa marca foto a foto ou em intervalos.
-
-Ctrl+A e um "Selecionar as N da aba" na barra de seleção marcam todas as fotos da aba aberta, inclusive as que a rolagem ainda não carregou; a ação da barra vale para todas elas.
-
-Decidido em 16/12/2026: a seleção da aba inteira vem do servidor, com a decisão atual de cada foto, para que o aviso com "Desfazer" e o Ctrl+Z devolvam também as fotos que a grade não carregou; as decisões vão ao banco em lotes.
 
 ---
 
@@ -370,6 +361,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F57** | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | N1 | D7, D12 | M3 |
 | **F58** | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | N1 | — | M3 |
 | **F59** | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | N1 | — | M3 |
+| **F60** | Melhoria | Limpeza: selecionar todas as fotos da aba | N1 | — | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -772,6 +764,13 @@ Decidido em 16/12/2026:
 Segue a regra decidida para a Semelhança na F56: o botão aparece só quando um limite difere do usado na última marcação, com um rótulo que diz o que ele faz ("Refazer as automáticas com os limites novos"), e a explicação fica junto dele.
 
 Decidido em 16/12/2026: cada marcação automática grava os limites com que rodou (a do botão, a do fim da leitura de nitidez e a do inventário), como a busca de Duplicatas grava a faixa; o banco ganha essa gravação numa migração. Sem gravação, como num banco que veio de antes, o botão aparece até a primeira marcação.
+
+<a id="f60"></a>
+**F60 — Limpeza: selecionar todas as fotos da aba.** Achado na crítica da impeccable da rodada da F56: a grade da Limpeza (`features/cleanup/CleanupGrid.tsx`) seleciona por clique, Shift e setas, mas não tem Ctrl+A nem um "Selecionar as N da aba". Para descartar ou manter uma aba inteira (as 612 prints sugeridas, por exemplo), quem usa marca foto a foto ou em intervalos.
+
+Ctrl+A e um "Selecionar as N da aba" na barra de seleção marcam todas as fotos da aba aberta, inclusive as que a rolagem ainda não carregou; a ação da barra vale para todas elas.
+
+Decidido em 16/12/2026: a seleção da aba inteira vem do servidor, com a decisão atual de cada foto, para que o aviso com "Desfazer" e o Ctrl+Z devolvam também as fotos que a grade não carregou; as decisões vão ao banco em lotes.
 
 ---
 
