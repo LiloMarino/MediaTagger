@@ -943,7 +943,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get Cleanup Decisions
+         * @description Todas as fotos da aba `state`, cada uma com a decisão de agora.
+         */
+        get: operations["get_cleanup_decisions"];
         put?: never;
         /**
          * Post Cleanup Decision
@@ -1735,6 +1739,13 @@ export interface components {
             premarked_blur_limit: number | null;
             /** Premarked Min Side */
             premarked_min_side: number | null;
+        };
+        /** CleanupTabDecision */
+        CleanupTabDecision: {
+            /** Item Id */
+            item_id: number;
+            /** Decision */
+            decision: ("discard" | "keep") | null;
         };
         /** ConfigPatch */
         ConfigPatch: {
@@ -4342,6 +4353,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CleanupDaysPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cleanup_decisions: {
+        parameters: {
+            query?: {
+                state?: "all" | "none" | "auto" | "discarded" | "kept";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanupTabDecision"][];
                 };
             };
             /** @description Validation Error */

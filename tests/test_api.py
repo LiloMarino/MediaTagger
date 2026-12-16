@@ -365,6 +365,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "move_duplicates",
         "get_cleanup_summary",
         "get_cleanup_days",
+        "get_cleanup_decisions",
         "post_cleanup_decision",
         "remark_cleanup",
         "calculate_cleanup_signals",

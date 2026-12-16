@@ -30,7 +30,7 @@ from ..inventory.thumbnails import thumbnail_path
 from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal
 from ..mediafiles import MediaKind, relative_to_inbox
-from ..state import StateDatabase
+from ..state import SQL_IN_BATCH, StateDatabase
 from ..trash.service import send_to_trash
 
 PHASE_SIGNALS = "Sinais da Limpeza"
@@ -39,6 +39,12 @@ CleanupDecision = Literal["discard", "keep"]
 
 # A aba da grade: um dos quatro estados, ou todos.
 CleanupStateFilter = Literal["all", "none", "auto", "discarded", "kept"]
+
+
+class CleanupTabDecision(BaseModel):
+    item_id: int
+    # A decisão de quem usa; vazia vale a sugestão.
+    decision: CleanupDecision | None
 
 
 class CleanupPhoto(BaseModel):
@@ -167,6 +173,15 @@ def summarize(session: Session) -> CleanupSummary:
     )
 
 
+def tab_conditions(state: CleanupStateFilter) -> list[ColumnElement[bool]]:
+    """As condições das fotos de uma aba: as que a Limpeza mostra e, fora de "all", só as daquele
+    estado. A listagem por dias e a seleção da aba inteira partem desta definição."""
+    conditions = candidate_photos()
+    if state != "all":
+        conditions.append(cleanup_state() == state)
+    return conditions
+
+
 def list_days(
     session: Session,
     inbox: str,
@@ -181,9 +196,7 @@ def list_days(
     percorre a lista enquanto as fotos mudam de estado pede a próxima página pelo último dia que
     já tem, que não se desloca como o `offset`. Os totais são os do estado inteiro."""
     state_expression = cleanup_state()
-    conditions = candidate_photos()
-    if state != "all":
-        conditions.append(state_expression == state)
+    conditions = tab_conditions(state)
     day = func.date(InventoryItem.taken_at)
     total_days = session.scalar(select(func.count(func.distinct(day))).where(*conditions)) or 0
     page_conditions = conditions if after is None else [*conditions, day > after.isoformat()]
@@ -221,24 +234,43 @@ def list_days(
     )
 
 
+def list_tab_decisions(session: Session, state: CleanupStateFilter) -> list[CleanupTabDecision]:
+    """Todas as fotos da aba, com a decisão atual de cada uma: a seleção da aba inteira, que vai
+    além das fotos já carregadas na rolagem, e o desfazer dela partem daqui."""
+    rows = session.execute(
+        select(InventoryItem.id, InventoryItem.cleanup_decision)
+        .where(*tab_conditions(state))
+        .order_by(InventoryItem.taken_at, InventoryItem.path)
+    )
+    return [
+        CleanupTabDecision(item_id=item_id, decision=cast(CleanupDecision | None, decision))
+        for item_id, decision in rows
+    ]
+
+
 def set_decision(
     database: StateDatabase, item_ids: Sequence[int], decision: CleanupDecision | None
 ) -> int:
     """Grava a decisão das fotos da Limpeza (vazia volta a valer a sugestão); devolve quantas
-    fotos a Limpeza mostra entre as pedidas."""
+    fotos a Limpeza mostra entre as pedidas. Os ids vão em lotes: o SQLite limita as variáveis
+    de uma consulta."""
+    shown = 0
     with database.session() as session:
-        shown = list(
-            session.scalars(
-                select(InventoryItem.id).where(*candidate_photos(), InventoryItem.id.in_(item_ids))
+        for start in range(0, len(item_ids), SQL_IN_BATCH):
+            batch = item_ids[start : start + SQL_IN_BATCH]
+            found = list(
+                session.scalars(
+                    select(InventoryItem.id).where(*candidate_photos(), InventoryItem.id.in_(batch))
+                )
             )
-        )
-        session.execute(
-            update(InventoryItem)
-            .where(InventoryItem.id.in_(shown))
-            .values(cleanup_decision=decision)
-        )
+            session.execute(
+                update(InventoryItem)
+                .where(InventoryItem.id.in_(found))
+                .values(cleanup_decision=decision)
+            )
+            shown += len(found)
         session.commit()
-    return len(shown)
+    return shown
 
 
 def _fingerprint(items: Sequence[CleanupItem]) -> str:

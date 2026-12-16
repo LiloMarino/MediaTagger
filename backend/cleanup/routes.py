@@ -25,8 +25,10 @@ from .service import (
     CleanupPreviewChanged,
     CleanupStateFilter,
     CleanupSummary,
+    CleanupTabDecision,
     build_preview,
     list_days,
+    list_tab_decisions,
     make_discard_work,
     make_signals_work,
     pending_signal_ids,
@@ -87,6 +89,15 @@ def get_cleanup_days(
             state,
             after,
         )
+
+
+@router.get("/decisions")
+def get_cleanup_decisions(
+    database: Database, state: CleanupStateFilter = "all"
+) -> list[CleanupTabDecision]:
+    """Todas as fotos da aba `state`, cada uma com a decisão de agora."""
+    with database.session() as session:
+        return list_tab_decisions(session, state)
 
 
 @router.post("/decisions", status_code=204)

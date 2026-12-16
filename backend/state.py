@@ -20,6 +20,8 @@ from .config import config_path, state_dir
 STATE_DB_NAME = "state.sqlite"
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
 BUSY_TIMEOUT_MS = 10_000
+# Quantos valores entram numa consulta `IN` só (o SQLite limita as variáveis de uma consulta).
+SQL_IN_BATCH = 500
 
 # Nomes de constraint previsíveis: o batch do SQLite e o autogenerate dependem deles.
 NAMING_CONVENTION = {

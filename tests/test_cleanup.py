@@ -511,6 +511,61 @@ def test_the_days_keep_only_the_photos_of_the_requested_state(
     assert page["total_days"] == total_days
 
 
+def tab_decisions(client: TestClient, **params: str) -> dict[int, str | None]:
+    response = client.get(f"{CLEANUP}/decisions", params=params)
+    assert response.status_code == 200, response.text
+    return {entry["item_id"]: entry["decision"] for entry in response.json()}
+
+
+def test_the_tab_decisions_list_every_photo_with_its_current_decision(
+    env: Env, make_client
+) -> None:
+    client = states_env(env, make_client)
+    found = photos(client)
+
+    assert tab_decisions(client) == {
+        found["livre.jpg"]["item_id"]: None,
+        found["tela.png"]["item_id"]: None,
+        found["fora.jpg"]["item_id"]: "discard",
+        found["fica.jpg"]["item_id"]: "keep",
+    }
+
+
+@pytest.mark.parametrize(
+    ("state", "names"),
+    [
+        ("all", ["livre.jpg", "tela.png", "fora.jpg", "fica.jpg"]),
+        ("none", ["livre.jpg"]),
+        ("auto", ["tela.png"]),
+        ("discarded", ["fora.jpg"]),
+        ("kept", ["fica.jpg"]),
+    ],
+)
+def test_the_tab_decisions_follow_the_same_filter_as_the_days(
+    env: Env, make_client, state: str, names: list[str]
+) -> None:
+    client = states_env(env, make_client)
+    listed = [
+        photo["item_id"] for day in state_days(client, state)["days"] for photo in day["photos"]
+    ]
+
+    assert list(tab_decisions(client, state=state)) == listed
+    assert listed == [photos(client)[name]["item_id"] for name in names]
+
+
+def test_a_decision_with_more_ids_than_one_batch_is_stored_for_all(
+    env: Env, make_client, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = states_env(env, make_client)
+    monkeypatch.setattr("backend.cleanup.service.SQL_IN_BATCH", 2)
+    ids = list(tab_decisions(client))
+    assert len(ids) > 2
+
+    assert decide(client, ids, "keep").status_code == 204
+
+    assert set(tab_decisions(client).values()) == {"keep"}
+
+
 def test_the_state_defaults_to_all_and_a_day_without_photos_of_it_does_not_appear(
     env: Env, make_client
 ) -> None:

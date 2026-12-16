@@ -15,6 +15,7 @@ export type CleanupSummary = components['schemas']['CleanupSummary']
 export type CleanupDaysPage = components['schemas']['CleanupDaysPage']
 export type CleanupDay = CleanupDaysPage['days'][number]
 export type CleanupPhoto = CleanupDay['photos'][number]
+type CleanupTabDecision = components['schemas']['CleanupTabDecision']
 // A aba da grade: um dos quatro estados da foto, ou todos.
 export type CleanupStateFilter = NonNullable<
   NonNullable<operations['get_cleanup_days']['parameters']['query']>['state']
@@ -77,13 +78,23 @@ export function useCleanupQueue(state: CleanupStateFilter) {
 
 // O estado da foto depois de uma decisão: a decisão de quem usa vale; sem decisão, o motivo faz
 // dela uma sugestão automática.
-function stateAfter(
+export function stateAfter(
   decision: CleanupPhoto['decision'],
   reason: CleanupPhoto['reason'],
 ): CleanupPhoto['state'] {
   if (decision === 'discard') return 'discarded'
   if (decision === 'keep') return 'kept'
   return reason === null ? 'none' : 'auto'
+}
+
+// Todas as fotos de uma aba com a decisão de agora, inclusive as que a rolagem ainda não
+// carregou. É uma leitura pedida por uma ação (selecionar a aba, decidir sobre ela), por isso é
+// uma mutação: cada chamada lê a aba de novo.
+export function useReadTab() {
+  return useMutation({
+    mutationFn: (state: CleanupStateFilter) =>
+      apiFetch<CleanupTabDecision[]>(`/cleanup/decisions?state=${state}`),
+  })
 }
 
 // A decisão aparece na tela antes da resposta do servidor; a foto que deixa a aba aberta sai

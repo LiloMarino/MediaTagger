@@ -34,10 +34,7 @@ from .journal import (
     undoable_operations,
 )
 from .review.service import sync_index_at
-from .state import StateDatabase
-
-# Quantas mídias entram numa consulta só (o SQLite limita as variáveis de uma consulta).
-KEPT_LOOKUP_BATCH = 500
+from .state import SQL_IN_BATCH, StateDatabase
 
 router = APIRouter(prefix="/api/history", generate_unique_id_function=lambda route: route.name)
 
@@ -121,11 +118,11 @@ class UndoRequest(BaseModel):
 def _keep_still_held(session: Session, operations: list[JournalOperation]) -> bool:
     """Alguma das mídias que a execução de manter decidiu manter continua mantida."""
     paths = [operation.source for operation in operations if operation.role == "keep"]
-    for start in range(0, len(paths), KEPT_LOOKUP_BATCH):
+    for start in range(0, len(paths), SQL_IN_BATCH):
         held = session.scalar(
             select(KeptDuplicate.item_id)
             .join(InventoryItem, InventoryItem.id == KeptDuplicate.item_id)
-            .where(InventoryItem.path.in_(paths[start : start + KEPT_LOOKUP_BATCH]))
+            .where(InventoryItem.path.in_(paths[start : start + SQL_IN_BATCH]))
             .limit(1)
         )
         if held is not None:

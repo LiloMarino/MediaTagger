@@ -17,6 +17,7 @@ import { Button } from '@/shared/components/ui/button'
 import { Kbd } from '@/shared/components/ui/kbd'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { Spinner } from '@/shared/components/ui/spinner'
 import { useEscapeKey } from '@/shared/hooks/useEscapeKey'
 import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
@@ -26,7 +27,9 @@ import {
   type CleanupPhoto,
   type CleanupStateFilter,
   type CleanupSummary,
+  stateAfter,
   useCleanupDays,
+  useReadTab,
   useSetDecision,
 } from './api'
 import { baseName, formatDay, formatTime, TAB_LABELS } from './labels'
@@ -81,6 +84,9 @@ const TONES: Record<CleanupPhoto['state'], 'default' | 'auto' | 'discarded'> = {
 export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridProps) {
   const days = useCleanupDays(state)
   const setDecision = useSetDecision()
+  const selectTab = useReadTab()
+  const readTab = useReadTab()
+  // Os ids selecionados: valem também as fotos da aba que a rolagem ainda não carregou.
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
   const [anchorId, setAnchorId] = useState<number | null>(null)
   const [focus, setFocus] = useState<{ id: number; index: number } | null>(null)
@@ -93,6 +99,7 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
   const loadedDays = days.data?.pages.flatMap((page) => page.days) ?? []
   const photos = loadedDays.flatMap((day) => day.photos)
   const total = days.data?.pages[0]?.total_days ?? 0
+  const totalPhotos = days.data?.pages[0]?.total_photos ?? 0
   const ids = photos.map((photo) => photo.item_id)
   // A foto que sai da aba (decidida, com a lista lida de novo) passa o foco para a que ocupa o
   // lugar dela.
@@ -101,7 +108,7 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
       ? focus.id
       : (ids[Math.min(focus?.index ?? 0, ids.length - 1)] ?? null)
   const zoomed = photos.find((photo) => photo.item_id === zoomId) ?? null
-  const selectedCount = ids.filter((id) => selected.has(id)).length
+  const selectedCount = selected.size
   const loadMore = useSentinel(
     () => void days.fetchNextPage(),
     Boolean(days.hasNextPage) && !days.isFetchingNextPage && !days.isFetchNextPageError,
@@ -120,11 +127,29 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     return ids.slice(Math.min(start, end), Math.max(start, end) + 1)
   }
 
-  // As fotos que X, P e U alcançam: a seleção ou, sem ela, a que tem o foco.
+  // As fotos que X, P e U alcançam: a seleção inteira ou, sem ela, a que tem o foco.
   const targets = () => {
-    const chosen = ids.filter((id) => selected.has(id))
-    return chosen.length > 0 ? chosen : currentId === null ? [] : [currentId]
+    if (selected.size > 0) return [...selected]
+    return currentId === null ? [] : [currentId]
   }
+
+  // Seleciona todas as fotos da aba, as carregadas e as que a rolagem ainda não alcançou.
+  const selectWholeTab = () => {
+    if (selectTab.isPending) return
+    selectTab.mutate(state, {
+      onSuccess: (tab) => {
+        setSelected(new Set(tab.map((entry) => entry.item_id)))
+        setAnchorId(currentId)
+      },
+      onError: (error) => toast.error(error.message),
+    })
+  }
+
+  const clearSelection = () => {
+    setSelected(new Set())
+    setAnchorId(null)
+  }
+  useEscapeKey(clearSelection)
 
   // Devolve cada foto do lote à decisão de antes, uma requisição por decisão distinta.
   const undoBatch = (batch: DecisionBatch) => {
@@ -145,15 +170,37 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     if (last) undoBatch(last)
   }
 
-  // Grava a decisão e avisa com o "Desfazer" do lote; só entram no lote as fotos que mudam.
-  const decideOn = (itemIds: number[], decision: Decision) => {
-    if (itemIds.length === 0) return
-    const previous = new Map(
+  // Depois de decidir, a seleção só guarda o que ainda está na aba: com fotos não carregadas ela
+  // se desfaz; sem elas, saem as fotos que a decisão levou para outro estado.
+  const settleSelection = (itemIds: number[], decision: Decision) => {
+    if (itemIds.some((id) => !ids.includes(id))) {
+      clearSelection()
+      return
+    }
+    if (state === 'all') return
+    const leaving = new Set(
       photos
-        .filter((photo) => itemIds.includes(photo.item_id) && photo.decision !== decision)
-        .map((photo) => [photo.item_id, photo.decision] as const),
+        .filter((photo) => itemIds.includes(photo.item_id))
+        .filter((photo) => stateAfter(decision, photo.reason) !== state)
+        .map((photo) => photo.item_id),
+    )
+    setSelected((current) => new Set([...current].filter((id) => !leaving.has(id))))
+  }
+
+  // Grava a decisão e avisa com o "Desfazer" do lote; só entram no lote as fotos que mudam, com a
+  // decisão que `before` guarda para cada uma.
+  const applyDecision = (
+    itemIds: number[],
+    decision: Decision,
+    before: ReadonlyMap<number, Decision>,
+  ) => {
+    const previous = new Map(
+      itemIds
+        .filter((id) => before.has(id) && before.get(id) !== decision)
+        .map((id) => [id, before.get(id) ?? null] as const),
     )
     setDecision.mutate({ item_ids: itemIds, decision })
+    settleSelection(itemIds, decision)
     if (previous.size === 0) return
     const batch: DecisionBatch = { previous }
     batches.current.push(batch)
@@ -161,6 +208,29 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     toast(formatCount(previous.size, singular, plural), {
       duration: UNDO_TOAST_MS,
       action: { label: 'Desfazer', onClick: () => undoBatch(batch) },
+    })
+  }
+
+  // Decide sobre as fotos. As decisões de antes vêm das fotos carregadas; com fotos não
+  // carregadas, vêm da leitura da aba inteira feita neste momento.
+  const decideOn = (itemIds: number[], decision: Decision) => {
+    if (itemIds.length === 0) return
+    if (itemIds.every((id) => ids.includes(id))) {
+      applyDecision(
+        itemIds,
+        decision,
+        new Map(photos.map((photo) => [photo.item_id, photo.decision] as const)),
+      )
+      return
+    }
+    readTab.mutate(state, {
+      onSuccess: (tab) =>
+        applyDecision(
+          itemIds,
+          decision,
+          new Map(tab.map((entry) => [entry.item_id, entry.decision] as const)),
+        ),
+      onError: (error) => toast.error(error.message),
     })
   }
 
@@ -181,12 +251,6 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   }, [])
-
-  const clearSelection = () => {
-    setSelected(new Set())
-    setAnchorId(null)
-  }
-  useEscapeKey(clearSelection)
 
   const focusOn = (id: number) => setFocus({ id, index: ids.indexOf(id) })
 
@@ -225,7 +289,13 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || currentId === null) return
+    if (currentId === null) return
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
+      event.preventDefault()
+      if (!event.repeat) selectWholeTab()
+      return
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return
     const step = ARROWS[event.key]
     if (step) {
       event.preventDefault()
@@ -302,9 +372,22 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
                 Sem decisão <Kbd>U</Kbd>
               </Button>
             </div>
-            <Button className="ml-auto" variant="outline" size="sm" onClick={clearSelection}>
-              Limpar seleção <Kbd>Esc</Kbd>
-            </Button>
+            <div className="ml-auto flex flex-wrap gap-1.5">
+              {selectedCount < totalPhotos && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={selectTab.isPending}
+                  onClick={selectWholeTab}
+                >
+                  {selectTab.isPending && <Spinner />}
+                  Selecionar as {formatNumber(totalPhotos)} da aba <Kbd>Ctrl A</Kbd>
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={clearSelection}>
+                Limpar seleção <Kbd>Esc</Kbd>
+              </Button>
+            </div>
           </SelectionBar>
         ) : (
           <ShortcutLegend />
