@@ -16,7 +16,7 @@ from backend.config import (
     PathsConfig,
     save_config,
 )
-from backend.inventory.models import InventoryItem
+from backend.inventory.models import CleanupRound, InventoryItem
 from backend.inventory.photo import make_thumbnail
 from backend.inventory.signals import is_screenshot_by_name, premark_reason, sharpness_of
 from helpers import ORIGIN, encode, make_video, scene
@@ -284,6 +284,60 @@ def test_the_remark_applies_a_new_limit_to_the_stored_values(env: Env, make_clie
     env.configure(blur_limit=0)
     client.post(f"{CLEANUP}/remark", headers=ORIGIN)
     assert photos(client)["boa.jpg"]["reason"] is None
+
+
+def premarked_limits(client: TestClient) -> tuple[float | None, int | None]:
+    summary = client.get(f"{CLEANUP}/summary").json()
+    return summary["premarked_blur_limit"], summary["premarked_min_side"]
+
+
+def test_the_summary_has_no_premarked_limits_before_any_marking(env: Env, make_client) -> None:
+    client = make_client()
+
+    assert premarked_limits(client) == (None, None)
+
+
+def test_the_inventory_stores_the_limits_it_marked_with(env: Env, make_client) -> None:
+    put_image(env, "boa.jpg", sharp(1))
+    env.configure(blur_limit=77, min_side=123)
+    client = make_client()
+
+    run_entry(client)
+
+    assert premarked_limits(client) == (77, 123)
+
+
+def test_the_remark_stores_the_limits_in_a_single_row(env: Env, make_client) -> None:
+    put_image(env, "boa.jpg", sharp(1))
+    client = make_client()
+    run_entry(client)
+
+    env.configure(blur_limit=55, min_side=200)
+    client.post(f"{CLEANUP}/remark", headers=ORIGIN)
+    assert premarked_limits(client) == (55, 200)
+
+    env.configure(blur_limit=60, min_side=210)
+    client.post(f"{CLEANUP}/remark", headers=ORIGIN)
+    assert premarked_limits(client) == (60, 210)
+    with state(client).session() as session:
+        assert session.query(CleanupRound).count() == 1
+
+
+def test_the_signals_job_stores_the_limits_it_marked_with(env: Env, make_client) -> None:
+    put_image(env, "tremida.jpg", blurred(1))
+    client = make_client()
+    run_entry(client)
+    with state(client).session() as session:
+        for item in session.query(InventoryItem):
+            item.sharpness = None
+            item.has_camera_data = None
+        session.commit()
+
+    env.configure(blur_limit=88, min_side=150)
+    client.post(f"{CLEANUP}/signals", headers=ORIGIN)
+    wait(client)
+
+    assert premarked_limits(client) == (88, 150)
 
 
 def test_the_signals_job_fills_in_the_photos_that_were_inventoried_before(

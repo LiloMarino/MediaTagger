@@ -133,6 +133,16 @@ class DuplicateRound(Base):
     max_similarity: Mapped[int | None]
 
 
+class CleanupRound(Base):
+    """A última pré-marcação automática da Limpeza: uma linha, com os limites com que rodou."""
+
+    __tablename__ = "cleanup_round"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    blur_limit: Mapped[float] = mapped_column(Float)
+    min_side: Mapped[int]
+
+
 class KeptDuplicate(Base):
     """Uma cópia que a pessoa decidiu manter ("Manter as duas"): vira mídia comum enquanto o hash de
     conteúdo for o de quando ela decidiu, e "Voltar a ser duplicata" apaga o registro."""

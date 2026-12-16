@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0002"
+HEAD_REVISION = "v1_0003"
+RANGE_REVISION = "v1_0002"
 
 
 def head_revision() -> str:
@@ -102,7 +103,11 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert [item.revision for item in script.walk_revisions()] == [HEAD_REVISION, INITIAL_REVISION]
+    assert [item.revision for item in script.walk_revisions()] == [
+        HEAD_REVISION,
+        RANGE_REVISION,
+        INITIAL_REVISION,
+    ]
     assert head_revision() == HEAD_REVISION
 
 
@@ -127,6 +132,24 @@ def test_the_range_migration_keeps_the_round_of_a_database_on_the_previous_revis
         assert version.all() == [HEAD_REVISION]
     # A rodada de antes segue como estava e fica sem faixa conhecida.
     assert tuple(row) == (1, "2026-12-01 10:00:00", None, None)
+    engine.dispose()
+
+
+def test_the_cleanup_round_migration_adds_an_empty_table_to_the_previous_revision(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, RANGE_REVISION)
+    assert "cleanup_round" not in inspect(engine).get_table_names()
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("SELECT * FROM cleanup_round").all()
+        version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+        assert version.all() == [HEAD_REVISION]
+    # O banco de antes fica sem limites gravados até a primeira marcação.
+    assert rows == []
     engine.dispose()
 
 

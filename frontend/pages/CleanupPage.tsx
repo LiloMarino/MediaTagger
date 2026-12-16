@@ -58,6 +58,7 @@ export function CleanupPage() {
             <CleanupLimitsCard
               blurLimit={config.config.cleanup.blur_limit}
               minSide={config.config.cleanup.min_side}
+              lastMarking={summary}
               onRemark={() => remark.mutate()}
               remarkDisabled={remark.isPending || !!job}
               remarking={remark.isPending}

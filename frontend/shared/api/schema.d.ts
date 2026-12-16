@@ -1731,6 +1731,10 @@ export interface components {
             auto_by_reason: components["schemas"]["CleanupReasonCount"][];
             /** Missing Signals */
             missing_signals: number;
+            /** Premarked Blur Limit */
+            premarked_blur_limit: number | null;
+            /** Premarked Min Side */
+            premarked_min_side: number | null;
         };
         /** ConfigPatch */
         ConfigPatch: {

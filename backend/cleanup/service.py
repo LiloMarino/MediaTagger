@@ -22,7 +22,7 @@ from ..inventory.cleanup import (
     marked_for_cleanup,
     remark,
 )
-from ..inventory.models import InventoryItem
+from ..inventory.models import CleanupRound, InventoryItem
 from ..inventory.photo import read_camera_data
 from ..inventory.service import mark_moved
 from ..inventory.signals import CleanupReason, sharpness_of
@@ -93,6 +93,10 @@ class CleanupSummary(BaseModel):
     auto_by_reason: list[CleanupReasonCount]
     # As fotos cujos sinais (nitidez e EXIF) ainda não foram calculados.
     missing_signals: int
+    # Os limites da última marcação automática (nitidez e lado maior); vazios enquanto nenhuma
+    # marcação os gravou, como num banco de antes de eles serem guardados.
+    premarked_blur_limit: float | None
+    premarked_min_side: int | None
 
 
 class CleanupItem(BaseModel):
@@ -145,6 +149,7 @@ def summarize(session: Session) -> CleanupSummary:
         .group_by(InventoryItem.cleanup_reason)
         .order_by(func.count().desc(), InventoryItem.cleanup_reason)
     )
+    last_round = session.scalars(select(CleanupRound)).first()
     return CleanupSummary(
         photos=sum(counts.values()),
         none=counts.get("none", 0),
@@ -157,6 +162,8 @@ def summarize(session: Session) -> CleanupSummary:
             for reason, count in reasons
         ],
         missing_signals=_count(session, *_missing_signals_condition()),
+        premarked_blur_limit=last_round.blur_limit if last_round else None,
+        premarked_min_side=last_round.min_side if last_round else None,
     )
 
 

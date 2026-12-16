@@ -3,12 +3,12 @@ marcadas para descarte e a pré-marcação refeita a partir dos sinais guardados
 
 from typing import Literal, cast
 
-from sqlalchemy import ColumnElement, bindparam, case, select, update
+from sqlalchemy import ColumnElement, bindparam, case, delete, select, update
 
 from ..mediafiles import MediaKind, relative_to_inbox
 from ..state import StateDatabase
 from .duplicates import marked_items
-from .models import InventoryItem
+from .models import CleanupRound, InventoryItem
 from .signals import premark_reason
 
 DISCARD = "discard"
@@ -56,7 +56,8 @@ def not_marked_for_cleanup() -> ColumnElement[bool]:
 def remark(database: StateDatabase, inbox: str, blur_limit: float, min_side: int) -> int:
     """Refaz a pré-marcação de toda foto e vídeo registrados a partir dos sinais guardados, do
     caminho e dos limites de agora (nitidez e lado maior); as decisões de quem usa ficam como
-    estão. Devolve quantas mídias mudaram."""
+    estão. Guarda os limites com que rodou: é com eles que a tela sabe se um limite mudou desde a
+    última marcação. Devolve quantas mídias mudaram."""
     with database.session() as session:
         rows = session.execute(
             select(
@@ -91,5 +92,7 @@ def remark(database: StateDatabase, inbox: str, blur_limit: float, min_side: int
                 .values(cleanup_reason=bindparam("reason")),
                 changes,
             )
+        session.execute(delete(CleanupRound))
+        session.add(CleanupRound(blur_limit=blur_limit, min_side=min_side))
         session.commit()
     return len(changes)

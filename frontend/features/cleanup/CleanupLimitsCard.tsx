@@ -7,9 +7,13 @@ import { Card, CardContent } from '@/shared/components/ui/card'
 import { Input } from '@/shared/components/ui/input'
 import { Spinner } from '@/shared/components/ui/spinner'
 
+import type { CleanupSummary } from './api'
+
 type CleanupLimitsCardProps = {
   blurLimit: AppConfig['cleanup']['blur_limit']
   minSide: AppConfig['cleanup']['min_side']
+  // O resumo com os limites da última marcação; vazio enquanto ele carrega.
+  lastMarking: CleanupSummary | undefined
   onRemark: () => void
   // Uma tarefa em curso ou a marcação já pedida.
   remarkDisabled: boolean
@@ -17,16 +21,25 @@ type CleanupLimitsCardProps = {
 }
 
 // Os dois limites da sugestão automática, lado a lado: a nitidez mínima e o lado maior mínimo.
-// A mudança vale ao marcar de novo.
+// A mudança vale ao refazer as automáticas, e o botão só aparece quando um limite difere do usado
+// na última marcação.
 export function CleanupLimitsCard({
   blurLimit,
   minSide,
+  lastMarking,
   onRemark,
   remarkDisabled,
   remarking,
 }: CleanupLimitsCardProps) {
   const blur = useConfigField('cleanup.blur_limit', blurLimit, numberCodec)
   const side = useConfigField('cleanup.min_side', minSide, numberCodec)
+
+  // Sem limites gravados (banco de antes deles), o botão aparece até a primeira marcação.
+  const changed =
+    lastMarking !== undefined &&
+    (lastMarking.premarked_blur_limit !== blur.draft ||
+      lastMarking.premarked_min_side !== side.draft)
+  const error = blur.error ?? side.error
 
   // A marcação lê os limites já gravados: os dois campos terminam de salvar antes.
   const remark = async () => {
@@ -110,15 +123,28 @@ export function CleanupLimitsCard({
           <span className="text-sm text-muted-foreground">px</span>
         </div>
 
-        <Button variant="outline" size="sm" disabled={remarkDisabled} onClick={() => void remark()}>
-          {remarking && <Spinner />}
-          Marcar de novo
-        </Button>
-        <span className="ml-auto text-xs text-muted-foreground">
-          {blur.error ?? side.error ?? (
-            <>Marcar de novo refaz só as sugestões automáticas; o que você decidiu fica.</>
-          )}
-        </span>
+        {/* Refazer as automáticas */}
+        {changed && (
+          <div className="flex flex-col items-start gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={remarkDisabled}
+              onClick={() => void remark()}
+            >
+              {remarking && <Spinner />}
+              Refazer as automáticas com os limites novos
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Refaz só as sugestões automáticas; o que você decidiu fica.
+            </p>
+          </div>
+        )}
+        {error && (
+          <p className="text-xs text-destructive" role="alert">
+            {error}
+          </p>
+        )}
       </CardContent>
     </Card>
   )
