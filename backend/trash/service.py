@@ -8,6 +8,7 @@ cujo arquivo ainda existe é um arquivo da lixeira."""
 import hashlib
 import json
 import os
+import stat
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -100,35 +101,40 @@ def list_trash(session: Session) -> list[TrashedMedia]:
     ).all()
 
     sidecars: dict[tuple[int, str], TrashedFile] = {}
-    media_rows: list[tuple[JournalOperation, JournalRun]] = []
+    media_rows: list[tuple[TrashedFile, JournalRun]] = []
     for operation, run in rows:
-        if not os.path.isfile(operation.destination):
+        file = _file_of(operation)
+        if file is None:
             continue
         if operation.role == "sidecar":
-            sidecars[run.id, operation.source] = _file_of(operation)
+            sidecars[run.id, operation.source] = file
         else:
-            media_rows.append((operation, run))
+            media_rows.append((file, run))
     trashed = [
         TrashedMedia(
             run_id=run.id,
             run_kind=run.kind,  # type: ignore[arg-type]
             trashed_at=run.started_at,
-            media=_file_of(operation),
-            sidecar=sidecars.get((run.id, operation.source + SIDECAR_SUFFIX)),
+            media=media,
+            sidecar=sidecars.get((run.id, media.origin + SIDECAR_SUFFIX)),
         )
-        for operation, run in media_rows
+        for media, run in media_rows
     ]
     trashed.sort(key=lambda entry: (-entry.run_id, entry.media.origin))
     return trashed
 
 
-def _file_of(operation: JournalOperation) -> TrashedFile:
-    return TrashedFile(
-        operation.id,
-        operation.source,
-        operation.destination,
-        os.stat(operation.destination).st_size,
-    )
+def _file_of(operation: JournalOperation) -> TrashedFile | None:
+    """O arquivo da operação como está no disco agora, ou None se ele saiu da lixeira. Uma
+    restauração ou um esvaziamento pode estar tirando arquivos dela enquanto a lista é montada,
+    então existir e ter tamanho saem da mesma leitura."""
+    try:
+        info = os.stat(operation.destination)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    return TrashedFile(operation.id, operation.source, operation.destination, info.st_size)
 
 
 class TrashItemInfo(BaseModel):
