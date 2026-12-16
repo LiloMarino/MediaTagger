@@ -33,11 +33,10 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F55**](#f55) | Correção | Correções do playtest de 16/12 | M3 | — | Médio | Bom | ⏳ |
 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (53 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (54 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -94,6 +93,7 @@
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | — | — | ✅ |
 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | — | — | ✅ |
+| [**F55**](#f55) | Correção | Correções do playtest de 16/12 | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -106,7 +106,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F55**](#f55) | Correção | Correções do playtest de 16/12 | M3 · 14º | 1 | Médio | Bom | ⏳ |
+| [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 · 15º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -176,7 +176,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 13/15 concluídos
+> **Progresso:** 14/15 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -193,7 +193,7 @@
 | 11 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | — | ✅ Concluído |
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | — | ✅ Concluído |
 | 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | — | ✅ Concluído |
-| 14 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | — | ⏳ Pendente |
+| 14 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | — | ✅ Concluído |
 | 15 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | [F55](#f55) | ⏳ Pendente |
 
 ### M4 — HD
@@ -231,7 +231,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F55** | Correção | Correções do playtest de 16/12 | N1 | D7 | M3 | — | Médio | Médio | Alto | Bom |
 | **F56** | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | N1 | D6 | M3 | [F55](#f55) | Médio | Baixo | Alto | Bom |
 
 <a id="f12"></a>
@@ -239,23 +238,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f55"></a>
-**F55 — Correções do playtest de 16/12.** Lote do que a sessão de 16/12 achou em Duplicatas, Limpeza, Lixeira e Início, junto da conferência automática de 14/12.
-
-- **Miniatura de outra mídia em Duplicatas.** A miniatura e a prévia da cópia saem de `/api/duplicates/members/{member_id}/...` (`DuplicateMemberCard.tsx`, `CompareDialog.tsx`), e a busca (`refresh_groups` em `backend/inventory/duplicates.py`) apaga e recria todas as linhas de `duplicate_member`, que recomeçam do id 1. Depois de "Buscar de novo", "Voltar a ser duplicata" ou "Desfazer", a mesma URL aponta para outra mídia, e o navegador mostra a imagem que guardou dela (a resposta não tem `Cache-Control`, só `ETag` e `Last-Modified`). Conserto: a URL da imagem nomeia a mídia (o item da entrada ou o arquivo da Biblioteca), não a linha do grupo; o `MediaThumbnail` volta a tentar quando a URL muda.
-- **"Voltar a ser duplicata" na hora.** Hoje ele apaga o `KeptDuplicate` e põe a busca inteira na fila (`/api/duplicates/restore`), e a tela troca a lista pelo cartão de progresso. Passa a devolver a cópia ao grupo no próprio pedido, comparando só ela com as impressões já guardadas; o grupo que tinha sido apagado por ficar sem cópia renasce. Vale também para o "Desfazer" do aviso de "Manter as duas" e para o desfazer pelo Histórico de uma execução de "Tirar as cópias", em que as cópias que voltam à entrada voltam aos grupos (hoje só com "Buscar de novo").
-- **"Tirar as cópias" sem tomar a tela.** A execução continua na fila (mover entre discos pode demorar), mas a lista fica na tela durante ela: a cópia some quando sai, e o progresso aparece no chip do topo e no painel. O cartão de progresso no lugar da lista fica só para a busca.
-- **"Manter as duas" no Histórico.** Cada "Manter" (de uma cópia ou da seleção) vira uma execução no Histórico, com "Desfazer" do lote inteiro, que devolve as cópias aos grupos. É a primeira decisão sem arquivo no diário; o desfazer das que mexem em arquivo segue igual.
-- **Desfazer e telas desatualizadas.** Uma tarefa curta (mover 1 cópia leva 0,0 s, pelo log) começa e termina entre duas leituras de `/api/jobs` (uma por segundo), e o `useRefreshOnJobChange` (`shared/api/jobs.ts`) nunca a vê: as telas que só ele atualiza ficam com o dado de antes. Faltam também invalidações: o aviso de cópias por decidir da Classificação depois de manter, voltar e tirar; a Lixeira depois de tirar e de desfazer; Duplicatas depois do descarte da Limpeza e do Aplicar; Limpeza, Classificação e Revisão depois do desfazer. Conserto: o fim de toda tarefa atualiza as telas, por curta que seja, e cada ação atualiza tudo o que mostra o que ela mudou.
-- **Ctrl+Z na grade da Limpeza.** X, P e U (`CleanupGrid.tsx`) gravam a decisão sem aviso e sem desfazer; só o modo uma a uma tem Ctrl+Z. Na grade, cada decisão mostra o aviso com "Desfazer", como em Duplicatas, e Ctrl+Z desfaz a última (a da seleção inteira, se foi em várias).
-- **Lixeira: 400 depois de restaurar.** Ao terminar, a restauração atualiza tudo o que começa com `trash`, inclusive a prévia do diálogo ainda aberto (`['trash', 'restore-preview', ids]`), que é lida de novo com mídias que já saíram da lixeira e recebe "Há mídias que não estão mais na lixeira." (400, duas vezes no console). Conserto: as prévias, que leem o disco de agora, ficam fora dessa atualização.
-- **Início com todas as etapas.** O Início (`pages/HomePage.tsx`) mostra sempre Inventariadas e Duplicatas, Classificadas e Revisadas só com dado, e não tem Limpeza nem Aplicar. Passa a ter uma linha por etapa, na ordem da barra (Entrada, Duplicatas, Limpeza, Classificação, Revisão, Aplicar), sempre, com o que falta quando a etapa está vazia.
-- **Tecla segurada no modo uma a uma.** ← → e Espaço seguram e repetem (`event.repeat`, em `PhotoReview.tsx`), e cada repetição decide ou pula outra foto, sem ser vista. A repetição passa a ser ignorada. O "73 puladas com 39 na aba" da conferência de 14/12 não se reproduz pelo código: o cartão conta os passos da fila lida ao abrir, e o 39 era provavelmente a contagem da aba, lida de novo depois; a linha continua no `conferir.md`.
-
-Decidido em 16/12/2026: "Voltar a ser duplicata" e o desfazer devolvem a cópia ao grupo sem busca; "Tirar as cópias" deixa a lista na tela; "Manter" entra no Histórico com desfazer do lote, e a aba Mantidas ganha seleção (o desenho dela vai na F56).
-
-Também em 16/12, fora do código: o banco de quem usa tinha 473 marcas de "mantida" gravadas pela execução de 14/12, do tempo em que toda parecida desmarcada virava mantida. As marcas foram apagadas, com cópia de segurança, e "Buscar de novo" devolve as parecidas aos grupos.
 
 <a id="f56"></a>
 **F56 — Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable.** No playtest de 16/12, quem usa achou três peças mal resolvidas, embora as três tenham saído da rodada da F52:
@@ -377,6 +359,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F52** | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | N1 | D6 | M3 |
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 |
 | **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 |
+| **F55** | Correção | Correções do playtest de 16/12 | N1 | D7 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -713,6 +696,23 @@ O que muda:
 O desenho das abas e do modo uma a uma passa pela design-canvas junto da F52.
 
 Decidido em 14/12/2026: a foto leva um motivo só, na prioridade print, resolução baixa, tremida (uma foto de 640×480 tremida aparece como "resolução baixa", porque a nitidez medida numa foto pequena é menos confiável); o modo uma a uma percorre a aba escolhida.
+
+<a id="f55"></a>
+**F55 — Correções do playtest de 16/12.** Lote do que a sessão de 16/12 achou em Duplicatas, Limpeza, Lixeira e Início, junto da conferência automática de 14/12.
+
+- **Miniatura de outra mídia em Duplicatas.** A miniatura e a prévia da cópia saem de `/api/duplicates/members/{member_id}/...` (`DuplicateMemberCard.tsx`, `CompareDialog.tsx`), e a busca (`refresh_groups` em `backend/inventory/duplicates.py`) apaga e recria todas as linhas de `duplicate_member`, que recomeçam do id 1. Depois de "Buscar de novo", "Voltar a ser duplicata" ou "Desfazer", a mesma URL aponta para outra mídia, e o navegador mostra a imagem que guardou dela (a resposta não tem `Cache-Control`, só `ETag` e `Last-Modified`). Conserto: a URL da imagem nomeia a mídia (o item da entrada ou o arquivo da Biblioteca), não a linha do grupo; o `MediaThumbnail` volta a tentar quando a URL muda.
+- **"Voltar a ser duplicata" na hora.** Hoje ele apaga o `KeptDuplicate` e põe a busca inteira na fila (`/api/duplicates/restore`), e a tela troca a lista pelo cartão de progresso. Passa a devolver a cópia ao grupo no próprio pedido, comparando só ela com as impressões já guardadas; o grupo que tinha sido apagado por ficar sem cópia renasce. Vale também para o "Desfazer" do aviso de "Manter as duas" e para o desfazer pelo Histórico de uma execução de "Tirar as cópias", em que as cópias que voltam à entrada voltam aos grupos (hoje só com "Buscar de novo").
+- **"Tirar as cópias" sem tomar a tela.** A execução continua na fila (mover entre discos pode demorar), mas a lista fica na tela durante ela: a cópia some quando sai, e o progresso aparece no chip do topo e no painel. O cartão de progresso no lugar da lista fica só para a busca.
+- **"Manter as duas" no Histórico.** Cada "Manter" (de uma cópia ou da seleção) vira uma execução no Histórico, com "Desfazer" do lote inteiro, que devolve as cópias aos grupos. É a primeira decisão sem arquivo no diário; o desfazer das que mexem em arquivo segue igual.
+- **Desfazer e telas desatualizadas.** Uma tarefa curta (mover 1 cópia leva 0,0 s, pelo log) começa e termina entre duas leituras de `/api/jobs` (uma por segundo), e o `useRefreshOnJobChange` (`shared/api/jobs.ts`) nunca a vê: as telas que só ele atualiza ficam com o dado de antes. Faltam também invalidações: o aviso de cópias por decidir da Classificação depois de manter, voltar e tirar; a Lixeira depois de tirar e de desfazer; Duplicatas depois do descarte da Limpeza e do Aplicar; Limpeza, Classificação e Revisão depois do desfazer. Conserto: o fim de toda tarefa atualiza as telas, por curta que seja, e cada ação atualiza tudo o que mostra o que ela mudou.
+- **Ctrl+Z na grade da Limpeza.** X, P e U (`CleanupGrid.tsx`) gravam a decisão sem aviso e sem desfazer; só o modo uma a uma tem Ctrl+Z. Na grade, cada decisão mostra o aviso com "Desfazer", como em Duplicatas, e Ctrl+Z desfaz a última (a da seleção inteira, se foi em várias).
+- **Lixeira: 400 depois de restaurar.** Ao terminar, a restauração atualiza tudo o que começa com `trash`, inclusive a prévia do diálogo ainda aberto (`['trash', 'restore-preview', ids]`), que é lida de novo com mídias que já saíram da lixeira e recebe "Há mídias que não estão mais na lixeira." (400, duas vezes no console). Conserto: as prévias, que leem o disco de agora, ficam fora dessa atualização.
+- **Início com todas as etapas.** O Início (`pages/HomePage.tsx`) mostra sempre Inventariadas e Duplicatas, Classificadas e Revisadas só com dado, e não tem Limpeza nem Aplicar. Passa a ter uma linha por etapa, na ordem da barra (Entrada, Duplicatas, Limpeza, Classificação, Revisão, Aplicar), sempre, com o que falta quando a etapa está vazia.
+- **Tecla segurada no modo uma a uma.** ← → e Espaço seguram e repetem (`event.repeat`, em `PhotoReview.tsx`), e cada repetição decide ou pula outra foto, sem ser vista. A repetição passa a ser ignorada. O "73 puladas com 39 na aba" da conferência de 14/12 não se reproduz pelo código: o cartão conta os passos da fila lida ao abrir, e o 39 era provavelmente a contagem da aba, lida de novo depois; a linha continua no `conferir.md`.
+
+Decidido em 16/12/2026: "Voltar a ser duplicata" e o desfazer devolvem a cópia ao grupo sem busca; "Tirar as cópias" deixa a lista na tela; "Manter" entra no Histórico com desfazer do lote, e a aba Mantidas ganha seleção (o desenho dela vai na F56).
+
+Também em 16/12, fora do código: o banco de quem usa tinha 473 marcas de "mantida" gravadas pela execução de 14/12, do tempo em que toda parecida desmarcada virava mantida. As marcas foram apagadas, com cópia de segurança, e "Buscar de novo" devolve as parecidas aos grupos.
 
 ---
 
