@@ -33,12 +33,11 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 | — | Baixo | Excelente | ⏳ |
 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | M3 | — | Baixo | Bom | ⏳ |
 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (56 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (57 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -98,6 +97,7 @@
 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | M3 | — | — | — | ✅ |
 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | M3 | — | — | — | ✅ |
+| [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -110,7 +110,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 · 17º | 0 | Baixo | Excelente | ⏳ |
 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | M3 · 18º | 0 | Baixo | Bom | ⏳ |
 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 · 19º | 0 | Baixo | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
@@ -182,7 +181,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 16/19 concluídos
+> **Progresso:** 17/19 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -202,7 +201,7 @@
 | 14 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | — | ✅ Concluído |
 | 15 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | — | ✅ Concluído |
 | 16 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | — | ✅ Concluído |
-| 17 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | — | ⏳ Pendente |
+| 17 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | — | ✅ Concluído |
 | 18 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | — | ⏳ Pendente |
 | 19 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | — | ⏳ Pendente |
 
@@ -241,7 +240,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F58** | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | N1 | — | M3 | — | Baixo | Baixo | Bom | Excelente |
 | **F59** | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
 | **F60** | Melhoria | Limpeza: selecionar todas as fotos da aba | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
 
@@ -250,21 +248,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f58"></a>
-**F58 — Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa.** Achado na crítica da impeccable da rodada da F56, em Duplicatas (`pages/DuplicatesPage.tsx`):
-
-- Trocar para Mantidas e voltar perde a seleção, o corte de "Marcar a partir de" e a posição da rolagem, porque a lista de grupos só existe com a aba Duplicatas aberta.
-- As abas somem enquanto uma tarefa roda (busca ou envio), e quem está em Mantidas perde o lugar.
-- A aba Duplicatas não mostra quantos grupos tem, ao contrário de Mantidas.
-- Botão desabilitado durante a tarefa não diz por quê.
-
-Fica: a seleção (dos grupos e de Mantidas), o corte e a rolagem sobrevivem à troca de aba; as abas ficam à mostra durante qualquer tarefa; Duplicatas leva a contagem de grupos; e o motivo dos botões travados aparece numa linha de texto.
-
-Decidido em 16/12/2026:
-
-- A lista de grupos dá lugar a "Buscando… a lista volta quando a busca terminar" só durante as tarefas que refazem os grupos, a busca e o inventário. Com as outras tarefas, as duas abas ficam navegáveis e só os botões que mudam algo travam; Mantidas fica sempre visível.
-- O motivo do botão travado é uma frase visível sem passar o mouse, no topo da lista e na barra de Mantidas ("Manter, tirar e voltar esperam a busca terminar"), no padrão do cartão do Inventário.
 
 <a id="f59"></a>
 **F59 — Limpeza: refazer as automáticas só quando um limite mudou.** Achado na crítica da impeccable da rodada da F56, no cartão de limites da Limpeza (`features/cleanup/CleanupLimitsCard.tsx`): "Marcar de novo" fica sempre visível, mesmo sem nenhum limite mudado, e a frase que explica o que ele faz ("refaz só as sugestões automáticas; o que você decidiu fica") mora na outra ponta do cartão, a uns 500 px do botão.
@@ -394,6 +377,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F55** | Correção | Correções do playtest de 16/12 | N1 | D7 | M3 |
 | **F56** | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | N1 | D6 | M3 |
 | **F57** | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | N1 | D7, D12 | M3 |
+| **F58** | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | N1 | — | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -774,6 +758,21 @@ Decidido em 16/12/2026, entre duas variantes de cada peça ao lado do "Hoje" (de
 - A divisão por origem ganha "Ver as N automáticas", que abre a aba das descartadas automaticamente para conferir antes de mandar.
 
 Decidido em 16/12/2026: o "Desfazer" mora no aviso fixo, não num toast, porque o envio roda em segundo plano e um toast de 10 s pode sumir antes de a tarefa terminar; e passa pela prévia confirmada, como toda ação que move arquivo (D7).
+
+<a id="f58"></a>
+**F58 — Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa.** Achado na crítica da impeccable da rodada da F56, em Duplicatas (`pages/DuplicatesPage.tsx`):
+
+- Trocar para Mantidas e voltar perde a seleção, o corte de "Marcar a partir de" e a posição da rolagem, porque a lista de grupos só existe com a aba Duplicatas aberta.
+- As abas somem enquanto uma tarefa roda (busca ou envio), e quem está em Mantidas perde o lugar.
+- A aba Duplicatas não mostra quantos grupos tem, ao contrário de Mantidas.
+- Botão desabilitado durante a tarefa não diz por quê.
+
+Fica: a seleção (dos grupos e de Mantidas), o corte e a rolagem sobrevivem à troca de aba; as abas ficam à mostra durante qualquer tarefa; Duplicatas leva a contagem de grupos; e o motivo dos botões travados aparece numa linha de texto.
+
+Decidido em 16/12/2026:
+
+- A lista de grupos dá lugar a "Buscando… a lista volta quando a busca terminar" só durante as tarefas que refazem os grupos, a busca e o inventário. Com as outras tarefas, as duas abas ficam navegáveis e só os botões que mudam algo travam; Mantidas fica sempre visível.
+- O motivo do botão travado é uma frase visível sem passar o mouse, no topo da lista e na barra de Mantidas ("Manter, tirar e voltar esperam a busca terminar"), no padrão do cartão do Inventário.
 
 ---
 
