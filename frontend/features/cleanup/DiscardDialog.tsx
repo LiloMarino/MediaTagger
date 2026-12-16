@@ -1,3 +1,4 @@
+import type { JobInfo } from '@/shared/api/jobs'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -15,9 +16,9 @@ import { formatCount, formatNumber, formatSize } from '@/shared/lib/format'
 import { type CleanupPreview, isPreviewChanged, useDiscardMarked, useDiscardPreview } from './api'
 import { REASON_COUNTS } from './labels'
 
-// "2 por você, 7 automáticas (4 prints, 2 tremidas, 1 resolução baixa)": quem decidiu o descarte
-// de cada foto da prévia.
-function describeOrigins(items: CleanupPreview['items']) {
+// Quem decidiu o descarte de cada foto da prévia: quantas por você, quantas automáticas e, destas,
+// o detalhe por motivo ("4 prints, 2 tremidas").
+function countOrigins(items: CleanupPreview['items']) {
   const byYou = items.filter((item) => item.decision === 'discard').length
   const reasons = new Map<string, number>()
   for (const item of items) {
@@ -29,30 +30,35 @@ function describeOrigins(items: CleanupPreview['items']) {
   const details = (Object.keys(REASON_COUNTS) as (keyof typeof REASON_COUNTS)[])
     .filter((reason) => reasons.has(reason))
     .map((reason) => formatCount(reasons.get(reason) ?? 0, ...REASON_COUNTS[reason]))
-  return `${formatNumber(byYou)} por você, ${formatCount(automatic, 'automática', 'automáticas')}${
-    details.length > 0 ? ` (${details.join(', ')})` : ''
-  }`
+  return { byYou, automatic, details }
 }
 
 type DiscardDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onDone: () => void
+  // Recebe a tarefa de envio que o servidor aceitou: é por ela que a tela acha a execução do diário.
+  onDone: (queueId: JobInfo['queue_id']) => void
+  // Fecha o diálogo e leva à aba das automáticas, para conferir antes de mandar.
+  onSeeAuto: () => void
 }
 
-// A prévia do descarte: quantas fotos e quanto espaço saem da entrada, antes de ir para a Lixeira.
-export function DiscardDialog({ open, onOpenChange, onDone }: DiscardDialogProps) {
+// A prévia do envio: quantas fotos descartadas e quanto espaço saem da entrada para a Lixeira.
+export function DiscardDialog({ open, onOpenChange, onDone, onSeeAuto }: DiscardDialogProps) {
   const { data: preview, error } = useDiscardPreview(open)
   const discard = useDiscardMarked()
+  const origins = preview && countOrigins(preview.items)
+  const sendLabel = preview
+    ? `Mandar ${formatNumber(preview.items.length)} para a Lixeira`
+    : 'Mandar para a Lixeira'
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Descartar as fotos marcadas</DialogTitle>
+          <DialogTitle>{sendLabel}</DialogTitle>
           <DialogDescription>
-            Nada é apagado: cada foto vai para a Lixeira do app, com o sidecar, e o Histórico
-            desfaz. Quem volta da Lixeira ou do Histórico chega à entrada sem decisão.
+            Nada é apagado: cada foto descartada vai para a Lixeira do app, com o sidecar, e o
+            Histórico desfaz. Quem volta da Lixeira ou do Histórico chega à entrada sem decisão.
           </DialogDescription>
         </DialogHeader>
         {error && (
@@ -67,7 +73,22 @@ export function DiscardDialog({ open, onOpenChange, onDone }: DiscardDialogProps
               {formatCount(preview.items.length, 'foto vai', 'fotos vão')} para a Lixeira,{' '}
               {formatSize(preview.size_bytes)} saem da entrada.
             </p>
-            <p className="text-muted-foreground">{describeOrigins(preview.items)}.</p>
+            {origins && (
+              <p className="text-muted-foreground">
+                {formatNumber(origins.byYou)} por você,{' '}
+                {formatCount(origins.automatic, 'automática', 'automáticas')}
+                {origins.details.length > 0 && ` (${origins.details.join(', ')})`}.
+              </p>
+            )}
+            {origins && origins.automatic > 0 && (
+              <div>
+                <Button variant="link" onClick={onSeeAuto}>
+                  {origins.automatic === 1
+                    ? 'Ver a 1 automática'
+                    : `Ver as ${formatNumber(origins.automatic)} automáticas`}
+                </Button>
+              </div>
+            )}
           </div>
         )}
         {discard.error && (
@@ -76,14 +97,21 @@ export function DiscardDialog({ open, onOpenChange, onDone }: DiscardDialogProps
           </Alert>
         )}
         <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
           <Button
             disabled={!preview || preview.items.length === 0 || discard.isPending}
             onClick={() =>
-              preview && discard.mutate({ fingerprint: preview.fingerprint }, { onSuccess: onDone })
+              preview &&
+              discard.mutate(
+                { fingerprint: preview.fingerprint },
+                { onSuccess: (job) => onDone(job.queue_id) },
+              )
             }
           >
             {discard.isPending && <Spinner />}
-            Descartar
+            {sendLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

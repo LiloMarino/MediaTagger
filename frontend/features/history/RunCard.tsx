@@ -11,11 +11,11 @@ import {
   CardHeader,
   CardTitle,
 } from '@/shared/components/ui/card'
+import { UndoDialog } from '@/shared/components/UndoDialog'
 import { formatCount, formatDate, formatDateTime } from '@/shared/lib/format'
 
 import { RunReportTable } from './RunReportTable'
 import { RunStatusBadge } from './RunStatusBadge'
-import { UndoDialog } from './UndoDialog'
 
 const KIND_TITLE: Record<JournalRunInfo['kind'], string> = {
   move_duplicates: 'Mover duplicatas',

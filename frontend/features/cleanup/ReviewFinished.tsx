@@ -2,6 +2,7 @@ import { ArrowLeftIcon, TrashIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import type { JobInfo } from '@/shared/api/jobs'
 import { EmptyCard } from '@/shared/components/EmptyCard'
 import { Button } from '@/shared/components/ui/button'
 import { formatCount, formatNumber } from '@/shared/lib/format'
@@ -21,7 +22,8 @@ type ReviewFinishedProps = {
   // Outra tarefa em curso: descartar espera ela terminar.
   busy: boolean
   gridPath: string
-  onDiscarded: () => void
+  onDiscarded: (queueId: JobInfo['queue_id']) => void
+  onSeeAuto: () => void
 }
 
 // O fim da fila: o resumo do que foi decidido e os caminhos para a grade e para a Lixeira.
@@ -35,6 +37,7 @@ export function ReviewFinished({
   busy,
   gridPath,
   onDiscarded,
+  onSeeAuto,
 }: ReviewFinishedProps) {
   const [discarding, setDiscarding] = useState(false)
   const [singular, plural] = TAB_SUBJECTS[tab]
@@ -63,7 +66,12 @@ export function ReviewFinished({
         {marked > 0 &&
           `Vão para a Lixeira ${formatCount(marked, 'foto', 'fotos')} (as que você descartou e as sugeridas que ficaram) quando você mandar; até lá dá para mudar de ideia na grade.`}
       </EmptyCard>
-      <DiscardDialog open={discarding} onOpenChange={setDiscarding} onDone={onDiscarded} />
+      <DiscardDialog
+        open={discarding}
+        onOpenChange={setDiscarding}
+        onDone={onDiscarded}
+        onSeeAuto={onSeeAuto}
+      />
     </>
   )
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { useCalculateSignals, useCleanupSummary, useRemark } from '@/features/cleanup/api'
 import { CleanupGrid } from '@/features/cleanup/CleanupGrid'
 import { CleanupLimitsCard } from '@/features/cleanup/CleanupLimitsCard'
 import { CleanupTabs } from '@/features/cleanup/CleanupTabs'
 import { DiscardDialog } from '@/features/cleanup/DiscardDialog'
+import { DiscardNotice } from '@/features/cleanup/DiscardNotice'
 import { parseTab } from '@/features/cleanup/labels'
 import { TrashSummary } from '@/features/cleanup/TrashSummary'
 import { useConfig } from '@/shared/api/config'
@@ -15,7 +16,6 @@ import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { NextStepCard } from '@/shared/components/NextStepCard'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
-import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { formatCount, formatProportion } from '@/shared/lib/format'
 
@@ -27,9 +27,9 @@ export function CleanupPage() {
   const remark = useRemark()
   const signals = useCalculateSignals()
   const [discarding, setDiscarding] = useState(false)
-  // A revisão uma a uma volta para cá com o descarte já feito.
+  // A tarefa do último envio para a Lixeira; a revisão uma a uma volta para cá com a dela.
   const location = useLocation()
-  const [discarded, setDiscarded] = useState(location.state?.discarded === true)
+  const [sentQueueId, setSentQueueId] = useState<number | null>(location.state?.sentQueueId ?? null)
   const [params, setParams] = useSearchParams()
   const tab = parseTab(params.get('state'))
 
@@ -91,16 +91,8 @@ export function CleanupPage() {
           nitidez e do EXIF: a sugestão dela aparece quando o cálculo termina.
         </p>
       )}
-      {discarded && !job && (
-        <Alert>
-          <AlertTitle>Descarte concluído</AlertTitle>
-          <AlertDescription>
-            O relatório e o botão de desfazer estão no Histórico.
-            <Button variant="link" nativeButton={false} render={<Link to="/history" />}>
-              Abrir o Histórico
-            </Button>
-          </AlertDescription>
-        </Alert>
+      {sentQueueId !== null && (
+        <DiscardNotice queueId={sentQueueId} onClose={() => setSentQueueId(null)} />
       )}
 
       {/* Abas por decisão */}
@@ -140,9 +132,13 @@ export function CleanupPage() {
       <DiscardDialog
         open={discarding}
         onOpenChange={setDiscarding}
-        onDone={() => {
+        onDone={(queueId) => {
           setDiscarding(false)
-          setDiscarded(true)
+          setSentQueueId(queueId)
+        }}
+        onSeeAuto={() => {
+          setDiscarding(false)
+          setParams({ state: 'auto' }, { replace: true })
         }}
       />
     </div>

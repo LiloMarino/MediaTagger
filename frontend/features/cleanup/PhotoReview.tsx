@@ -180,7 +180,8 @@ export function PhotoReview({
           marked={marked}
           busy={busy}
           gridPath={gridPath}
-          onDiscarded={() => void navigate(gridPath, { state: { discarded: true } })}
+          onDiscarded={(sentQueueId) => void navigate(gridPath, { state: { sentQueueId } })}
+          onSeeAuto={() => void navigate('/cleanup?state=auto')}
         />
         {last && (
           <div>
