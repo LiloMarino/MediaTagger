@@ -1,5 +1,5 @@
 import { HistoryIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 
 import {
@@ -15,31 +15,55 @@ import { KeptList } from '@/features/duplicates/KeptList'
 import { ToleranceCard } from '@/features/duplicates/ToleranceCard'
 import { useConfig } from '@/shared/api/config'
 import { useFlow } from '@/shared/api/flow'
-import { useCurrentJob } from '@/shared/api/jobs'
+import { type JobInfo, useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { NextStepCard } from '@/shared/components/NextStepCard'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
+import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
 import { Skeleton } from '@/shared/components/ui/skeleton'
-import { Tabs, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
-import { formatCount } from '@/shared/lib/format'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
+import { formatCount, formatNumber } from '@/shared/lib/format'
 
 type DuplicatesTab = 'groups' | 'kept'
+
+// As tarefas que refazem os grupos: enquanto uma delas roda, a lista de grupos não vale.
+const REGROUPING_KINDS: JobInfo['kind'][] = ['find_duplicates', 'inventory']
+
+// Como o motivo dos botões travados chama a tarefa em curso.
+const TASK_NAMES: Partial<Record<JobInfo['kind'], string>> = {
+  find_duplicates: 'a busca',
+  inventory: 'o inventário',
+  move_duplicates: 'a retirada das cópias',
+}
 
 export function DuplicatesPage() {
   const [tab, setTab] = useState<DuplicatesTab>('groups')
   const { data: job } = useCurrentJob()
   const { data: config } = useConfig()
   const { data: flow } = useFlow()
-  // A execução de "Tirar as cópias" deixa a lista na tela, lida a cada segundo; qualquer outra
-  // tarefa (a busca) muda os grupos inteiros, e a lista espera ela terminar.
+  // As listas ficam vivas com qualquer tarefa; só a busca e o inventário refazem os grupos, e
+  // então a lista de grupos espera o fim deles. A execução de "Tirar as cópias" deixa as listas
+  // na tela, lidas a cada segundo.
   const moving = job?.kind === 'move_duplicates'
-  const listed = !job || moving
-  const { data: preview, error } = useDuplicatesPreview(listed, moving)
-  const groups = useDuplicateGroups(listed, moving)
+  const regrouping = job !== null && job !== undefined && REGROUPING_KINDS.includes(job.kind)
+  // O motivo dos botões que mudam algo: o nome da tarefa em curso.
+  const blockedBy = job ? (TASK_NAMES[job.kind] ?? 'a tarefa em curso') : null
+  const { data: preview, error } = useDuplicatesPreview(!regrouping, moving)
+  const groups = useDuplicateGroups(!regrouping, moving)
   const firstPage = groups.data?.pages[0]
-  const kept = useKeptMedia(listed, moving)
+  const kept = useKeptMedia(true, moving)
+
+  // Cada aba guarda a rolagem da página de quando foi deixada, e a devolve ao voltar.
+  const scrollByTab = useRef<Record<DuplicatesTab, number>>({ groups: 0, kept: 0 })
+  const changeTab = (next: DuplicatesTab) => {
+    scrollByTab.current[tab] = window.scrollY
+    setTab(next)
+  }
+  useLayoutEffect(() => {
+    window.scrollTo(0, scrollByTab.current[tab])
+  }, [tab])
   const move = useMoveDuplicates()
   const search = useSearchDuplicates()
 
@@ -68,25 +92,13 @@ export function DuplicatesPage() {
       {/* Progresso da busca; o da execução fica no painel de tarefas do topo */}
       {moving ? (
         <p className="text-sm text-muted-foreground">
-          Tirando as cópias: o andamento está no painel de tarefas, no topo. A busca, manter, trocar
-          a referência e voltar a ser duplicata esperam a tarefa terminar.
+          Tirando as cópias: o andamento está no painel de tarefas, no topo.
         </p>
       ) : (
         <StageJobCard kinds={['find_duplicates', 'move_duplicates']} />
       )}
 
       {/* Erros da prévia, da busca e da execução */}
-      {error && (
-        <Alert variant="destructive">
-          <AlertTitle>Não foi possível montar a prévia</AlertTitle>
-          <AlertDescription>
-            {error.message}
-            <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
-              Abrir a Entrada
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
       {search.error && (
         <Alert variant="destructive">
           <AlertTitle>Não foi possível buscar</AlertTitle>
@@ -113,56 +125,82 @@ export function DuplicatesPage() {
         </Alert>
       )}
 
-      {/* Filtro */}
-      {listed && !error && (
-        <Tabs
-          value={tab}
-          onValueChange={(value: string) => {
-            if (value === 'groups' || value === 'kept') setTab(value)
-          }}
-        >
-          <TabsList aria-label="Filtro das duplicatas">
-            <TabsTrigger value="groups">Duplicatas</TabsTrigger>
-            <TabsTrigger value="kept">
-              {kept.data ? `Mantidas (${kept.data.items.length})` : 'Mantidas'}
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
+      {/* Abas */}
+      <Tabs
+        value={tab}
+        onValueChange={(value: string) => changeTab(value === 'kept' ? 'kept' : 'groups')}
+      >
+        <TabsList aria-label="Filtro das duplicatas">
+          <TabsTrigger value="groups" className="gap-2">
+            Duplicatas
+            {!regrouping && firstPage?.searched && (
+              <Badge variant="secondary">{formatNumber(firstPage.total)}</Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="kept" className="gap-2">
+            Mantidas
+            {kept.data && <Badge variant="secondary">{formatNumber(kept.data.items.length)}</Badge>}
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Mantidas */}
-      {listed && !error && tab === 'kept' && (
-        <KeptList locked={!!job} live={moving} onShowGroups={() => setTab('groups')} />
-      )}
+        {/* Grupos: a lista fica montada com a aba escondida, e a seleção sobrevive à troca */}
+        <TabsContent value="groups" keepMounted className="flex flex-col gap-4">
+          {job && regrouping && (
+            <p className="text-sm text-muted-foreground">
+              {job.kind === 'find_duplicates' ? 'Buscando' : 'Inventariando a Entrada'}… a lista
+              volta quando {TASK_NAMES[job.kind]} terminar.
+            </p>
+          )}
+          {!regrouping && error && (
+            <Alert variant="destructive">
+              <AlertTitle>Não foi possível montar a prévia</AlertTitle>
+              <AlertDescription>
+                {error.message}
+                <Button variant="link" nativeButton={false} render={<Link to="/inventory" />}>
+                  Abrir a Entrada
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+          {!regrouping && !error && (!preview || !firstPage) && (
+            <Skeleton className="h-32 w-full" />
+          )}
+          {!regrouping && preview && firstPage && !firstPage.searched && (
+            <p className="text-sm text-muted-foreground">
+              A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão do cartão de
+              Semelhança roda a comparação a qualquer hora.
+            </p>
+          )}
+          {!regrouping && preview && firstPage?.searched && firstPage.total === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Nenhuma duplicata encontrada com a semelhança de agora.
+            </p>
+          )}
+          {!regrouping && preview && firstPage && firstPage.total > 0 && (
+            <DuplicatesList
+              preview={preview}
+              moving={move.isPending || moving}
+              blockedBy={blockedBy}
+              onMove={(itemIds, onDone) =>
+                move.mutate(
+                  { fingerprint: preview.fingerprint, item_ids: itemIds },
+                  { onSuccess: onDone },
+                )
+              }
+            />
+          )}
+        </TabsContent>
 
-      {/* Grupos */}
-      {tab === 'groups' && listed && (!preview || !firstPage) && !error && (
-        <Skeleton className="h-32 w-full" />
-      )}
-      {tab === 'groups' && listed && preview && firstPage && !firstPage.searched && (
-        <p className="text-sm text-muted-foreground">
-          A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão do cartão de
-          Semelhança roda a comparação a qualquer hora.
-        </p>
-      )}
-      {tab === 'groups' && listed && preview && firstPage?.searched && firstPage.total === 0 && (
-        <p className="text-sm text-muted-foreground">
-          Nenhuma duplicata encontrada com a semelhança de agora.
-        </p>
-      )}
-      {tab === 'groups' && listed && preview && firstPage && firstPage.total > 0 && (
-        <DuplicatesList
-          preview={preview}
-          moving={move.isPending || moving}
-          locked={!!job}
-          onMove={(itemIds, onDone) =>
-            move.mutate(
-              { fingerprint: preview.fingerprint, item_ids: itemIds },
-              { onSuccess: onDone },
-            )
-          }
-        />
-      )}
+        {/* Mantidas */}
+        <TabsContent value="kept" keepMounted>
+          <KeptList
+            active={tab === 'kept'}
+            blockedBy={blockedBy}
+            live={moving}
+            onShowGroups={() => changeTab('groups')}
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Próxima etapa */}
       <NextStepCard

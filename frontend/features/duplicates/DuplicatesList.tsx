@@ -28,8 +28,8 @@ type DuplicatesListProps = {
   onMove: (itemIds: number[], onDone: () => void) => void
   // A execução pedida ainda está sendo enviada ou rodando.
   moving: boolean
-  // Uma tarefa em andamento trava as ações que mudam os grupos.
-  locked: boolean
+  // A tarefa em andamento ("a busca"), que trava as ações que mudam os grupos; vazio sem tarefa.
+  blockedBy: string | null
 }
 
 // A cópia que a pessoa abriu na comparação: o grupo e o caminho dela, que a identifica em qualquer busca.
@@ -42,8 +42,9 @@ const IDENTICAL_CUT = 100
 // grupos de páginas ainda não carregadas: o corte marca toda cópia com semelhança a partir dele
 // (ou nenhuma, depois de "Desmarcar tudo"), e cada cópia que a pessoa liga ou desliga entra como
 // exceção.
-export function DuplicatesList({ preview, onMove, moving, locked }: DuplicatesListProps) {
-  const groups = useDuplicateGroups(true, locked)
+export function DuplicatesList({ preview, onMove, moving, blockedBy }: DuplicatesListProps) {
+  const locked = blockedBy !== null
+  const groups = useDuplicateGroups(true)
   const changeReference = useChangeReference()
   const keepDuplicates = useKeepDuplicates()
   const restoreDuplicates = useRestoreDuplicates()
@@ -130,6 +131,13 @@ export function DuplicatesList({ preview, onMove, moving, locked }: DuplicatesLi
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Motivo dos botões travados */}
+      {blockedBy && (
+        <p className="text-sm text-muted-foreground">
+          Manter, tirar e trocar a referência esperam {blockedBy} terminar.
+        </p>
+      )}
+
       {/* Barra de ação */}
       <SelectionBar placement="sticky" className="flex flex-wrap items-center gap-2">
         <span>

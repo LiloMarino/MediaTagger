@@ -15,8 +15,10 @@ import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 import { useKeepDuplicates, useKeptMedia, useRestoreDuplicates } from './api'
 
 type KeptListProps = {
-  // Uma tarefa em andamento trava o "Voltar a ser duplicata".
-  locked: boolean
+  // A aba está à vista: o Esc só limpa a seleção da aba que a pessoa vê.
+  active: boolean
+  // A tarefa em andamento ("a busca"), que trava o "Voltar a ser duplicata"; vazio sem tarefa.
+  blockedBy: string | null
   // A execução rodando faz a lista ser lida a cada segundo.
   live: boolean
   // Leva à aba dos grupos, para a lista vazia.
@@ -25,7 +27,7 @@ type KeptListProps = {
 
 // As mídias que a pessoa decidiu manter, em grade com seleção. "Voltar a ser duplicata" apaga a
 // decisão das selecionadas, numa chamada só, e devolve cada uma ao grupo na hora.
-export function KeptList({ locked, live, onShowGroups }: KeptListProps) {
+export function KeptList({ active, blockedBy, live, onShowGroups }: KeptListProps) {
   const kept = useKeptMedia(true, live)
   const restore = useRestoreDuplicates()
   const keep = useKeepDuplicates()
@@ -43,7 +45,7 @@ export function KeptList({ locked, live, onShowGroups }: KeptListProps) {
   }
 
   useEscapeKey(() => {
-    if (selectedCount > 0) clearSelection()
+    if (active && selectedCount > 0) clearSelection()
   })
 
   if (kept.isPending) return <Skeleton className="h-32 w-full" />
@@ -134,6 +136,12 @@ export function KeptList({ locked, live, onShowGroups }: KeptListProps) {
         </Button>
       </div>
 
+      {blockedBy && (
+        <p className="text-sm text-muted-foreground">
+          Voltar a ser duplicata espera {blockedBy} terminar.
+        </p>
+      )}
+
       {restore.error && (
         <Alert variant="destructive">
           <AlertDescription>{restore.error.message}</AlertDescription>
@@ -180,7 +188,7 @@ export function KeptList({ locked, live, onShowGroups }: KeptListProps) {
           <Button
             size="sm"
             className="ml-auto"
-            disabled={restore.isPending || locked}
+            disabled={restore.isPending || blockedBy !== null}
             onClick={restoreSelected}
           >
             Voltar {formatNumber(selectedCount)} a ser duplicata
