@@ -12,7 +12,7 @@ import {
 import { Kbd } from '@/shared/components/ui/kbd'
 import { formatDateTimeShort } from '@/shared/lib/format'
 
-import type { CleanupPhoto } from './api'
+import { type CleanupPhoto, videoSrc, zoomSrc } from './api'
 import { PhotoBadges } from './PhotoBadges'
 
 type Decision = CleanupPhoto['decision']
@@ -28,8 +28,7 @@ type ZoomDialogProps = {
 
 const DECISION_KEYS: Record<string, Decision> = { x: 'discard', p: 'keep', u: null }
 
-// A foto maior, de uma rota que serve uma prévia de até 1600 px (o original não é carregado), com
-// o que o app sabe dela. As setas e as teclas X, P e U valem aqui como na grade.
+// A foto maior, na prévia de até 1600 px, ou o vídeo no player, com o que o app sabe dela. As setas e as teclas X, P e U valem aqui como na grade.
 export function ZoomDialog({ photo, blurLimit, onStep, onDecide, onClose }: ZoomDialogProps) {
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -64,10 +63,11 @@ export function ZoomDialog({ photo, blurLimit, onStep, onDecide, onClose }: Zoom
                   ` · ${photo.width} × ${photo.height}`}
               </DialogDescription>
             </DialogHeader>
-            {/* Foto */}
+            {/* Mídia */}
             <PreviewImage
               key={photo.item_id}
-              src={`/api/cleanup/items/${photo.item_id}/zoom`}
+              src={zoomSrc(photo)}
+              videoSrc={videoSrc(photo)}
               alt={photo.relative_path}
             />
             {/* Sinais */}

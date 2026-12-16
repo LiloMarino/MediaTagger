@@ -1,6 +1,8 @@
 """Rotas da Limpeza, sob `/api/cleanup`: o resumo, os dias com as fotos, a decisão de cada foto, a
 pré-marcação de novo, os sinais que faltam e descartar as marcadas (D7: prévia e execução)."""
 
+import mimetypes
+import os
 from datetime import date
 from typing import Annotated
 
@@ -181,8 +183,7 @@ def discard_marked(
 @router.get("/items/{item_id}/zoom", response_class=FileResponse)
 def get_cleanup_zoom(item_id: int, database: Database) -> FileResponse:
     """A imagem da lupa, de até 1600 px: a foto, ou o quadro do meio do vídeo, gerada na primeira
-    vez e guardada. O caminho vem do registro da mídia, não da requisição, e o original nunca é
-    servido."""
+    vez e guardada. O caminho vem do registro da mídia, não da requisição."""
     with database.session() as session:
         found = session.execute(
             select(InventoryItem.path, InventoryItem.kind, InventoryItem.duration_seconds).where(
@@ -199,3 +200,19 @@ def get_cleanup_zoom(item_id: int, database: Database) -> FileResponse:
     except (OSError, MediaError) as error:
         raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
     return FileResponse(target, media_type="image/webp")
+
+
+@router.get("/items/{item_id}/video", response_class=FileResponse)
+def get_cleanup_video(item_id: int, database: Database) -> FileResponse:
+    """O arquivo do vídeo, para o player tocar: só lido, aos trechos que o player pede (Range). O
+    caminho vem do registro da mídia, não da requisição."""
+    with database.session() as session:
+        path = session.scalar(
+            select(InventoryItem.path).where(
+                *candidate_photos(), InventoryItem.id == item_id, InventoryItem.kind == "video"
+            )
+        )
+    if path is None or not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="A Limpeza não tem vídeo com este id.")
+    media_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type)

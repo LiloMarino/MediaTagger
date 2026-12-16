@@ -372,6 +372,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "preview_discard",
         "discard_marked",
         "get_cleanup_zoom",
+        "get_cleanup_video",
         "search_duplicates",
         "get_duplicate_groups",
         "set_group_reference",

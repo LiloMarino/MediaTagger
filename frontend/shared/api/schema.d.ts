@@ -1053,10 +1053,30 @@ export interface paths {
         /**
          * Get Cleanup Zoom
          * @description A imagem da lupa, de até 1600 px: a foto, ou o quadro do meio do vídeo, gerada na primeira
-         *     vez e guardada. O caminho vem do registro da mídia, não da requisição, e o original nunca é
-         *     servido.
+         *     vez e guardada. O caminho vem do registro da mídia, não da requisição.
          */
         get: operations["get_cleanup_zoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cleanup/items/{item_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Cleanup Video
+         * @description O arquivo do vídeo, para o player tocar: só lido, aos trechos que o player pede (Range). O
+         *     caminho vem do registro da mídia, não da requisição.
+         */
+        get: operations["get_cleanup_video"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4529,6 +4549,35 @@ export interface operations {
         };
     };
     get_cleanup_zoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_cleanup_video: {
         parameters: {
             query?: never;
             header?: never;

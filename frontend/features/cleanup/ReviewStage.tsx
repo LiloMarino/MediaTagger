@@ -3,7 +3,7 @@ import { useState } from 'react'
 
 import { formatClock, formatDateTimeShort } from '@/shared/lib/format'
 
-import type { CleanupPhoto } from './api'
+import { type CleanupPhoto, videoSrc, zoomSrc } from './api'
 import { baseName } from './labels'
 import { PhotoBadges } from './PhotoBadges'
 
@@ -14,11 +14,12 @@ type ReviewStageProps = {
   onOpen: () => void
 }
 
-// A foto da vez, grande e centrada, com o selo do estado sobre ela e a linha de dados embaixo. A
-// imagem é a prévia de até 1600 px; o clique abre a tela cheia.
+// A mídia da vez, grande e centrada, com o selo do estado sobre ela e a linha de dados embaixo. A
+// foto é a prévia de até 1600 px e o clique abre a tela cheia; o vídeo toca ali mesmo no player.
 export function ReviewStage({ photo, blurLimit, minSide, onOpen }: ReviewStageProps) {
   const [failed, setFailed] = useState(false)
   const lowRes = photo.reason === 'low_res'
+  const video = videoSrc(photo)
 
   return (
     <>
@@ -29,6 +30,17 @@ export function ReviewStage({ photo, blurLimit, minSide, onOpen }: ReviewStagePr
             {photo.kind === 'video' ? <FilmIcon aria-hidden /> : <ImageOffIcon aria-hidden />}
             Não foi possível carregar a prévia desta mídia.
           </p>
+        ) : video ? (
+          <video
+            key={photo.item_id}
+            src={video}
+            poster={zoomSrc(photo)}
+            controls
+            preload="metadata"
+            aria-label={photo.relative_path}
+            className="size-full object-contain"
+            onError={() => setFailed(true)}
+          />
         ) : (
           <button
             type="button"
@@ -37,7 +49,7 @@ export function ReviewStage({ photo, blurLimit, minSide, onOpen }: ReviewStagePr
             onClick={onOpen}
           >
             <img
-              src={`/api/cleanup/items/${photo.item_id}/zoom`}
+              src={zoomSrc(photo)}
               alt={photo.relative_path}
               className="size-full object-contain"
               onError={() => setFailed(true)}
@@ -69,7 +81,7 @@ export function ReviewStage({ photo, blurLimit, minSide, onOpen }: ReviewStagePr
             nitidez {photo.sharpness.toFixed(0)} (limite {blurLimit})
           </span>
         )}
-        <span>Clique ou Z para ampliar</span>
+        <span>{video ? 'Z para ampliar' : 'Clique ou Z para ampliar'}</span>
       </p>
     </>
   )

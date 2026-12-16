@@ -925,3 +925,26 @@ def test_the_zoom_of_a_video_is_its_middle_frame(env: Env, make_client) -> None:
     with Image.open(io.BytesIO(response.content)) as image:
         assert image.size == (640, 360)
     assert (env.inbox / "filme.mp4").read_bytes() == original
+
+
+def test_the_video_route_serves_the_file_in_ranges_and_only_for_videos(
+    env: Env, make_client
+) -> None:
+    make_video(env.inbox / "filme.mp4", seconds=2, size="640x360")
+    env.put("foto.jpg", encode(scene(1, (800, 600))))
+    original = (env.inbox / "filme.mp4").read_bytes()
+    client = make_client()
+    run_entry(client)
+    video_id = item_id(client, "filme.mp4")
+
+    whole = client.get(f"{CLEANUP}/items/{video_id}/video")
+    part = client.get(f"{CLEANUP}/items/{video_id}/video", headers={"Range": "bytes=0-99"})
+
+    assert whole.status_code == 200
+    assert whole.headers["content-type"] == "video/mp4"
+    assert whole.content == original
+    assert part.status_code == 206
+    assert part.content == original[:100]
+    assert client.get(f"{CLEANUP}/items/{item_id(client, 'foto.jpg')}/video").status_code == 404
+    assert client.get(f"{CLEANUP}/items/99999/video").status_code == 404
+    assert (env.inbox / "filme.mp4").read_bytes() == original

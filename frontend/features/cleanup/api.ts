@@ -15,6 +15,15 @@ export type CleanupSummary = components['schemas']['CleanupSummary']
 export type CleanupDaysPage = components['schemas']['CleanupDaysPage']
 export type CleanupDay = CleanupDaysPage['days'][number]
 export type CleanupPhoto = CleanupDay['photos'][number]
+
+export function zoomSrc(photo: CleanupPhoto): string {
+  return `/api/cleanup/items/${photo.item_id}/zoom`
+}
+
+// O arquivo que o player toca; a foto não tem.
+export function videoSrc(photo: CleanupPhoto): string | undefined {
+  return photo.kind === 'video' ? `/api/cleanup/items/${photo.item_id}/video` : undefined
+}
 type CleanupTabDecision = components['schemas']['CleanupTabDecision']
 // A aba da grade: um dos quatro estados da foto, ou todos.
 export type CleanupStateFilter = NonNullable<

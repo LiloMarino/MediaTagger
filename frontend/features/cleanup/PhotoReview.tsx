@@ -8,7 +8,7 @@ import { Kbd } from '@/shared/components/ui/kbd'
 import { Progress } from '@/shared/components/ui/progress'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 
-import { type CleanupPhoto, type CleanupStateFilter, useSetDecision } from './api'
+import { type CleanupPhoto, type CleanupStateFilter, useSetDecision, zoomSrc } from './api'
 import { baseName, TAB_LABELS } from './labels'
 import { PhotoViewerDialog } from './PhotoViewerDialog'
 import { ReviewDock } from './ReviewDock'
@@ -89,7 +89,7 @@ export function PhotoReview({
     for (const photo of photos.slice(index + 1, index + 1 + PRELOAD_AHEAD)) {
       if (preloaded.current.has(photo.item_id)) continue
       const image = new Image()
-      image.src = `/api/cleanup/items/${photo.item_id}/zoom`
+      image.src = zoomSrc(photo)
       preloaded.current.set(photo.item_id, image)
     }
   }, [photos, index])

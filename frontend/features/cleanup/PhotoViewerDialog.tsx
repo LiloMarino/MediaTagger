@@ -11,7 +11,7 @@ import {
 import { Kbd } from '@/shared/components/ui/kbd'
 import { formatDateTimeShort } from '@/shared/lib/format'
 
-import type { CleanupPhoto } from './api'
+import { type CleanupPhoto, videoSrc, zoomSrc } from './api'
 
 type PhotoViewerDialogProps = {
   // A foto aberta; vazia, a janela fica fechada.
@@ -19,7 +19,7 @@ type PhotoViewerDialogProps = {
   onClose: () => void
 }
 
-// A prévia de até 1600 px de uma foto, ampliada. Z e Esc fecham.
+// A prévia de até 1600 px de uma foto, ou o vídeo no player, ampliados. Z e Esc fecham.
 export function PhotoViewerDialog({ photo, onClose }: PhotoViewerDialogProps) {
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key.toLowerCase() === 'z' && !event.ctrlKey && !event.metaKey && !event.altKey) {
@@ -42,10 +42,11 @@ export function PhotoViewerDialog({ photo, onClose }: PhotoViewerDialogProps) {
                   ` · ${photo.width} × ${photo.height}`}
               </DialogDescription>
             </DialogHeader>
-            {/* Foto */}
+            {/* Mídia */}
             <PreviewImage
               size="large"
-              src={`/api/cleanup/items/${photo.item_id}/zoom`}
+              src={zoomSrc(photo)}
+              videoSrc={videoSrc(photo)}
               alt={photo.relative_path}
             />
             <p className="flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
