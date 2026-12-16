@@ -283,10 +283,14 @@ Decidido em 16/12/2026:
 
 Segue a regra decidida para a Semelhança na F56: o botão aparece só quando um limite difere do usado na última marcação, com um rótulo que diz o que ele faz ("Refazer as automáticas com os limites novos"), e a explicação fica junto dele.
 
+Decidido em 16/12/2026: cada marcação automática grava os limites com que rodou (a do botão, a do fim da leitura de nitidez e a do inventário), como a busca de Duplicatas grava a faixa; o banco ganha essa gravação numa migração. Sem gravação, como num banco que veio de antes, o botão aparece até a primeira marcação.
+
 <a id="f60"></a>
 **F60 — Limpeza: selecionar todas as fotos da aba.** Achado na crítica da impeccable da rodada da F56: a grade da Limpeza (`features/cleanup/CleanupGrid.tsx`) seleciona por clique, Shift e setas, mas não tem Ctrl+A nem um "Selecionar as N da aba". Para descartar ou manter uma aba inteira (as 612 prints sugeridas, por exemplo), quem usa marca foto a foto ou em intervalos.
 
 Ctrl+A e um "Selecionar as N da aba" na barra de seleção marcam todas as fotos da aba aberta, inclusive as que a rolagem ainda não carregou; a ação da barra vale para todas elas.
+
+Decidido em 16/12/2026: a seleção da aba inteira vem do servidor, com a decisão atual de cada foto, para que o aviso com "Desfazer" e o Ctrl+Z devolvam também as fotos que a grade não carregou; as decisões vão ao banco em lotes.
 
 ---
 
