@@ -33,14 +33,13 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 | — | Médio | Bom | ⏳ |
 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | M3 | — | Baixo | Excelente | ⏳ |
 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 | — | Baixo | Excelente | ⏳ |
 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | M3 | — | Baixo | Bom | ⏳ |
 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | M3 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (54 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (55 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -98,6 +97,7 @@
 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | M3 | — | — | — | ✅ |
 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | M3 | — | — | — | ✅ |
 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | M3 | — | — | — | ✅ |
+| [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
 
 </details>
 
@@ -110,7 +110,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | M3 · 15º | 0 | Médio | Bom | ⏳ |
 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | M3 · 16º | 0 | Baixo | Excelente | ⏳ |
 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | M3 · 17º | 0 | Baixo | Excelente | ⏳ |
 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | M3 · 18º | 0 | Baixo | Bom | ⏳ |
@@ -184,7 +183,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 14/19 concluídos
+> **Progresso:** 15/19 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -202,7 +201,7 @@
 | 12 | [**F53**](#f53) | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | — | ✅ Concluído |
 | 13 | [**F54**](#f54) | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | — | ✅ Concluído |
 | 14 | [**F55**](#f55) | Correção | Correções do playtest de 16/12 | — | ✅ Concluído |
-| 15 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | [F55](#f55) | ⏳ Pendente |
+| 15 | [**F56**](#f56) | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | — | ✅ Concluído |
 | 16 | [**F57**](#f57) | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | — | ⏳ Pendente |
 | 17 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | — | ⏳ Pendente |
 | 18 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | — | ⏳ Pendente |
@@ -243,7 +242,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F56** | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | N1 | D6 | M3 | [F55](#f55) | Médio | Baixo | Alto | Bom |
 | **F57** | Correção | Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora | N1 | D7, D12 | M3 | — | Baixo | Baixo | Bom | Excelente |
 | **F58** | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | N1 | — | M3 | — | Baixo | Baixo | Bom | Excelente |
 | **F59** | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | N1 | — | M3 | — | Baixo | Baixo | Médio | Bom |
@@ -254,23 +252,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f56"></a>
-**F56 — Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable.** No playtest de 16/12, quem usa achou três peças mal resolvidas, embora as três tenham saído da rodada da F52:
-
-- **Cartão de Semelhança** (`features/duplicates/ToleranceCard.tsx`): o "Buscar de novo" fica solto ao lado da escala do slider, sem alinhar com o título nem com a escala, e "Vale na próxima busca." aparece embaixo, longe do botão a que se refere.
-- **Aba Mantidas** (`KeptList.tsx`): um botão "Voltar a ser duplicata" em cada foto, sem seleção. Decidido na F55: a aba ganha a seleção de Duplicatas (clique na foto, "Selecionar todas", "Voltar N a ser duplicata").
-- **Barra de seleção da Limpeza** (`CleanupGrid.tsx`): aparece sempre, com "0 fotos selecionadas", e leva à direita "Mandar 670 para a Lixeira", que conta todas as descartadas (por você e automáticas) de todas as abas. Ao lado da seleção, e dentro de uma aba, o botão parece mandar as selecionadas ou as da aba. A barra passa a aparecer só com foto selecionada, e o envio para a Lixeira ganha um lugar e um rótulo que dizem o que vai.
-
-A rodada é a da F52: crítica da impeccable e duas variantes de cada peça ao lado do "Hoje", sobre fotos sintéticas, com quem usa escolhendo antes da implementação. A crítica confere o fluxo das ações, além da composição.
-
-Decidido em 16/12/2026, entre duas variantes de cada peça ao lado do "Hoje" (desenhadas com a impeccable, sobre fotos sintéticas, em `.claude/trabalho/desenho-f56/`), a variante 1 das três. Regras: o botão de busca aparece só quando a faixa difere da última busca; o envio para a Lixeira manda todas as descartadas, por você e automáticas, de todas as abas, e as abas filtram só a vista.
-
-- **Semelhança** (`index.html?tela=semelhanca&v=1&w=1920&estado=mudou&foto=1`): o cartão vira uma linha só, com o slider à esquerda e o estado à direita. Com a faixa igual à última busca, a direita diz o que a lista mostra ("De 94% a 100%, buscada há 3 min: 42 fotos…"). Quando a faixa muda, aparece o botão principal "Buscar de 89% a 100%", a faixa da última busca fica tracejada na trilha e a linha ao lado diz "A lista abaixo é da busca de 94% a 100%". Buscando, o botão fica desabilitado com "Buscando de X% a Y%…" e "A lista abaixo troca quando a busca terminar." O "Vale na próxima busca." sai. Na escala, o primeiro rótulo alinha à esquerda da trilha e o último à direita.
-- **Mantidas** (`index.html?tela=mantidas&v=1&estado=selecao&foto=1`): grade de fotos com a seleção de Duplicatas. A linha do topo leva o texto "Cópias que você disse não serem duplicata: seguem o fluxo comum. Voltar a ser duplicata as devolve ao grupo na hora." e "Selecionar todas" à direita. Clique na foto marca, Shift+clique marca o intervalo, e as setas andam entre as fotos com um foco só na grade. Com seleção, a barra embaixo traz "2 de 5 selecionadas", "Selecionar todas", "Desmarcar (Esc)" e "Voltar 2 a ser duplicata". Ao voltar, o aviso diz "2 voltaram a ser duplicata. Estão de novo nos grupos, fora da Limpeza até você decidir." com Desfazer. Vazia, a aba diz "Nenhuma cópia mantida", explica que "Manter as duas" num grupo traz a cópia para cá e leva a "Ver as duplicatas".
-- **Limpeza** (`index.html?tela=limpeza&v=1&estado=selecao&foto=1`): o envio sai da barra e vira um cartão ao lado do cartão de limites, acima das abas: "Para a Lixeira, de todas as abas", "9 descartadas", "2 por você + 7 automáticas" e o botão "Mandar 9 para a Lixeira"; a dica do cartão diz de onde vêm as automáticas (prints, tremidas, resolução baixa). Sem descartada, o cartão diz "Nenhuma descartada" e o botão fica desabilitado. Entre as abas e a grade fica uma faixa fixa de altura constante, presa ao topo na rolagem: sem seleção ela mostra a legenda do teclado, e com seleção a barra ("2 fotos selecionadas", Descartar X, Manter P, Sem decisão U, Limpar seleção Esc), sem empurrar as fotos.
-- **Duplicatas, de carona:** o texto de cima vira uma linha curta ("Clique numa cópia para marcar; as marcadas vão para a Lixeira.") e o passo da barra de seleção se chama "Marcar a partir de".
-- **Variantes do design system que nascem:** `Slider previousRange` (a faixa da última busca, tracejada na trilha), `SelectionBar placement="slot"` (a barra dentro da faixa fixa, sem flutuar) e o cartão `TrashSummary` (total, divisão por origem e o botão de envio).
 
 <a id="f57"></a>
 **F57 — Envio para a Lixeira: rótulo certo, Cancelar e Desfazer na hora.** Achado na crítica da impeccable da rodada da F56. O envio das descartadas para a Lixeira (`features/cleanup/DiscardDialog.tsx`) chama a ação de "Descartar" no título e no botão, embora a foto já tenha sido descartada na grade e o que o diálogo faz seja mover os arquivos para a Lixeira do app; o passo de cima ainda fala em "marcadas". O diálogo também não tem "Cancelar" (fecha só pelo X ou fora dele) e, depois do envio, o desfazer fica só no Histórico.
@@ -412,6 +393,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F53** | Melhoria | Duplicatas: semelhança em %, marcar por corte e rolagem contínua | N1 | — | M3 |
 | **F54** | Melhoria | Limpeza: descarte automático à parte, resolução baixa, filtros por decisão e revisão uma a uma | N1 | — | M3 |
 | **F55** | Correção | Correções do playtest de 16/12 | N1 | D7 | M3 |
+| **F56** | Melhoria | Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable | N1 | D6 | M3 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -765,6 +747,23 @@ Decidido em 14/12/2026: a foto leva um motivo só, na prioridade print, resoluç
 Decidido em 16/12/2026: "Voltar a ser duplicata" e o desfazer devolvem a cópia ao grupo sem busca; "Tirar as cópias" deixa a lista na tela; "Manter" entra no Histórico com desfazer do lote, e a aba Mantidas ganha seleção (o desenho dela vai na F56).
 
 Também em 16/12, fora do código: o banco de quem usa tinha 473 marcas de "mantida" gravadas pela execução de 14/12, do tempo em que toda parecida desmarcada virava mantida. As marcas foram apagadas, com cópia de segurança, e "Buscar de novo" devolve as parecidas aos grupos.
+
+<a id="f56"></a>
+**F56 — Semelhança, Mantidas e a barra da Limpeza pela crítica da impeccable.** No playtest de 16/12, quem usa achou três peças mal resolvidas, embora as três tenham saído da rodada da F52:
+
+- **Cartão de Semelhança** (`features/duplicates/ToleranceCard.tsx`): o "Buscar de novo" fica solto ao lado da escala do slider, sem alinhar com o título nem com a escala, e "Vale na próxima busca." aparece embaixo, longe do botão a que se refere.
+- **Aba Mantidas** (`KeptList.tsx`): um botão "Voltar a ser duplicata" em cada foto, sem seleção. Decidido na F55: a aba ganha a seleção de Duplicatas (clique na foto, "Selecionar todas", "Voltar N a ser duplicata").
+- **Barra de seleção da Limpeza** (`CleanupGrid.tsx`): aparece sempre, com "0 fotos selecionadas", e leva à direita "Mandar 670 para a Lixeira", que conta todas as descartadas (por você e automáticas) de todas as abas. Ao lado da seleção, e dentro de uma aba, o botão parece mandar as selecionadas ou as da aba. A barra passa a aparecer só com foto selecionada, e o envio para a Lixeira ganha um lugar e um rótulo que dizem o que vai.
+
+A rodada é a da F52: crítica da impeccable e duas variantes de cada peça ao lado do "Hoje", sobre fotos sintéticas, com quem usa escolhendo antes da implementação. A crítica confere o fluxo das ações, além da composição.
+
+Decidido em 16/12/2026, entre duas variantes de cada peça ao lado do "Hoje" (desenhadas com a impeccable, sobre fotos sintéticas, em `.claude/trabalho/desenho-f56/`), a variante 1 das três. Regras: o botão de busca aparece só quando a faixa difere da última busca; o envio para a Lixeira manda todas as descartadas, por você e automáticas, de todas as abas, e as abas filtram só a vista.
+
+- **Semelhança** (`index.html?tela=semelhanca&v=1&w=1920&estado=mudou&foto=1`): o cartão vira uma linha só, com o slider à esquerda e o estado à direita. Com a faixa igual à última busca, a direita diz o que a lista mostra ("De 94% a 100%, buscada há 3 min: 42 fotos…"). Quando a faixa muda, aparece o botão principal "Buscar de 89% a 100%", a faixa da última busca fica tracejada na trilha e a linha ao lado diz "A lista abaixo é da busca de 94% a 100%". Buscando, o botão fica desabilitado com "Buscando de X% a Y%…" e "A lista abaixo troca quando a busca terminar." O "Vale na próxima busca." sai. Na escala, o primeiro rótulo alinha à esquerda da trilha e o último à direita.
+- **Mantidas** (`index.html?tela=mantidas&v=1&estado=selecao&foto=1`): grade de fotos com a seleção de Duplicatas. A linha do topo leva o texto "Cópias que você disse não serem duplicata: seguem o fluxo comum. Voltar a ser duplicata as devolve ao grupo na hora." e "Selecionar todas" à direita. Clique na foto marca, Shift+clique marca o intervalo, Enter ou espaço marca a foto com o foco e o Tab anda entre elas. Com seleção, a barra embaixo traz "2 de 5 selecionadas", "Selecionar todas", "Desmarcar (Esc)" e "Voltar 2 a ser duplicata". Ao voltar, o aviso diz "2 voltaram a ser duplicata. Estão de novo nos grupos, fora da Limpeza até você decidir." com Desfazer. Vazia, a aba diz "Nenhuma cópia mantida", explica que "Manter as duas" num grupo traz a cópia para cá e leva a "Ver as duplicatas".
+- **Limpeza** (`index.html?tela=limpeza&v=1&estado=selecao&foto=1`): o envio sai da barra e vira um cartão ao lado do cartão de limites, acima das abas: "Para a Lixeira, de todas as abas", "9 descartadas", "2 por você + 7 automáticas" e o botão "Mandar 9 para a Lixeira"; a dica do cartão diz de onde vêm as automáticas (prints, tremidas, resolução baixa). Sem descartada, o cartão diz "Nenhuma descartada" e o botão fica desabilitado. Entre as abas e a grade fica uma faixa fixa de altura constante, presa ao topo na rolagem: sem seleção ela mostra a legenda do teclado, e com seleção a barra ("2 fotos selecionadas", Descartar X, Manter P, Sem decisão U, Limpar seleção Esc), sem empurrar as fotos.
+- **Duplicatas, de carona:** o texto de cima vira uma linha curta ("Clique numa cópia para marcar; as marcadas vão para a Lixeira.") e o passo da barra de seleção se chama "Marcar a partir de".
+- **Variantes do design system que nascem:** `Slider previousRange` (a faixa da última busca, tracejada na trilha), `SelectionBar placement="slot"` (a barra dentro da faixa fixa, sem flutuar) e o cartão `TrashSummary` (total, divisão por origem e o botão de envio).
 
 ---
 
