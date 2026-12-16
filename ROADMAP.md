@@ -258,8 +258,10 @@
 
 - Título e botão dizem "Mandar N para a Lixeira", e o texto do passo usa "descartadas" no lugar de "marcadas".
 - O rodapé ganha "Cancelar" ao lado do envio.
-- Depois do envio, um aviso com "Desfazer" desfaz a execução inteira pelo diário, como o Histórico já faz.
+- Depois do envio, o aviso de envio concluído no topo da Limpeza ganha "Desfazer", que abre a mesma prévia do desfazer do Histórico e desfaz a execução inteira pelo diário depois de confirmada. O aviso fica até ser fechado.
 - A divisão por origem ganha "Ver as N automáticas", que abre a aba das descartadas automaticamente para conferir antes de mandar.
+
+Decidido em 16/12/2026: o "Desfazer" mora no aviso fixo, não num toast, porque o envio roda em segundo plano e um toast de 10 s pode sumir antes de a tarefa terminar; e passa pela prévia confirmada, como toda ação que move arquivo (D7).
 
 <a id="f58"></a>
 **F58 — Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa.** Achado na crítica da impeccable da rodada da F56, em Duplicatas (`pages/DuplicatesPage.tsx`):
@@ -269,7 +271,12 @@
 - A aba Duplicatas não mostra quantos grupos tem, ao contrário de Mantidas.
 - Botão desabilitado durante a tarefa não diz por quê.
 
-Fica: a seleção, o corte e a rolagem sobrevivem à troca de aba; as abas ficam à mostra durante a tarefa; Duplicatas leva a contagem; e o botão desabilitado diz o motivo na dica ("Espere a busca terminar").
+Fica: a seleção (dos grupos e de Mantidas), o corte e a rolagem sobrevivem à troca de aba; as abas ficam à mostra durante qualquer tarefa; Duplicatas leva a contagem de grupos; e o motivo dos botões travados aparece numa linha de texto.
+
+Decidido em 16/12/2026:
+
+- A lista de grupos dá lugar a "Buscando… a lista volta quando a busca terminar" só durante as tarefas que refazem os grupos, a busca e o inventário. Com as outras tarefas, as duas abas ficam navegáveis e só os botões que mudam algo travam; Mantidas fica sempre visível.
+- O motivo do botão travado é uma frase visível sem passar o mouse, no topo da lista e na barra de Mantidas ("Manter, tirar e voltar esperam a busca terminar"), no padrão do cartão do Inventário.
 
 <a id="f59"></a>
 **F59 — Limpeza: refazer as automáticas só quando um limite mudou.** Achado na crítica da impeccable da rodada da F56, no cartão de limites da Limpeza (`features/cleanup/CleanupLimitsCard.tsx`): "Marcar de novo" fica sempre visível, mesmo sem nenhum limite mudado, e a frase que explica o que ele faz ("refaz só as sugestões automáticas; o que você decidiu fica") mora na outra ponta do cartão, a uns 500 px do botão.
