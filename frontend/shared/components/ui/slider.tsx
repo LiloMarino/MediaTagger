@@ -11,6 +11,14 @@ type SliderProps = Omit<SliderPrimitive.Root.Props<readonly number[]>, 'value' |
   getAriaLabel?: (index: number) => string
   // O valor de cada alça como é falado ("94%"), no lugar do número cru.
   getAriaValueText?: (value: number, index: number) => string
+  // O par de valores de uma faixa anterior, marcada tracejada em volta da trilha para ser
+  // comparada com a faixa de agora; fica atrás das alças.
+  previousRange?: readonly [number, number]
+}
+
+// A posição de `value` ao longo da trilha, em porcentagem.
+function percentOf(value: number, min: number, max: number) {
+  return ((value - min) / (max - min)) * 100
 }
 
 function Slider({
@@ -21,6 +29,7 @@ function Slider({
   max = 100,
   getAriaLabel,
   getAriaValueText,
+  previousRange,
   ...props
 }: SliderProps) {
   const thumbCount = (value ?? defaultValue ?? [min]).length
@@ -45,6 +54,17 @@ function Slider({
             className="h-full bg-primary select-none"
           />
         </SliderPrimitive.Track>
+        {previousRange && (
+          <div
+            aria-hidden
+            data-slot="slider-previous-range"
+            className="pointer-events-none absolute top-1/2 h-3 -translate-y-1/2 rounded-full border border-dashed border-muted-foreground"
+            style={{
+              left: `calc(${percentOf(previousRange[0], min, max)}% - 4px)`,
+              right: `calc(${100 - percentOf(previousRange[1], min, max)}% - 4px)`,
+            }}
+          />
+        )}
         {Array.from({ length: thumbCount }, (_, index) => (
           <SliderPrimitive.Thumb
             key={index}

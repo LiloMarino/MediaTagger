@@ -131,13 +131,13 @@ export function DuplicatesList({ preview, onMove, moving, locked }: DuplicatesLi
   return (
     <div className="flex flex-col gap-4">
       {/* Barra de ação */}
-      <SelectionBar sticky className="flex flex-wrap items-center gap-2">
+      <SelectionBar placement="sticky" className="flex flex-wrap items-center gap-2">
         <span>
           {formatNumber(selectedIds.length)} de{' '}
           {formatCount(preview.items.length, 'cópia', 'cópias')} marcadas
         </span>
         <div className="flex items-center gap-2">
-          <span className="text-muted-foreground">Marcar acima de</span>
+          <span className="text-muted-foreground">Marcar a partir de</span>
           <div className="flex items-center gap-1" role="group" aria-label="Corte de semelhança">
             <Button
               variant="outline"
@@ -187,13 +187,14 @@ export function DuplicatesList({ preview, onMove, moving, locked }: DuplicatesLi
 
       {/* Como ler a lista */}
       <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
-        <p>
-          As cópias marcadas vão para a Lixeira, com o caminho que têm na entrada; a referência de
-          cada grupo fica. A cópia desmarcada continua no grupo, por decidir, e fica fora da
-          classificação e da limpeza até ser tirada ou mantida. Manter as marcadas diz que a cópia
-          não é duplicata: ela sai do grupo e segue o fluxo comum, da classificação em diante.
-        </p>
+        <p>Clique numa cópia para marcar; as marcadas vão para a Lixeira.</p>
         <InfoHint>
+          <p>
+            As marcadas vão para a Lixeira com o caminho que têm na entrada; a referência de cada
+            grupo fica. A cópia desmarcada continua no grupo, por decidir, e fica fora da
+            classificação e da limpeza até ser tirada ou mantida. Manter as marcadas diz que a cópia
+            não é duplicata: ela sai do grupo e segue o fluxo comum, da classificação em diante.
+          </p>
           <p>
             Idêntica: o mesmo conteúdo (os pixels da foto ou os pacotes do vídeo), mesmo com outro
             nome ou outros metadados. Vale 100%.

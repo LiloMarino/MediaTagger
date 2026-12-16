@@ -7,7 +7,7 @@ import { CleanupLimitsCard } from '@/features/cleanup/CleanupLimitsCard'
 import { CleanupTabs } from '@/features/cleanup/CleanupTabs'
 import { DiscardDialog } from '@/features/cleanup/DiscardDialog'
 import { parseTab } from '@/features/cleanup/labels'
-import { ShortcutLegend } from '@/features/cleanup/ShortcutLegend'
+import { TrashSummary } from '@/features/cleanup/TrashSummary'
 import { useConfig } from '@/shared/api/config'
 import { useFlow } from '@/shared/api/flow'
 import { useCurrentJob } from '@/shared/api/jobs'
@@ -51,16 +51,23 @@ export function CleanupPage() {
         back={{ to: '/duplicates', label: 'Duplicatas' }}
       />
 
-      {/* Limites da sugestão */}
-      {config && (
-        <CleanupLimitsCard
-          blurLimit={config.config.cleanup.blur_limit}
-          minSide={config.config.cleanup.min_side}
-          onRemark={() => remark.mutate()}
-          remarkDisabled={remark.isPending || !!job}
-          remarking={remark.isPending}
-        />
-      )}
+      {/* Limites da sugestão e o que vai para a Lixeira */}
+      <div className="flex flex-wrap items-stretch gap-4">
+        {config && (
+          <div className="flex min-w-0 flex-1 *:flex-1">
+            <CleanupLimitsCard
+              blurLimit={config.config.cleanup.blur_limit}
+              minSide={config.config.cleanup.min_side}
+              onRemark={() => remark.mutate()}
+              remarkDisabled={remark.isPending || !!job}
+              remarking={remark.isPending}
+            />
+          </div>
+        )}
+        {summary && (
+          <TrashSummary summary={summary} disabled={!!job} onSend={() => setDiscarding(true)} />
+        )}
+      </div>
 
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['cleanup_signals', 'cleanup']} />
@@ -105,9 +112,6 @@ export function CleanupPage() {
         />
       )}
 
-      {/* Atalhos */}
-      <ShortcutLegend />
-
       {/* Grade por dia */}
       {!summary && <Skeleton className="h-40 w-full" />}
       {summary && config && (
@@ -117,8 +121,6 @@ export function CleanupPage() {
           summary={summary}
           blurLimit={config.config.cleanup.blur_limit}
           minSide={config.config.cleanup.min_side}
-          busy={!!job}
-          onDiscardMarked={() => setDiscarding(true)}
         />
       )}
 

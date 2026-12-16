@@ -127,6 +127,10 @@ class DuplicateRound(Base):
     # A rodada comparou a entrada com a Biblioteca (o banco do digiKam estava configurado).
     library_compared: Mapped[bool]
     finished_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # A faixa de semelhança com que a busca rodou (o `phash_limit` e o `max_similarity` da
+    # configuração no início dela); vazia na rodada gravada antes de a faixa ser guardada.
+    phash_limit: Mapped[int | None]
+    max_similarity: Mapped[int | None]
 
 
 class KeptDuplicate(Base):

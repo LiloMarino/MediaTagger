@@ -551,7 +551,14 @@ def refresh_groups(
         )
         for found in groups:
             _add_group(session, found)
-        session.add(DuplicateRound(library_compared=compare_library, finished_at=utc_now()))
+        session.add(
+            DuplicateRound(
+                library_compared=compare_library,
+                finished_at=utc_now(),
+                phash_limit=limit,
+                max_similarity=max_similarity,
+            )
+        )
         session.commit()
 
 

@@ -126,6 +126,12 @@ class DuplicateGroupsPage(BaseModel):
     searched: bool
     # A última busca comparou a entrada com a Biblioteca.
     library_compared: bool
+    # A faixa da última busca e quando ela terminou; vazios antes da primeira busca e na rodada
+    # gravada sem faixa. São as mesmas chaves da configuração (`duplicates.phash_limit` e
+    # `duplicates.max_similarity`), para a tela comparar com a faixa de agora.
+    searched_phash_limit: int | None
+    searched_max_similarity: int | None
+    searched_at: datetime | None
     groups: list[DuplicateGroupInfo]
 
 
@@ -259,6 +265,9 @@ def list_groups(
         total=total,
         searched=last_round is not None,
         library_compared=last_round is not None and last_round.library_compared,
+        searched_phash_limit=last_round.phash_limit if last_round else None,
+        searched_max_similarity=last_round.max_similarity if last_round else None,
+        searched_at=last_round.finished_at if last_round else None,
         groups=groups,
     )
 

@@ -75,6 +75,11 @@ class CleanupDaysPage(BaseModel):
     days: list[CleanupDay]
 
 
+class CleanupReasonCount(BaseModel):
+    reason: CleanupReason
+    count: int
+
+
 class CleanupSummary(BaseModel):
     # As fotos da entrada que a Limpeza mostra, e quantas há em cada um dos quatro estados.
     photos: int
@@ -84,6 +89,8 @@ class CleanupSummary(BaseModel):
     kept: int
     # As que saem ao descartar: as descartadas por quem usa e as automáticas.
     marked: int
+    # As automáticas por motivo, da mais numerosa à menos; só os motivos que têm foto.
+    auto_by_reason: list[CleanupReasonCount]
     # As fotos cujos sinais (nitidez e EXIF) ainda não foram calculados.
     missing_signals: int
 
@@ -132,6 +139,12 @@ def summarize(session: Session) -> CleanupSummary:
     state = cleanup_state()
     rows = session.execute(select(state, func.count()).where(*candidate_photos()).group_by(state))
     counts = {name: count for name, count in rows}
+    reasons = session.execute(
+        select(InventoryItem.cleanup_reason, func.count())
+        .where(*candidate_photos(), state == "auto")
+        .group_by(InventoryItem.cleanup_reason)
+        .order_by(func.count().desc(), InventoryItem.cleanup_reason)
+    )
     return CleanupSummary(
         photos=sum(counts.values()),
         none=counts.get("none", 0),
@@ -139,6 +152,10 @@ def summarize(session: Session) -> CleanupSummary:
         discarded=counts.get("discarded", 0),
         kept=counts.get("kept", 0),
         marked=counts.get("auto", 0) + counts.get("discarded", 0),
+        auto_by_reason=[
+            CleanupReasonCount(reason=cast(CleanupReason, reason), count=count)
+            for reason, count in reasons
+        ],
         missing_signals=_count(session, *_missing_signals_condition()),
     )
 

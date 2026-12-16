@@ -2,12 +2,12 @@ import { ArrowLeftIcon, TrashIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { EmptyCard } from '@/shared/components/EmptyCard'
 import { Button } from '@/shared/components/ui/button'
 import { formatCount, formatNumber } from '@/shared/lib/format'
 
 import type { CleanupStateFilter } from './api'
 import { DiscardDialog } from './DiscardDialog'
-import { EmptyCard } from './EmptyCard'
 import { TAB_SUBJECTS } from './labels'
 
 type ReviewFinishedProps = {

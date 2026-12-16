@@ -1,4 +1,4 @@
-import { ArrowRightIcon, TrashIcon } from 'lucide-react'
+import { ArrowRightIcon } from 'lucide-react'
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -10,12 +10,14 @@ import {
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
+import { EmptyCard } from '@/shared/components/EmptyCard'
 import { MediaThumbnail } from '@/shared/components/MediaThumbnail'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import { Kbd } from '@/shared/components/ui/kbd'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
+import { useEscapeKey } from '@/shared/hooks/useEscapeKey'
 import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
 import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
@@ -27,9 +29,9 @@ import {
   useCleanupDays,
   useSetDecision,
 } from './api'
-import { EmptyCard } from './EmptyCard'
 import { baseName, formatDay, formatTime, TAB_LABELS } from './labels'
 import { PhotoBadges } from './PhotoBadges'
+import { ShortcutLegend } from './ShortcutLegend'
 import { ZoomDialog } from './ZoomDialog'
 
 type Decision = CleanupPhoto['decision']
@@ -42,9 +44,6 @@ type CleanupGridProps = {
   // vazia cita os dois.
   blurLimit: number
   minSide: number
-  // Outra tarefa em curso: descartar espera ela terminar.
-  busy: boolean
-  onDiscardMarked: () => void
 }
 
 // A direção de cada seta no teclado: o passo em colunas (x) e em linhas (y).
@@ -79,14 +78,7 @@ const TONES: Record<CleanupPhoto['state'], 'default' | 'auto' | 'discarded'> = {
 
 // A grade da Limpeza: as fotos de uma aba por dia, com o foco e a seleção no teclado e no mouse.
 // Só uma foto está na ordem de tabulação (a que tem o foco); as setas movem o foco entre elas.
-export function CleanupGrid({
-  state,
-  summary,
-  blurLimit,
-  minSide,
-  busy,
-  onDiscardMarked,
-}: CleanupGridProps) {
+export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridProps) {
   const days = useCleanupDays(state)
   const setDecision = useSetDecision()
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
@@ -190,6 +182,12 @@ export function CleanupGrid({
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
+  const clearSelection = () => {
+    setSelected(new Set())
+    setAnchorId(null)
+  }
+  useEscapeKey(clearSelection)
+
   const focusOn = (id: number) => setFocus({ id, index: ids.indexOf(id) })
 
   const moveTo = (id: number, options: { extend?: boolean; focus?: boolean } = {}) => {
@@ -286,47 +284,32 @@ export function CleanupGrid({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Barra de ação */}
-      <SelectionBar sticky className="flex flex-wrap items-center gap-2">
-        <span className="tabular-nums">
-          {formatCount(selectedCount, 'foto selecionada', 'fotos selecionadas')}
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={photos.length === 0}
-            onClick={() => decide('discard')}
-          >
-            Descartar <Kbd>X</Kbd>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={photos.length === 0}
-            onClick={() => decide('keep')}
-          >
-            Manter <Kbd>P</Kbd>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={photos.length === 0}
-            onClick={() => decide(null)}
-          >
-            Sem decisão <Kbd>U</Kbd>
-          </Button>
-        </div>
-        <Button
-          size="sm"
-          className="ml-auto"
-          disabled={summary.marked === 0 || busy}
-          onClick={onDiscardMarked}
-        >
-          <TrashIcon aria-hidden />
-          Mandar {formatNumber(summary.marked)} para a Lixeira
-        </Button>
-      </SelectionBar>
+      {/* Faixa fixa: os atalhos ou, com seleção, as ações sobre ela */}
+      <div className="sticky top-(--top-bar-height) z-30 flex h-13 items-center bg-background">
+        {selectedCount > 0 ? (
+          <SelectionBar placement="slot" className="flex flex-wrap items-center gap-2">
+            <span className="tabular-nums">
+              {formatCount(selectedCount, 'foto selecionada', 'fotos selecionadas')}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <Button variant="outline" size="sm" onClick={() => decide('discard')}>
+                Descartar <Kbd>X</Kbd>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => decide('keep')}>
+                Manter <Kbd>P</Kbd>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => decide(null)}>
+                Sem decisão <Kbd>U</Kbd>
+              </Button>
+            </div>
+            <Button className="ml-auto" variant="outline" size="sm" onClick={clearSelection}>
+              Limpar seleção <Kbd>Esc</Kbd>
+            </Button>
+          </SelectionBar>
+        ) : (
+          <ShortcutLegend />
+        )}
+      </div>
 
       {/* Carregando e erro */}
       {days.isPending && (

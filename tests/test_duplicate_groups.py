@@ -13,6 +13,7 @@ from sqlalchemy import select
 
 from backend.classification.models import GroupMember
 from backend.classification.service import plan_classification
+from backend.config import DEFAULT_PHASH_LIMIT
 from backend.inventory.models import (
     DuplicateGroup,
     DuplicateMember,
@@ -205,6 +206,40 @@ def test_the_reference_swap_waits_for_the_running_job(make_client, env: Env) -> 
     assert response.status_code == 409
 
 
+def test_the_page_carries_the_range_and_the_finish_time_of_the_last_search(
+    make_client, env: Env
+) -> None:
+    base = scene(8)
+    env.put("a.jpg", encode(base, quality=95))
+    env.put("b.jpg", encode(base, quality=95))
+    client = make_client()
+    before = groups(client)
+    assert (
+        before["searched_phash_limit"],
+        before["searched_max_similarity"],
+        before["searched_at"],
+    ) == (None, None, None)
+
+    run_entry(client)
+    first = groups(client)
+    # O inventário da entrada busca com a faixa da configuração de então.
+    assert (first["searched_phash_limit"], first["searched_max_similarity"]) == (
+        DEFAULT_PHASH_LIMIT,
+        100,
+    )
+    assert first["searched_at"] is not None
+
+    env.configure(digikam=False, limit=4, max_similarity=99)
+    search(client)
+
+    second = groups(client)
+    assert (second["searched_phash_limit"], second["searched_max_similarity"]) == (4, 99)
+    assert second["searched_at"] >= first["searched_at"]
+    # Mudar a configuração depois da busca não muda a faixa gravada na rodada.
+    env.configure(digikam=False, limit=2, max_similarity=100)
+    assert groups(client)["searched_phash_limit"] == 4
+
+
 def test_searching_again_with_a_new_tolerance_changes_the_groups_without_reading_any_media(
     make_client, env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -386,6 +421,26 @@ def test_returning_to_be_a_duplicate_forgets_the_decision_and_the_search_brings_
     [group] = groups(client)["groups"]
     assert names(group) == ["a.jpg", "b.jpg"]
     assert group["members"][1]["role"] == "copy"
+
+
+def test_returning_several_kept_copies_in_one_call_brings_all_of_them_back(
+    make_client, env: Env
+) -> None:
+    content = photo(1)
+    for name in ("a.jpg", "b.jpg", "c.jpg", "d.jpg"):
+        env.put(name, content)
+    client = make_client()
+    run_entry(client)
+    chosen = [item_id_of(client, "b.jpg"), item_id_of(client, "c.jpg")]
+    assert keep(client, chosen).status_code == 204
+    assert sorted(kept_names(client)) == ["b.jpg", "c.jpg"]
+
+    assert restore(client, chosen).status_code == 204
+
+    assert kept_names(client) == []
+    [group] = groups(client)["groups"]
+    assert names(group) == ["a.jpg", "b.jpg", "c.jpg", "d.jpg"]
+    assert {member["role"] for member in group["members"][1:]} == {"copy"}
 
 
 def test_keeping_and_returning_are_refused_while_a_job_runs(make_client, env: Env) -> None:

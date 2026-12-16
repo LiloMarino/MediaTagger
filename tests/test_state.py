@@ -4,11 +4,12 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect
+from sqlalchemy import Engine, inspect
 
 from backend.config import config_path
 from backend.state import (
@@ -26,6 +27,7 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
+HEAD_REVISION = "v1_0002"
 
 
 def head_revision() -> str:
@@ -45,9 +47,17 @@ def test_migrations_apply_to_an_empty_database(tmp_path: Path) -> None:
     engine.dispose()
 
 
+def upgrade_to_revision(engine: Engine, revision: str) -> None:
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS_DIR))
+    with engine.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, revision)
+
+
 def test_the_initial_migration_creates_the_snapshot_schema(tmp_path: Path) -> None:
     engine = create_state_engine(tmp_path / "state.sqlite")
-    upgrade_to_head(engine)
+    upgrade_to_revision(engine, INITIAL_REVISION)
 
     expected = json.loads(SCHEMA_SNAPSHOT.read_text(encoding="utf-8"))
     # Passa pelo JSON para comparar do mesmo jeito que o snapshot foi gravado.
@@ -87,13 +97,37 @@ def test_opening_the_state_database_creates_the_file_in_the_state_dir(app_dirs: 
     assert (app_dirs / "localappdata" / "mediatagger" / "state.sqlite").is_file()
 
 
-def test_the_initial_migration_is_the_only_revision_and_the_head() -> None:
+def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
     config = Config()
     config.set_main_option("script_location", str(MIGRATIONS_DIR))
     script = ScriptDirectory.from_config(config)
 
-    assert [item.revision for item in script.walk_revisions()] == [INITIAL_REVISION]
-    assert head_revision() == INITIAL_REVISION
+    assert [item.revision for item in script.walk_revisions()] == [HEAD_REVISION, INITIAL_REVISION]
+    assert head_revision() == HEAD_REVISION
+
+
+def test_the_range_migration_keeps_the_round_of_a_database_on_the_previous_revision(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, INITIAL_REVISION)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO duplicate_round (id, library_compared, finished_at) "
+            "VALUES (1, 1, '2026-12-01 10:00:00')"
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        row = connection.exec_driver_sql(
+            "SELECT library_compared, finished_at, phash_limit, max_similarity FROM duplicate_round"
+        ).one()
+        version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+        assert version.all() == [HEAD_REVISION]
+    # A rodada de antes segue como estava e fica sem faixa conhecida.
+    assert tuple(row) == (1, "2026-12-01 10:00:00", None, None)
+    engine.dispose()
 
 
 def test_a_database_with_an_unknown_revision_is_refused_and_nothing_is_deleted(

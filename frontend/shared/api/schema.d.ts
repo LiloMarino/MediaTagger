@@ -1703,6 +1703,16 @@ export interface components {
             detail: string;
             preview: components["schemas"]["CleanupPreview"];
         };
+        /** CleanupReasonCount */
+        CleanupReasonCount: {
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "print" | "low_res" | "blurry";
+            /** Count */
+            count: number;
+        };
         /** CleanupSummary */
         CleanupSummary: {
             /** Photos */
@@ -1717,6 +1727,8 @@ export interface components {
             kept: number;
             /** Marked */
             marked: number;
+            /** Auto By Reason */
+            auto_by_reason: components["schemas"]["CleanupReasonCount"][];
             /** Missing Signals */
             missing_signals: number;
         };
@@ -1798,6 +1810,12 @@ export interface components {
             searched: boolean;
             /** Library Compared */
             library_compared: boolean;
+            /** Searched Phash Limit */
+            searched_phash_limit: number | null;
+            /** Searched Max Similarity */
+            searched_max_similarity: number | null;
+            /** Searched At */
+            searched_at: string | null;
             /** Groups */
             groups: components["schemas"]["DuplicateGroupInfo"][];
         };

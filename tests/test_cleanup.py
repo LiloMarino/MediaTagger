@@ -412,6 +412,29 @@ def test_the_summary_counts_the_four_states(env: Env, make_client) -> None:
     assert (summary["discarded"], summary["kept"], summary["marked"]) == (1, 1, 2)
 
 
+def test_the_summary_counts_the_automatic_photos_by_reason(env: Env, make_client) -> None:
+    put_image(env, "pequena.jpg", sharp(1))
+    put_image(env, "tremida.jpg", scene(2, (1000, 800)).filter(ImageFilter.GaussianBlur(6)))
+    put_image(env, "tremida-2.jpg", scene(3, (1000, 800)).filter(ImageFilter.GaussianBlur(6)))
+    put_image(env, "nitida.jpg", scene(4, (1000, 800)))
+    put_image(env, "fora.jpg", sharp(5))
+    (env.inbox / "Screenshot_20240131-153000.png").write_bytes(encode(sharp(6), "PNG"))
+    env.configure(min_side=800)
+    client = make_client()
+    run_entry(client)
+    # A decidida por quem usa deixa de ser automática: não entra na conta por motivo.
+    decide(client, [item_id(client, "fora.jpg")], "discard")
+
+    summary = client.get(f"{CLEANUP}/summary").json()
+
+    assert summary["auto"] == sum(entry["count"] for entry in summary["auto_by_reason"])
+    assert summary["auto_by_reason"] == [
+        {"reason": "blurry", "count": 2},
+        {"reason": "low_res", "count": 1},
+        {"reason": "print", "count": 1},
+    ]
+
+
 @pytest.mark.parametrize(
     ("state", "names", "total_days"),
     [

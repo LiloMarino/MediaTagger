@@ -58,17 +58,18 @@ export function DuplicatesPage() {
         <ToleranceCard
           phashLimit={config.config.duplicates.phash_limit}
           maxSimilarity={config.config.duplicates.max_similarity}
+          lastSearch={firstPage}
           onSearch={() => search.mutate()}
           searchDisabled={search.isPending || !!job}
-          searching={search.isPending}
+          searching={search.isPending || job?.kind === 'find_duplicates'}
         />
       )}
 
       {/* Progresso da busca; o da execução fica no painel de tarefas do topo */}
       {moving ? (
         <p className="text-sm text-muted-foreground">
-          Tirando as cópias: o andamento está no painel de tarefas, no topo. Buscar de novo, manter,
-          trocar a referência e voltar a ser duplicata esperam a tarefa terminar.
+          Tirando as cópias: o andamento está no painel de tarefas, no topo. A busca, manter, trocar
+          a referência e voltar a ser duplicata esperam a tarefa terminar.
         </p>
       ) : (
         <StageJobCard kinds={['find_duplicates', 'move_duplicates']} />
@@ -130,7 +131,9 @@ export function DuplicatesPage() {
       )}
 
       {/* Mantidas */}
-      {listed && !error && tab === 'kept' && <KeptList locked={!!job} live={moving} />}
+      {listed && !error && tab === 'kept' && (
+        <KeptList locked={!!job} live={moving} onShowGroups={() => setTab('groups')} />
+      )}
 
       {/* Grupos */}
       {tab === 'groups' && listed && (!preview || !firstPage) && !error && (
@@ -138,8 +141,8 @@ export function DuplicatesPage() {
       )}
       {tab === 'groups' && listed && preview && firstPage && !firstPage.searched && (
         <p className="text-sm text-muted-foreground">
-          A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão Buscar de novo refaz
-          a comparação a qualquer hora.
+          A busca ainda não rodou. Ela roda ao inventariar a Entrada, e o botão do cartão de
+          Semelhança roda a comparação a qualquer hora.
         </p>
       )}
       {tab === 'groups' && listed && preview && firstPage?.searched && firstPage.total === 0 && (
