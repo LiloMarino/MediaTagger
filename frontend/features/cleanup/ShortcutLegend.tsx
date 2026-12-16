@@ -2,7 +2,8 @@ import { Kbd } from '@/shared/components/ui/kbd'
 
 const SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['←', '↑', '↓', '→'], action: 'mover' },
-  { keys: ['Shift', 'setas'], action: 'selecionar várias' },
+  { keys: ['Shift'], action: 'com setas ou clique, selecionar várias' },
+  { keys: ['Ctrl'], action: 'com clique, juntar ou tirar uma' },
   { keys: ['Ctrl', 'A'], action: 'selecionar a aba' },
   { keys: ['X'], action: 'descartar' },
   { keys: ['P'], action: 'manter' },
