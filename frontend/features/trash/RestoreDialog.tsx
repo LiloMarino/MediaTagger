@@ -26,10 +26,12 @@ type RestoreDialogProps = {
   // As mídias a restaurar; vazio com o diálogo fechado.
   operationIds: TrashItem['operation_id'][]
   onClose: () => void
+  // Chamado quando a restauração é confirmada, antes de o diálogo fechar.
+  onRestored?: () => void
 }
 
 // A prévia da restauração: cada arquivo, para onde volta e o que o disco de agora pede.
-export function RestoreDialog({ operationIds, onClose }: RestoreDialogProps) {
+export function RestoreDialog({ operationIds, onClose, onRestored }: RestoreDialogProps) {
   const open = operationIds.length > 0
 
   return (
@@ -42,7 +44,9 @@ export function RestoreDialog({ operationIds, onClose }: RestoreDialogProps) {
             arquivo nada é tocado: a prévia mostra o conflito.
           </DialogDescription>
         </DialogHeader>
-        {open && <RestoreBody operationIds={operationIds} onDone={onClose} />}
+        {open && (
+          <RestoreBody operationIds={operationIds} onDone={onClose} onRestored={onRestored} />
+        )}
       </DialogContent>
     </Dialog>
   )
@@ -51,9 +55,10 @@ export function RestoreDialog({ operationIds, onClose }: RestoreDialogProps) {
 type RestoreBodyProps = {
   operationIds: TrashItem['operation_id'][]
   onDone: () => void
+  onRestored?: () => void
 }
 
-function RestoreBody({ operationIds, onDone }: RestoreBodyProps) {
+function RestoreBody({ operationIds, onDone, onRestored }: RestoreBodyProps) {
   const { data: preview, error } = useRestorePreview(operationIds)
   const restore = useRestore(operationIds)
 
@@ -94,7 +99,14 @@ function RestoreBody({ operationIds, onDone }: RestoreBodyProps) {
       <DialogFooter>
         <Button
           disabled={restore.isPending || restorable === 0}
-          onClick={() => restore.mutate(preview.fingerprint, { onSuccess: onDone })}
+          onClick={() =>
+            restore.mutate(preview.fingerprint, {
+              onSuccess: () => {
+                onRestored?.()
+                onDone()
+              },
+            })
+          }
         >
           {restore.isPending && <Spinner />}
           Restaurar

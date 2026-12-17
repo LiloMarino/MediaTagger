@@ -390,6 +390,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "undo_run",
         "get_trash",
         "get_trash_thumbnail",
+        "get_trash_zoom",
+        "get_trash_video",
         "preview_restore",
         "restore",
         "preview_empty",

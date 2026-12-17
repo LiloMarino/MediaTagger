@@ -1,5 +1,6 @@
 """Rotas da lixeira, sob `/api/trash` (D7: prévia e execução)."""
 
+import mimetypes
 import os
 from typing import Annotated
 
@@ -11,7 +12,7 @@ from ..api import get_database, get_jobs, preview_changed_response
 from ..history import UndoStepInfo, undo_step_info
 from ..inventory.duplicates import rejoin_returned
 from ..inventory.service import mark_present
-from ..inventory.thumbnails import original_thumbnail
+from ..inventory.thumbnails import original_thumbnail, trash_preview, trash_video_thumbnail
 from ..jobs import JobInfo, JobRunner, Prepared, PreviewChanged
 from ..journal import Journal, UndoStep, make_undo_work
 from ..media import MediaError
@@ -22,12 +23,14 @@ from .service import (
     EmptyPreview,
     RestoreError,
     TrashContents,
+    TrashedMedia,
     describe_trash,
     list_trash,
     make_empty_work,
     plan_empty,
     plan_restore,
     restore_fingerprint,
+    video_durations,
 )
 
 router = APIRouter(prefix="/api/trash", generate_unique_id_function=lambda route: route.name)
@@ -85,26 +88,62 @@ def _restore_preview(steps: list[UndoStep]) -> RestorePreview:
 def get_trash(database: Database) -> TrashContents:
     """O que está na lixeira, agrupado pela execução que mandou."""
     with database.session() as session:
-        return describe_trash(list_trash(session))
+        return describe_trash(session, list_trash(session))
 
 
-@router.get("/items/{operation_id}/thumbnail", response_class=FileResponse)
-def get_trash_thumbnail(operation_id: int, database: Database) -> FileResponse:
-    """A miniatura de uma foto da lixeira: o caminho vem do diário, não da requisição."""
+def _trashed_or_404(
+    database: StateDatabase, operation_id: int
+) -> tuple[TrashedMedia, float | None]:
+    """A mídia da lixeira de `operation_id` e a duração dela, se for vídeo. O caminho vem do diário,
+    não da requisição."""
     with database.session() as session:
         entry = next(
             (item for item in list_trash(session) if item.media.operation_id == operation_id),
             None,
         )
-    if entry is None:
-        raise HTTPException(status_code=404, detail="A mídia não está na lixeira.")
-    if media_kind(entry.media.path) != "photo":
-        raise HTTPException(status_code=404, detail="A mídia não é uma foto.")
+        if entry is None:
+            raise HTTPException(status_code=404, detail="A mídia não está na lixeira.")
+        return entry, video_durations(session, [entry]).get(operation_id)
+
+
+@router.get("/items/{operation_id}/thumbnail", response_class=FileResponse)
+def get_trash_thumbnail(operation_id: int, database: Database) -> FileResponse:
+    """A miniatura de uma mídia da lixeira: a foto, ou o quadro do meio do vídeo."""
+    entry, duration = _trashed_or_404(database, operation_id)
+    path = os.path.normpath(entry.media.path)
     try:
-        path = original_thumbnail(os.path.normpath(entry.media.path))
+        if media_kind(path) == "video":
+            target = trash_video_thumbnail(path, duration)
+        else:
+            target = original_thumbnail(path)
     except (OSError, MediaError) as error:
-        raise HTTPException(status_code=404, detail="Não foi possível ler a foto.") from error
-    return FileResponse(path, media_type="image/webp")
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
+    return FileResponse(target, media_type="image/webp")
+
+
+@router.get("/items/{operation_id}/zoom", response_class=FileResponse)
+def get_trash_zoom(operation_id: int, database: Database) -> FileResponse:
+    """A imagem ampliada de uma mídia da lixeira, de até 1600 px: a foto, ou o quadro do meio do
+    vídeo, que serve de capa do player."""
+    entry, duration = _trashed_or_404(database, operation_id)
+    path = os.path.normpath(entry.media.path)
+    try:
+        target = trash_preview(path, video=media_kind(path) == "video", duration_seconds=duration)
+    except (OSError, MediaError) as error:
+        raise HTTPException(status_code=404, detail="Não foi possível ler a mídia.") from error
+    return FileResponse(target, media_type="image/webp")
+
+
+@router.get("/items/{operation_id}/video", response_class=FileResponse)
+def get_trash_video(operation_id: int, database: Database) -> FileResponse:
+    """O arquivo do vídeo da lixeira, para o player tocar: só lido, aos trechos que o player pede
+    (Range)."""
+    entry, _ = _trashed_or_404(database, operation_id)
+    path = os.path.normpath(entry.media.path)
+    if media_kind(path) != "video":
+        raise HTTPException(status_code=404, detail="A mídia não é um vídeo.")
+    media_type = mimetypes.guess_type(path)[0] or "application/octet-stream"
+    return FileResponse(path, media_type=media_type)
 
 
 def back_to_flow(database: StateDatabase, path: str) -> None:

@@ -12,6 +12,7 @@ import stat
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -19,6 +20,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import state_dir
+from ..inventory.models import InventoryItem
+from ..inventory.video import read_video_info
 from ..jobs import JobContext, Work
 from ..journal import (
     SIDECAR_SUFFIX,
@@ -29,6 +32,7 @@ from ..journal import (
     UndoStep,
     classify_undo,
 )
+from ..media import MediaError
 from ..mediafiles import MediaKind, media_kind
 from ..moves import MoveResult
 from ..state import StateDatabase
@@ -144,6 +148,8 @@ class TrashItemInfo(BaseModel):
     media_kind: MediaKind
     has_sidecar: bool
     size_bytes: int
+    # A duração do vídeo em segundos; vazia numa foto e num vídeo cuja duração não se lê.
+    duration_seconds: float | None
 
 
 class TrashGroupInfo(BaseModel):
@@ -163,7 +169,40 @@ class TrashContents(BaseModel):
     size_bytes: int
 
 
-def describe_trash(entries: Sequence[TrashedMedia]) -> TrashContents:
+@lru_cache(maxsize=4096)
+def _probed_duration(path: str, size: int) -> float | None:
+    """A duração lida do arquivo da lixeira; `size` na chave refaz a leitura de um arquivo que
+    mudou."""
+    try:
+        return read_video_info(Path(path)).duration_seconds
+    except (OSError, MediaError):
+        return None
+
+
+def video_durations(session: Session, entries: Sequence[TrashedMedia]) -> dict[int, float | None]:
+    """A duração de cada vídeo de `entries`, pelo id da operação da mídia: a do inventário, na
+    linha de mesmo caminho que a origem (ela sobrevive com `missing`), ou, na falta dela, a lida
+    do arquivo da lixeira."""
+    videos = [entry for entry in entries if media_kind(entry.media.origin) == "video"]
+    stored: dict[str, float | None] = {}
+    # O SQLite limita o número de parâmetros de uma consulta: os caminhos vão em lotes.
+    for start in range(0, len(videos), 500):
+        origins = [entry.media.origin for entry in videos[start : start + 500]]
+        rows = session.execute(
+            select(InventoryItem.path, InventoryItem.duration_seconds).where(
+                InventoryItem.path.in_(origins)
+            )
+        )
+        stored.update((path, duration) for path, duration in rows)
+    return {
+        entry.media.operation_id: stored.get(entry.media.origin)
+        or _probed_duration(entry.media.path, entry.media.size)
+        for entry in videos
+    }
+
+
+def describe_trash(session: Session, entries: Sequence[TrashedMedia]) -> TrashContents:
+    durations = video_durations(session, entries)
     groups: dict[int, TrashGroupInfo] = {}
     for entry in entries:
         size = sum(file.size for file in entry.files)
@@ -184,6 +223,7 @@ def describe_trash(entries: Sequence[TrashedMedia]) -> TrashContents:
                 media_kind=media_kind(entry.media.origin),
                 has_sidecar=entry.sidecar is not None,
                 size_bytes=size,
+                duration_seconds=durations.get(entry.media.operation_id),
             )
         )
         group.size_bytes += size

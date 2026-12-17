@@ -10,6 +10,20 @@ export type TrashGroup = TrashContents['groups'][number]
 export type TrashItem = TrashGroup['items'][number]
 export type RestorePreview = components['schemas']['RestorePreview']
 export type EmptyPreview = components['schemas']['EmptyPreview']
+
+export function thumbnailSrc(item: TrashItem): string {
+  return `/api/trash/items/${item.operation_id}/thumbnail`
+}
+
+export function zoomSrc(item: TrashItem): string {
+  return `/api/trash/items/${item.operation_id}/zoom`
+}
+
+// O arquivo que o player toca; a foto não tem.
+export function videoSrc(item: TrashItem): string | undefined {
+  return item.media_kind === 'video' ? `/api/trash/items/${item.operation_id}/video` : undefined
+}
+
 type RestorePreviewChanged = components['schemas']['RestorePreviewChanged']
 type EmptyPreviewChanged = components['schemas']['EmptyPreviewChanged']
 

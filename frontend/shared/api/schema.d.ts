@@ -1254,9 +1254,51 @@ export interface paths {
         };
         /**
          * Get Trash Thumbnail
-         * @description A miniatura de uma foto da lixeira: o caminho vem do diário, não da requisição.
+         * @description A miniatura de uma mídia da lixeira: a foto, ou o quadro do meio do vídeo.
          */
         get: operations["get_trash_thumbnail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/items/{operation_id}/zoom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash Zoom
+         * @description A imagem ampliada de uma mídia da lixeira, de até 1600 px: a foto, ou o quadro do meio do
+         *     vídeo, que serve de capa do player.
+         */
+        get: operations["get_trash_zoom"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trash/items/{operation_id}/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trash Video
+         * @description O arquivo do vídeo da lixeira, para o player tocar: só lido, aos trechos que o player pede
+         *     (Range).
+         */
+        get: operations["get_trash_video"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2972,6 +3014,8 @@ export interface components {
             has_sidecar: boolean;
             /** Size Bytes */
             size_bytes: number;
+            /** Duration Seconds */
+            duration_seconds: number | null;
         };
         /** UndoPreview */
         UndoPreview: {
@@ -4835,6 +4879,64 @@ export interface operations {
         };
     };
     get_trash_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trash_zoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                operation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trash_video: {
         parameters: {
             query?: never;
             header?: never;

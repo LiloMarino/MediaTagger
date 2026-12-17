@@ -2,10 +2,8 @@ import { HistoryIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { useTrash } from '@/features/trash/api'
-import type { TrashItem } from '@/features/trash/api'
 import { EmptyTrashDialog } from '@/features/trash/EmptyTrashDialog'
-import { RestoreDialog } from '@/features/trash/RestoreDialog'
-import { TrashGroupCard } from '@/features/trash/TrashGroupCard'
+import { TrashGrid } from '@/features/trash/TrashGrid'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -17,8 +15,6 @@ import { formatCount, formatSize } from '@/shared/lib/format'
 export function TrashPage() {
   const { data: job } = useCurrentJob()
   const { data: trash, error } = useTrash(!job)
-  // As mídias que o diálogo de restauração mostra; vazio com o diálogo fechado.
-  const [restoring, setRestoring] = useState<TrashItem['operation_id'][]>([])
   const [emptyOpen, setEmptyOpen] = useState(false)
 
   return (
@@ -59,12 +55,8 @@ export function TrashPage() {
       {!job && trash?.groups.length === 0 && (
         <p className="text-sm text-muted-foreground">A lixeira está vazia.</p>
       )}
-      {!job &&
-        trash?.groups.map((group) => (
-          <TrashGroupCard key={group.run_id} group={group} onRestore={setRestoring} />
-        ))}
+      {!job && trash && trash.groups.length > 0 && <TrashGrid groups={trash.groups} />}
 
-      <RestoreDialog operationIds={restoring} onClose={() => setRestoring([])} />
       <EmptyTrashDialog open={emptyOpen} onOpenChange={setEmptyOpen} />
     </div>
   )

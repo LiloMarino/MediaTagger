@@ -1,12 +1,5 @@
 import { ArrowRightIcon } from 'lucide-react'
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
@@ -18,9 +11,10 @@ import { Kbd } from '@/shared/components/ui/kbd'
 import { SelectionBar } from '@/shared/components/ui/selection-bar'
 import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Spinner } from '@/shared/components/ui/spinner'
-import { useEscapeKey } from '@/shared/hooks/useEscapeKey'
+import { useGridSelection } from '@/shared/hooks/useGridSelection'
 import { useSentinel } from '@/shared/hooks/useSentinel'
 import { formatCount, formatNumber } from '@/shared/lib/format'
+import { baseName } from '@/shared/lib/path'
 import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
 import {
@@ -32,7 +26,7 @@ import {
   useReadTab,
   useSetDecision,
 } from './api'
-import { baseName, formatDay, formatTime, TAB_LABELS } from './labels'
+import { formatDay, formatTime, TAB_LABELS } from './labels'
 import { PhotoBadges } from './PhotoBadges'
 import { ShortcutLegend } from './ShortcutLegend'
 import { ZoomDialog } from './ZoomDialog'
@@ -47,14 +41,6 @@ type CleanupGridProps = {
   // vazia cita os dois.
   blurLimit: number
   minSide: number
-}
-
-// A direção de cada seta no teclado: o passo em colunas (x) e em linhas (y).
-const ARROWS: Record<string, { x: number; y: number }> = {
-  ArrowLeft: { x: -1, y: 0 },
-  ArrowRight: { x: 1, y: 0 },
-  ArrowUp: { x: 0, y: -1 },
-  ArrowDown: { x: 0, y: 1 },
 }
 
 // A tecla de cada decisão: X descarta, P mantém, U volta a "sem decisão".
@@ -80,18 +66,12 @@ const TONES: Record<CleanupPhoto['state'], 'default' | 'auto' | 'discarded'> = {
 }
 
 // A grade da Limpeza: as fotos de uma aba por dia, com o foco e a seleção no teclado e no mouse.
-// Só uma foto está na ordem de tabulação (a que tem o foco); as setas movem o foco entre elas.
 export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridProps) {
   const days = useCleanupDays(state)
   const setDecision = useSetDecision()
   const selectTab = useReadTab()
   const readTab = useReadTab()
-  // Os ids selecionados: valem também as fotos da aba que a rolagem ainda não carregou.
-  const [selected, setSelected] = useState<ReadonlySet<number>>(new Set())
-  const [anchorId, setAnchorId] = useState<number | null>(null)
-  const [focus, setFocus] = useState<{ id: number; index: number } | null>(null)
   const [zoomId, setZoomId] = useState<number | null>(null)
-  const tiles = useRef(new Map<number, HTMLElement>())
   // Os lotes decididos nesta tela, do mais antigo ao mais novo; valem só enquanto a grade está
   // aberta e não vão para o diário.
   const batches = useRef<DecisionBatch[]>([])
@@ -101,12 +81,20 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
   const total = days.data?.pages[0]?.total_days ?? 0
   const totalPhotos = days.data?.pages[0]?.total_photos ?? 0
   const ids = photos.map((photo) => photo.item_id)
-  // A foto que sai da aba (decidida, com a lista lida de novo) passa o foco para a que ocupa o
-  // lugar dela.
-  const currentId =
-    focus !== null && ids.includes(focus.id)
-      ? focus.id
-      : (ids[Math.min(focus?.index ?? 0, ids.length - 1)] ?? null)
+  // A seleção vale também as fotos da aba que a rolagem ainda não carregou.
+  const grid = useGridSelection({
+    ids,
+    onSelectAll: readWholeTab,
+    onOpen: setZoomId,
+    onKey: (event) => {
+      const decision = DECISION_KEYS[event.key.toLowerCase()]
+      if (decision !== undefined) {
+        event.preventDefault()
+        decide(decision)
+      }
+    },
+  })
+  const { selected, setSelected, clearSelection, currentId } = grid
   const zoomed = photos.find((photo) => photo.item_id === zoomId) ?? null
   const selectedCount = selected.size
   const loadMore = useSentinel(
@@ -114,42 +102,21 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     Boolean(days.hasNextPage) && !days.isFetchingNextPage && !days.isFetchNextPageError,
   )
 
-  // O foco do teclado acompanha a foto que o recebeu depois que a anterior saiu da lista.
-  useEffect(() => {
-    if (focus !== null && currentId !== null && document.activeElement === document.body) {
-      tiles.current.get(currentId)?.focus()
-    }
-  }, [focus, currentId])
-
-  const range = (from: number, to: number) => {
-    const start = ids.indexOf(from)
-    const end = ids.indexOf(to)
-    return ids.slice(Math.min(start, end), Math.max(start, end) + 1)
-  }
-
   // As fotos que X, P e U alcançam: a seleção inteira ou, sem ela, a que tem o foco.
   const targets = () => {
     if (selected.size > 0) return [...selected]
     return currentId === null ? [] : [currentId]
   }
 
-  // Seleciona todas as fotos da aba, as carregadas e as que a rolagem ainda não alcançou.
-  const selectWholeTab = () => {
+  // Lê a aba inteira, as fotos carregadas e as que a rolagem ainda não alcançou, e entrega os ids
+  // a `select`.
+  function readWholeTab(select: (ids: Iterable<number>) => void) {
     if (selectTab.isPending) return
     selectTab.mutate(state, {
-      onSuccess: (tab) => {
-        setSelected(new Set(tab.map((entry) => entry.item_id)))
-        setAnchorId(currentId)
-      },
+      onSuccess: (tab) => select(tab.map((entry) => entry.item_id)),
       onError: (error) => toast.error(error.message),
     })
   }
-
-  const clearSelection = () => {
-    setSelected(new Set())
-    setAnchorId(null)
-  }
-  useEscapeKey(clearSelection)
 
   // Devolve cada foto do lote à decisão de antes, uma requisição por decisão distinta.
   const undoBatch = (batch: DecisionBatch) => {
@@ -252,91 +219,11 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
-  const focusOn = (id: number) => setFocus({ id, index: ids.indexOf(id) })
-
-  const moveTo = (id: number, options: { extend?: boolean; focus?: boolean } = {}) => {
-    focusOn(id)
-    if (options.extend) {
-      setSelected(new Set(range(anchorId ?? currentId ?? id, id)))
-    } else {
-      setSelected(new Set([id]))
-      setAnchorId(id)
-    }
-    if (options.focus ?? true) tiles.current.get(id)?.focus()
-  }
-
-  // A foto vizinha na direção da seta: ao lado, na ordem; acima e abaixo, a da linha mais próxima
-  // e da coluna mais perto, lidas da posição dos quadros na tela.
-  const neighbor = (fromId: number, step: { x: number; y: number }) => {
-    if (step.y === 0) return ids[ids.indexOf(fromId) + step.x] ?? null
-    const origin = tiles.current.get(fromId)?.getBoundingClientRect()
-    if (!origin) return null
-    const column = origin.left + origin.width / 2
-    let best: { id: number; rowGap: number; columnGap: number } | null = null
-    for (const id of ids) {
-      const rect = tiles.current.get(id)?.getBoundingClientRect()
-      if (!rect) continue
-      const rowGap = (rect.top - origin.top) * step.y
-      if (rowGap < origin.height / 2) continue
-      const columnGap = Math.abs(rect.left + rect.width / 2 - column)
-      const closer =
-        best === null ||
-        rowGap < best.rowGap - 4 ||
-        (Math.abs(rowGap - best.rowGap) <= 4 && columnGap < best.columnGap)
-      if (closer) best = { id, rowGap, columnGap }
-    }
-    return best?.id ?? null
-  }
-
-  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (currentId === null) return
-    if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'a') {
-      event.preventDefault()
-      if (!event.repeat) selectWholeTab()
-      return
-    }
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const step = ARROWS[event.key]
-    if (step) {
-      event.preventDefault()
-      const next = neighbor(currentId, step)
-      if (next !== null) moveTo(next, { extend: event.shiftKey })
-      return
-    }
-    if (event.key === ' ') {
-      event.preventDefault()
-      setZoomId(currentId)
-      return
-    }
-    const decision = DECISION_KEYS[event.key.toLowerCase()]
-    if (decision !== undefined) {
-      event.preventDefault()
-      decide(decision)
-    }
-  }
-
-  const handleClick = (id: number, event: MouseEvent) => {
-    focusOn(id)
-    if (event.shiftKey) {
-      setSelected(new Set(range(anchorId ?? currentId ?? id, id)))
-    } else if (event.ctrlKey || event.metaKey) {
-      setSelected((current) => {
-        const next = new Set(current)
-        if (!next.delete(id)) next.add(id)
-        return next
-      })
-      setAnchorId(id)
-    } else {
-      setSelected(new Set([id]))
-      setAnchorId(id)
-    }
-  }
-
   const closeZoom = () => {
     const returnTo = currentId
     setZoomId(null)
     requestAnimationFrame(() => {
-      if (returnTo !== null) tiles.current.get(returnTo)?.focus()
+      if (returnTo !== null) grid.focusTile(returnTo)
     })
   }
 
@@ -345,7 +232,7 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
     const next = ids[ids.indexOf(zoomId) + step]
     if (next === undefined) return
     setZoomId(next)
-    moveTo(next, { focus: false })
+    grid.moveTo(next, { focus: false })
   }
 
   const decideZoomed = (decision: Decision) => {
@@ -378,7 +265,7 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
                   variant="outline"
                   size="sm"
                   disabled={selectTab.isPending}
-                  onClick={selectWholeTab}
+                  onClick={() => readWholeTab(grid.selectIds)}
                 >
                   {selectTab.isPending && <Spinner />}
                   Selecionar as {formatNumber(totalPhotos)} da aba <Kbd>Ctrl A</Kbd>
@@ -424,11 +311,9 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
 
       {/* Dias */}
       <div
-        role="listbox"
+        {...grid.listProps}
         aria-label="Fotos da entrada por dia"
-        aria-multiselectable
         className="flex flex-col gap-5"
-        onKeyDown={handleKeyDown}
       >
         {loadedDays.map((day) => (
           <section
@@ -447,23 +332,15 @@ export function CleanupGrid({ state, summary, blurLimit, minSide }: CleanupGridP
               {day.photos.map((photo) => (
                 <MediaThumbnail
                   key={photo.item_id}
-                  ref={(element) => {
-                    if (element) tiles.current.set(photo.item_id, element)
-                    else tiles.current.delete(photo.item_id)
-                  }}
-                  role="option"
-                  aria-selected={selected.has(photo.item_id)}
-                  tabIndex={photo.item_id === currentId ? 0 : -1}
+                  {...grid.tileProps(photo.item_id)}
                   className="w-full scroll-mt-40"
                   src={`/api/inventory/items/${photo.item_id}/thumbnail`}
                   video={photo.kind === 'video'}
                   duration={photo.duration_seconds}
                   caption={`${formatTime(photo.taken_at)} · ${baseName(photo.relative_path)}`}
                   captionTitle={photo.relative_path}
-                  selected={selected.has(photo.item_id)}
                   tone={TONES[photo.state]}
                   badge={<PhotoBadges photo={photo} />}
-                  onClick={(event) => handleClick(photo.item_id, event)}
                   onDoubleClick={() => setZoomId(photo.item_id)}
                 />
               ))}

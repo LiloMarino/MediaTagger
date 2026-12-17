@@ -23,7 +23,7 @@ function SetupGate() {
 
 // As telas de foto julgam miniaturas lado a lado e ocupam a largura da janela; as outras ficam
 // na coluna estreita.
-const PHOTO_PATHS = ['/duplicates', '/cleanup']
+const PHOTO_PATHS = ['/duplicates', '/cleanup', '/trash']
 
 export function AppLayout() {
   useRefreshOnJobChange()

@@ -2,9 +2,9 @@ import { FilmIcon, ImageOffIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { formatClock, formatDateTimeShort } from '@/shared/lib/format'
+import { baseName } from '@/shared/lib/path'
 
 import { type CleanupPhoto, videoSrc, zoomSrc } from './api'
-import { baseName } from './labels'
 import { PhotoBadges } from './PhotoBadges'
 
 type ReviewStageProps = {

@@ -1,17 +1,20 @@
 import hashlib
+import io
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from backend import moves
+from backend.inventory import thumbnails
 from backend.inventory.models import InventoryItem
 from backend.journal import Journal, JournalOperation
 from backend.state import state_database_path
-from backend.trash.service import trash_dir
-from helpers import ORIGIN, encode, scene
+from backend.trash.service import send_to_trash, trash_dir
+from helpers import ORIGIN, encode, make_video, scene
 from test_duplicates import run_entry, state
 from test_move_duplicates import Env, move_all, operations, runs, undo, undo_preview, wait
 
@@ -359,6 +362,144 @@ def test_the_thumbnail_comes_from_the_journal_path_and_only_for_media_in_the_tra
     assert client.get(f"{TRASH}/items/{sidecar_id}/thumbnail").status_code == 404
 
 
+def video_in_the_trash(env: Env, make_client) -> tuple[TestClient, int, bytes]:
+    """Um vídeo de 2 s, lido pelo inventário da entrada e levado para a lixeira por uma execução
+    da Limpeza. Devolve o cliente, o id da operação e o conteúdo do vídeo."""
+    make_video(env.inbox / "filme.mp4", seconds=2, size="640x360")
+    original = (env.inbox / "filme.mp4").read_bytes()
+    client = make_client()
+    run_entry(client)
+    journal = Journal(state(client))
+    run_id = journal.begin_run("cleanup")
+    send_to_trash(journal, run_id, str(env.inbox / "filme.mp4"), "filme.mp4")
+    journal.finish_run(run_id, "done")
+    [operation_id] = operation_ids(client)
+    return client, operation_id, original
+
+
+def trash_item(client: TestClient, operation_id: int) -> dict:
+    return next(
+        item
+        for group in contents(client)["groups"]
+        for item in group["items"]
+        if item["operation_id"] == operation_id
+    )
+
+
+def test_the_thumbnail_of_a_video_is_its_middle_frame_from_the_inventory_duration(
+    make_client, env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, operation_id, original = video_in_the_trash(env, make_client)
+    durations: list[float | None] = []
+    middle_frame = thumbnails.middle_frame
+
+    def spy(path: Path, duration_seconds: float | None) -> bytes:
+        durations.append(duration_seconds)
+        return middle_frame(path, duration_seconds)
+
+    monkeypatch.setattr(thumbnails, "middle_frame", spy)
+
+    response = client.get(f"{TRASH}/items/{operation_id}/thumbnail")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/webp"
+    with Image.open(io.BytesIO(response.content)) as image:
+        assert image.size == (320, 180)
+    assert durations == [pytest.approx(2, abs=0.2)]
+    assert client.get(f"{TRASH}/items/{operation_id}/thumbnail").content == response.content
+    assert len(durations) == 1
+    assert next(trash_dir().rglob("filme.mp4")).read_bytes() == original
+
+
+def test_a_video_without_an_inventory_row_gets_its_duration_from_the_trash_file(
+    make_client, env: Env
+) -> None:
+    client, operation_id, _ = video_in_the_trash(env, make_client)
+    with state(client).session() as session:
+        session.query(InventoryItem).delete()
+        session.commit()
+
+    assert trash_item(client, operation_id)["duration_seconds"] == pytest.approx(2, abs=0.2)
+    assert client.get(f"{TRASH}/items/{operation_id}/thumbnail").status_code == 200
+
+
+def test_the_listing_carries_the_duration_of_videos_and_none_for_photos(
+    make_client, env: Env
+) -> None:
+    client, operation_id, _ = video_in_the_trash(env, make_client)
+    env.put("foto.jpg", photo(2))
+    run_entry(client)
+    journal = Journal(state(client))
+    run_id = journal.begin_run("cleanup")
+    send_to_trash(journal, run_id, str(env.inbox / "foto.jpg"), "foto.jpg")
+    journal.finish_run(run_id, "done")
+    [photo_id] = operation_ids(client, "foto.jpg")
+
+    assert trash_item(client, operation_id)["duration_seconds"] == pytest.approx(2, abs=0.2)
+    assert trash_item(client, photo_id)["duration_seconds"] is None
+
+
+def test_the_zoom_is_a_1600_px_image_for_a_photo_and_the_middle_frame_for_a_video(
+    make_client, env: Env
+) -> None:
+    client, video_id, original = video_in_the_trash(env, make_client)
+    env.put("grande.jpg", encode(scene(3, (2400, 1800)), quality=90))
+    run_entry(client)
+    journal = Journal(state(client))
+    run_id = journal.begin_run("cleanup")
+    send_to_trash(journal, run_id, str(env.inbox / "grande.jpg"), "grande.jpg")
+    journal.finish_run(run_id, "done")
+    [photo_id] = operation_ids(client, "grande.jpg")
+
+    video = client.get(f"{TRASH}/items/{video_id}/zoom")
+    big = client.get(f"{TRASH}/items/{photo_id}/zoom")
+
+    assert video.status_code == big.status_code == 200
+    assert video.headers["content-type"] == big.headers["content-type"] == "image/webp"
+    with Image.open(io.BytesIO(video.content)) as image:
+        assert image.size == (640, 360)
+    with Image.open(io.BytesIO(big.content)) as image:
+        assert max(image.size) == 1600
+    assert next(trash_dir().rglob("filme.mp4")).read_bytes() == original
+
+
+def test_the_video_route_serves_the_trash_file_in_ranges_and_only_for_videos(
+    make_client, env: Env
+) -> None:
+    client, video_id, original = video_in_the_trash(env, make_client)
+    env.put("foto.jpg", photo(2))
+    run_entry(client)
+    journal = Journal(state(client))
+    run_id = journal.begin_run("cleanup")
+    send_to_trash(journal, run_id, str(env.inbox / "foto.jpg"), "foto.jpg")
+    journal.finish_run(run_id, "done")
+    [photo_id] = operation_ids(client, "foto.jpg")
+
+    whole = client.get(f"{TRASH}/items/{video_id}/video")
+    part = client.get(f"{TRASH}/items/{video_id}/video", headers={"Range": "bytes=0-99"})
+
+    assert whole.status_code == 200
+    assert whole.headers["content-type"] == "video/mp4"
+    assert whole.content == original
+    assert part.status_code == 206
+    assert part.content == original[:100]
+    assert client.get(f"{TRASH}/items/{photo_id}/video").status_code == 404
+
+
+@pytest.mark.parametrize("route", ["thumbnail", "zoom", "video"])
+def test_the_media_routes_answer_404_for_what_is_not_in_the_trash(
+    make_client, env: Env, route: str
+) -> None:
+    client, _, _ = three_in_the_trash(env, make_client)
+    with state(client).session() as session:
+        sidecar_id = session.query(JournalOperation.id).filter_by(role="sidecar").scalar()
+
+    for operation_id in (987654, sidecar_id):
+        response = client.get(f"{TRASH}/items/{operation_id}/{route}")
+        assert response.status_code == 404
+        assert response.json()["detail"] == "A mídia não está na lixeira."
+
+
 # --- Host e Origin ---------------------------------------------------------------------------
 
 
@@ -384,6 +525,8 @@ def test_the_mutating_trash_routes_check_the_origin(make_client, method: str, pa
     [
         ("get", f"{TRASH}/items"),
         ("get", f"{TRASH}/items/1/thumbnail"),
+        ("get", f"{TRASH}/items/1/zoom"),
+        ("get", f"{TRASH}/items/1/video"),
         ("post", f"{TRASH}/restore/preview"),
         ("post", f"{TRASH}/empty/preview"),
     ],

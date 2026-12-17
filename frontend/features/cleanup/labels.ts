@@ -54,8 +54,3 @@ export function formatDay(day: string) {
 export function formatTime(value: string) {
   return TIME.format(new Date(value))
 }
-
-// O último pedaço do caminho relativo, com a barra do Windows ou a do Linux.
-export function baseName(relativePath: string) {
-  return relativePath.split(/[\\/]/).at(-1) ?? relativePath
-}

@@ -104,15 +104,43 @@ def item_preview(
     return target
 
 
+def _keyed(folder_name: str, prefix: str, path: str) -> Path:
+    """Onde mora a imagem de `path` guardada por caminho: o nome leva o prefixo, o caminho, o
+    tamanho e o mtime, então uma mídia que mudou ganha imagem nova e cada prefixo tem o seu
+    espaço."""
+    info = os.stat(path)
+    key = hashlib.sha256(f"{path}|{info.st_size}|{info.st_mtime_ns}".encode()).hexdigest()[:32]
+    folder = thumbnails_dir() / folder_name
+    folder.mkdir(exist_ok=True)
+    return folder / f"{prefix}-{key}.webp"
+
+
+def _keyed_preview(
+    prefix: str, path: str, *, video: bool = False, duration_seconds: float | None = None
+) -> Path:
+    target = _keyed(PREVIEWS_DIR_NAME, prefix, path)
+    if not target.is_file():
+        _write_preview(target, path, video, duration_seconds)
+    return target
+
+
 def library_preview(path: str) -> Path:
     """A imagem de 1600 px de uma foto da Biblioteca, pelo caminho: a guardada, ou a gerada agora
     com a foto lida sem alterá-la. O nome leva o caminho, o tamanho e o mtime, como o da
     miniatura."""
-    info = os.stat(path)
-    key = hashlib.sha256(f"{path}|{info.st_size}|{info.st_mtime_ns}".encode()).hexdigest()[:32]
-    folder = thumbnails_dir() / PREVIEWS_DIR_NAME
-    folder.mkdir(exist_ok=True)
-    target = folder / f"library-{key}.webp"
+    return _keyed_preview("library", path)
+
+
+def trash_preview(path: str, *, video: bool, duration_seconds: float | None) -> Path:
+    """A imagem de 1600 px de uma mídia da lixeira, pelo caminho: a foto, ou o quadro do meio do
+    vídeo. A mídia da lixeira é só lida."""
+    return _keyed_preview("trash", path, video=video, duration_seconds=duration_seconds)
+
+
+def trash_video_thumbnail(path: str, duration_seconds: float | None) -> Path:
+    """A miniatura do quadro do meio de um vídeo da lixeira, pelo caminho, tamanho e mtime."""
+    target = _keyed(ORIGINALS_DIR_NAME, "trash-video", path)
     if not target.is_file():
-        _write_preview(target, path, False, None)
+        image = _preview_image(path, True, duration_seconds)
+        write_thumbnail(target, make_thumbnail(image))
     return target
