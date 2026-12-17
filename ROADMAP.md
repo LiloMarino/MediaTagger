@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -33,6 +33,7 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
+| [**F61**](#f61) | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | M3 | — | Médio | Bom | ⏳ |
 
 <details>
 <summary><strong>Concluído / decidido / descartado (59 itens — clique pra expandir)</strong></summary>
@@ -49,7 +50,7 @@
 | **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39), [F42](#f42), [F44](#f44) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
-| **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39), [F57](#f57) | — | — | ✅ |
+| **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39), [F57](#f57), [F61](#f61) | — | — | ✅ |
 | **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
@@ -110,6 +111,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
+| [**F61**](#f61) | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | M3 · 20º | 0 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -179,7 +181,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 19/19 concluídos
+> **Progresso:** 19/20 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -202,6 +204,7 @@
 | 17 | [**F58**](#f58) | Correção | Abas de Duplicatas: seleção que sobrevive à troca e abas à mostra durante a tarefa | — | ✅ Concluído |
 | 18 | [**F59**](#f59) | Melhoria | Limpeza: refazer as automáticas só quando um limite mudou | — | ✅ Concluído |
 | 19 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | — | ✅ Concluído |
+| 20 | [**F61**](#f61) | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | — | ⏳ Pendente |
 
 ### M4 — HD
 
@@ -238,12 +241,20 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
+| **F61** | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | N1 | D12 | M3 | — | Médio | Baixo | Alto | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
+
+<a id="f61"></a>
+**F61 — Lixeira: grade grande, com miniatura e player de vídeo.** Achado no uso real em 16/12/2026. Hoje a Lixeira (`features/trash/TrashGroupCard.tsx`) mostra cada execução como um cartão com uma lista vertical: miniatura pequena, o caminho inteiro de origem e "Restaurar" por linha. Com 60 mídias numa execução, quem usa rola muito e vê pouco, e fica difícil notar se alguma foto entrou ali sem querer. O vídeo aparece só com o ícone de filme: o frontend não pede miniatura para vídeo e a rota `GET /api/trash/items/{operation_id}/thumbnail` (`backend/trash/routes.py`) recusa o que não é foto. Também não há como tocar o vídeo para decidir se ele volta.
+
+A Lixeira passa a usar a grade grande das outras telas, na largura da página: cada execução vira uma seção com o cabeçalho de hoje (tipo, número, data, contagem, tamanho e "Restaurar a execução") e as mídias em grade, com a seleção da Limpeza (clique, Shift, Ctrl, Ctrl+A, Esc) e uma barra com "Restaurar N". O caminho de origem passa para a dica e para a visualização ampliada. A rota da miniatura aceita vídeo e devolve o quadro do meio, como a Limpeza; uma rota nova serve o arquivo do vídeo, com o caminho vindo do diário, para o player. Espaço abre a foto ampliada ou o player, como na grade da Limpeza.
+
+A grade, a seleção e o player que moram em `features/cleanup/` passam a ter dois consumidores e sobem para `shared/`.
 
 ---
 
