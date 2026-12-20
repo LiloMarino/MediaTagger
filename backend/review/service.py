@@ -14,7 +14,12 @@ from sqlalchemy.orm import Session
 from ..classification.batch import eligible_photos
 from ..classification.evidence import AnswerKind, Candidate, Confidence
 from ..classification.group_call import KIND_COMPLEMENT, MAX_NEW_TAG_NAME_LENGTH
-from ..classification.models import ClassificationGroup, GroupMember, GroupOutcome
+from ..classification.models import (
+    ClassificationGroup,
+    ClassificationLevel,
+    GroupMember,
+    GroupOutcome,
+)
 from ..inventory.models import InventoryItem
 from ..mediafiles import MediaKind, relative_to_inbox
 from ..similarity import learning
@@ -164,7 +169,9 @@ class ReviewGroup(BaseModel):
     starts_at: datetime | None
     ends_at: datetime | None
     outcome: GroupOutcome
-    # A tag da lista que o modelo deu ao grupo, em `tag`.
+    # Quem respondeu: 0 são as fotos parecidas, 1 é o modelo de visão.
+    level: ClassificationLevel | None
+    # A tag da lista que o grupo recebeu, em `tag`.
     tag: str | None
     # A tag nova que o modelo propõe, em `new`.
     new_tag: ReviewNewTag | None
@@ -236,6 +243,7 @@ def list_groups(
             starts_at=group.starts_at,
             ends_at=group.ends_at,
             outcome=cast(GroupOutcome, group.outcome),
+            level=cast(ClassificationLevel | None, group.level),
             tag=group.tag,
             new_tag=(
                 None

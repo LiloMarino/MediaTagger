@@ -113,6 +113,11 @@ function OutcomeBadge({ group }: { group: ReviewGroup }) {
   return <Badge variant="outline">Nenhuma destas</Badge>
 }
 
+// O motivo da tag que as fotos parecidas deram ao grupo, com a contagem do voto.
+function similarReason(group: ReviewGroup) {
+  return group.candidates.find((candidate) => candidate.tag === group.tag)?.reasons[0]
+}
+
 // "6 mídias: 2 a revisar, 1 aprovada": só os estados que o grupo tem.
 function formatCounts(group: ReviewGroup) {
   const parts = [
@@ -257,6 +262,15 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
             {formatSpan(group)}
           </button>
           <OutcomeBadge group={group} />
+          {group.level === 0 && (
+            <span className="flex items-center gap-0.5">
+              <Badge variant="outline">Fotos parecidas</Badge>
+              <InfoHint>
+                <p>Tag sugerida pelas fotos parecidas da Biblioteca, sem o modelo de visão.</p>
+                <p>{similarReason(group)}</p>
+              </InfoHint>
+            </span>
+          )}
           {group.attention && (
             <span className="flex items-center gap-0.5">
               <Badge variant="warning">Precisa de atenção</Badge>
@@ -284,7 +298,12 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
 
       {open && (
         <CardContent className="flex flex-col gap-4">
-          {/* O que o modelo disse do grupo */}
+          {/* De onde veio a tag e o que o modelo disse do grupo */}
+          {group.level === 0 && (
+            <span className="text-sm text-muted-foreground">
+              Sugerida pelas fotos parecidas: {similarReason(group)}
+            </span>
+          )}
           {(group.description || group.failure_reason) && (
             <div className="flex flex-col gap-0.5 text-sm text-muted-foreground">
               {group.description && <span>{group.description}</span>}

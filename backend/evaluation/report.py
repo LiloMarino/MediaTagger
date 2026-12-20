@@ -7,6 +7,13 @@ from dataclasses import dataclass
 
 from pydantic import BaseModel
 
+from ..similarity.level_zero import (
+    CUTOFFS,
+    CutoffResult,
+    default_cutoff,
+    ranked_shares_of,
+    resolved_tag,
+)
 from .models import EvalGroup, EvalItem
 
 SECONDS_PER_HOUR = 3600
@@ -141,6 +148,17 @@ class Simulation(BaseModel):
     with_approvals: Levels
 
 
+class LevelZeroRow(BaseModel):
+    """O que um corte do nível 0 faz na rodada: a cobertura (as mídias que as fotos parecidas
+    resolvem, das avaliadas) e a precisão (as resolvidas com a tag exata certa, das resolvidas)."""
+
+    cutoff: float
+    # O corte que a classificação usa sem o usuário escolher.
+    is_default: bool
+    coverage: Rate
+    precision: Rate
+
+
 class Report(BaseModel):
     # A tag que a mídia receberia (a de conteúdo, se destoa; senão a do grupo) contra as tags dela
     # na Biblioteca, nos grupos com a lista inteira.
@@ -164,6 +182,8 @@ class Report(BaseModel):
     pending: int
     # Preenchido pelas rodadas que simularam aprovações.
     simulation: Simulation | None = None
+    # O nível 0 em cada corte, sobre os grupos da lista inteira.
+    level_zero: list[LevelZeroRow] = []
 
 
 def received_tag(group: EvalGroup, item: EvalItem) -> str | None:
@@ -200,6 +220,39 @@ def ceiling_hits(items: Sequence[EvalItem]) -> int:
     """As mídias que acertam se o grupo recebesse a tag mais comum entre elas."""
     counts = Counter(tag for item in items for tag in set(item.true_tags))
     return max(counts.values(), default=0)
+
+
+def level_zero_results(known: Sequence[GroupRows]) -> list[CutoffResult]:
+    """O que cada corte do nível 0 resolve nos grupos: o grupo é resolvido pelas duas maiores
+    parcelas do voto que a rodada gravou, e a tag resolvida acerta nas mídias que a têm."""
+    media = sum(len(row.items) for row in known)
+    results = [CutoffResult(cutoff, media, 0, 0) for cutoff in CUTOFFS]
+    for row in known:
+        ranked = ranked_shares_of(row.group.candidates or [])
+        for position, cutoff in enumerate(CUTOFFS):
+            tag = resolved_tag(ranked, cutoff)
+            if tag is None:
+                continue
+            before = results[position]
+            hits = sum(1 for item in row.items if tag in item.true_tags)
+            results[position] = CutoffResult(
+                cutoff, before.evaluated, before.resolved + len(row.items), before.correct + hits
+            )
+    return results
+
+
+def _level_zero_rows(known: Sequence[GroupRows]) -> list[LevelZeroRow]:
+    results = level_zero_results(known)
+    default = default_cutoff(results)
+    return [
+        LevelZeroRow(
+            cutoff=result.cutoff,
+            is_default=result.cutoff == default,
+            coverage=Rate(hits=result.resolved, total=result.evaluated),
+            precision=Rate(hits=result.correct, total=result.resolved),
+        )
+        for result in results
+    ]
 
 
 def _unseen_events(done: Sequence[GroupRows], branches: Sequence[str]) -> UnseenEvents:
@@ -370,4 +423,5 @@ def compute_report(
         failures=failures,
         timing=timing,
         pending=sum(1 for row in rows if row.group.status == "pending"),
+        level_zero=_level_zero_rows(known),
     )

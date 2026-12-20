@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { Badge } from '@/shared/components/ui/badge'
 import {
   Card,
   CardContent,
@@ -23,6 +24,8 @@ import { MetricLabel } from './MetricLabel'
 
 type Report = RunReport['report']
 type TagStat = Report['tags'][number]
+
+const CUTOFF = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2 })
 
 const NO_UNSEEN_GROUPS = 'nenhum grupo da amostra simulou evento inédito'
 
@@ -506,6 +509,113 @@ function EffortSection({ runs }: ReportSectionsProps) {
   )
 }
 
+function LevelZeroTable({ rows }: { rows: Report['level_zero'] }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>
+            <MetricLabel
+              label="Corte"
+              description="A parcela dos votos que a tag mais votada precisa ter para valer."
+              hint={
+                <>
+                  <p>
+                    Cada foto parecida da Biblioteca vota na tag dela. O corte é a parcela mínima
+                    dos votos que a tag líder precisa ter, e ela ainda precisa passar da segunda
+                    colocada por 20 pontos percentuais.
+                  </p>
+                  <p>
+                    Exemplo: com corte 0,80, a tag que tem 8 de 10 votos e a segunda com 1 de 10
+                    resolve o grupo; 6 de 10 contra 5 de 10 não resolve. Corte maior resolve menos
+                    grupos e erra menos.
+                  </p>
+                </>
+              }
+            />
+          </TableHead>
+          <TableHead>
+            <MetricLabel
+              label="Cobertura"
+              description="Das mídias avaliadas, as que o nível 0 resolve sem o modelo."
+              hint={
+                <>
+                  <p>
+                    Mede quanto trabalho o modelo deixa de fazer. Quanto maior, mais mídias já saem
+                    com tag sem chamar o modelo de visão.
+                  </p>
+                  <p>
+                    Exemplo: "40 de 100 (40%)" quer dizer que 40 mídias foram resolvidas pelas fotos
+                    parecidas e as outras 60 iriam ao modelo.
+                  </p>
+                </>
+              }
+            />
+          </TableHead>
+          <TableHead>
+            <MetricLabel
+              label="Precisão"
+              description="Das mídias resolvidas, as que receberam a tag exata certa."
+              hint={
+                <>
+                  <p>
+                    Mede se a tag do nível 0 é confiável. Só conta as mídias que o corte resolveu; a
+                    tag certa é a tag exata que a foto já tem no digiKam.
+                  </p>
+                  <p>
+                    Exemplo: "38 de 40 (95%)" quer dizer que, das 40 mídias resolvidas, 38 têm a tag
+                    que o nível 0 deu. A partir de 95% com 30 mídias resolvidas é um corte bom;
+                    abaixo de 90%, a Revisão corrige muita tag.
+                  </p>
+                </>
+              }
+            />
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => (
+          <TableRow key={row.cutoff}>
+            <TableCell>
+              {CUTOFF.format(row.cutoff)}{' '}
+              {row.is_default && <Badge variant="secondary">Padrão</Badge>}
+            </TableCell>
+            <TableCell>{formatProportion(row.coverage.hits, row.coverage.total)}</TableCell>
+            <TableCell>{formatProportion(row.precision.hits, row.precision.total)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+function LevelZeroSection({ runs }: ReportSectionsProps) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Nível 0: fotos parecidas sem o modelo</CardTitle>
+        <CardDescription>
+          Em cada corte, quantas mídias as fotos parecidas resolvem sozinhas e quantas dessas
+          recebem a tag exata certa. O corte padrão é o menor com 95% de precisão e ao menos 30
+          mídias resolvidas; sem nenhum, vale 0,80. Só entram os grupos com a lista de tags inteira.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {runs.map(({ run, report }) => (
+          <div key={run.id} className="flex flex-col gap-2">
+            {runs.length > 1 && (
+              <p className="text-sm font-medium">
+                Rodada {run.id} · {run.model}
+              </p>
+            )}
+            <LevelZeroTable rows={report.level_zero} />
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  )
+}
+
 function SimilarPhotosSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
@@ -792,6 +902,7 @@ export function ReportSections({ runs }: ReportSectionsProps) {
   return (
     <div className="flex flex-col gap-4">
       <AccuracySection runs={runs} />
+      <LevelZeroSection runs={runs} />
       <SimulationSection runs={runs} />
       <UnseenSection runs={runs} />
       <NameQualitySection runs={runs} />

@@ -1129,19 +1129,22 @@ def test_the_events_branch_route_deduces_the_branch_with_the_most_media_per_day(
 # --- as fotos parecidas ---------------------------------------------------------------------
 
 
-def library_photos(inbox: Inbox, count: int) -> None:
-    """`count` fotos de Natal na Biblioteca, com arquivo, longe do dia da entrada."""
+def library_photos(inbox: Inbox, count: int, *, beach: int = 0) -> None:
+    """`count` fotos de Natal e `beach` de Praia na Biblioteca, com arquivo, longe do dia da
+    entrada."""
     library = inbox.folder.parent / "Biblioteca"
     library.mkdir(exist_ok=True)
-    for _ in range(count):
-        inbox.add_to_library(2, "2022-12-24T10:00:00.000")
-        (library / f"b{inbox._library_images}.jpg").write_bytes(image_bytes((80, 60)))
+    for tag_id, amount in ((2, count), (4, beach)):
+        for _ in range(amount):
+            inbox.add_to_library(tag_id, "2022-12-24T10:00:00.000")
+            (library / f"b{inbox._library_images}.jpg").write_bytes(image_bytes((80, 60)))
 
 
 def test_the_group_goes_to_the_model_with_the_candidates_of_the_similar_photos(
     make_client, inbox: Inbox
 ) -> None:
-    library_photos(inbox, 3)
+    # O voto (2 de 3) não chega ao corte do nível 0: o grupo vai ao modelo com os candidatos.
+    library_photos(inbox, 2, beach=1)
     requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -1155,7 +1158,7 @@ def test_the_group_goes_to_the_model_with_the_candidates_of_the_similar_photos(
     start(client)
     wait_for_job(client)
 
-    assert "- Evento/Natal: 3 de 3 fotos parecidas têm esta tag" in sent_text(requests[0])
+    assert "- Evento/Natal: 2 de 3 fotos parecidas têm esta tag" in sent_text(requests[0])
     group = results(client)["a.jpg"].group
     assert group.candidates is not None
     assert group.candidates[0]["tag"] == NATAL
@@ -1169,7 +1172,7 @@ def test_the_group_goes_to_the_model_with_the_candidates_of_the_similar_photos(
 def test_the_answer_that_contradicts_the_similar_photos_asks_for_attention(
     make_client, inbox: Inbox
 ) -> None:
-    library_photos(inbox, 3)
+    library_photos(inbox, 2, beach=1)
     client = make_client(lambda request: reply(PRAIA), embedder_loader=FakeEmbedderLoader())
     inbox.add(database_of(client), "a.jpg", taken_at=DAY)
 
@@ -1178,7 +1181,7 @@ def test_the_answer_that_contradicts_the_similar_photos_asks_for_attention(
 
     group = results(client)["a.jpg"].group
     assert group.tag == PRAIA
-    assert group.attention == "As fotos parecidas apontam para Evento/Natal (100% do voto)"
+    assert group.attention == "As fotos parecidas apontam para Evento/Natal (67% do voto)"
 
 
 def test_without_the_embedding_model_the_job_goes_on_and_keeps_the_reason(
@@ -1382,7 +1385,7 @@ def test_downloaded_media_without_a_vector_stays_in_its_time_group(
 def test_the_vector_phase_computes_only_the_missing_ones_and_the_groups_come_after_it(
     make_client, inbox: Inbox
 ) -> None:
-    library_photos(inbox, 3)
+    library_photos(inbox, 2, beach=1)
     embedder = FakeEmbedder()
     answered_during_vectors: list[int] = []
     client_box: list[TestClient] = []

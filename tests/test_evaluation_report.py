@@ -40,6 +40,7 @@ def group(
     hidden: str | None = None,
     similarity: float | None = None,
     attention: str | None = None,
+    candidates: list[dict[str, object]] | None = None,
 ) -> GroupRows:
     return GroupRows(
         EvalGroup(
@@ -55,6 +56,7 @@ def group(
             hidden_tag=hidden,
             name_similarity=similarity,
             attention=attention,
+            candidates=candidates,
         ),
         items,
     )
@@ -373,3 +375,69 @@ def test_a_null_vector_or_vectors_of_different_sizes_have_no_cosine() -> None:
 def test_the_leaf_name_is_the_last_segment_of_the_tag_path() -> None:
     assert leaf_name(MARIA) == "Maria"
     assert leaf_name("Evento") == "Evento"
+
+
+# --- o nível 0 em cada corte ------------------------------------------------------------------
+
+
+def votes(leader: float, second: float) -> list[dict[str, object]]:
+    return [
+        {"tag": NATAL, "reasons": [], "share": leader},
+        {"tag": PASCOA, "reasons": [], "share": second},
+        {"tag": ANIVERSARIO, "reasons": ["perto desta data"]},
+    ]
+
+
+def level_zero_row(report, cutoff: float):
+    return next(row for row in report.level_zero if row.cutoff == cutoff)
+
+
+def test_the_level_zero_table_counts_coverage_and_precision_at_each_cutoff() -> None:
+    rows = [
+        # Líder 0,9: resolvido desde o corte 0,50 até 0,90; 2 das 3 mídias têm Natal.
+        group([media([NATAL]), media([NATAL]), media([PASCOA])], candidates=votes(0.9, 0.1)),
+        # Líder 0,7: resolvido até o corte 0,70; a mídia é de Páscoa, então erra.
+        group([media([PASCOA])], candidates=votes(0.7, 0.1)),
+        # Líder 0,6 contra 0,5: a margem de 0,2 não chega, nunca é resolvido.
+        group([media([NATAL])], candidates=votes(0.6, 0.5)),
+        # Sem voto das fotos parecidas (só o calendário): nunca é resolvido.
+        group([media([NATAL])], candidates=[{"tag": NATAL, "reasons": ["perto"]}]),
+    ]
+
+    report = compute_report(rows)
+
+    cutoffs = [row.cutoff for row in report.level_zero]
+    assert cutoffs == [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95]
+    low = level_zero_row(report, 0.5)
+    assert (low.coverage.hits, low.coverage.total) == (4, 6)
+    assert (low.precision.hits, low.precision.total) == (2, 4)
+    mid = level_zero_row(report, 0.8)
+    assert (mid.coverage.hits, mid.coverage.total) == (3, 6)
+    assert (mid.precision.hits, mid.precision.total) == (2, 3)
+    top = level_zero_row(report, 0.95)
+    assert (top.coverage.hits, top.coverage.total) == (0, 6)
+    assert (top.precision.hits, top.precision.total) == (0, 0)
+
+
+def test_the_level_zero_table_leaves_out_the_unseen_and_the_unfinished_groups() -> None:
+    rows = [
+        group([media([NATAL])], candidates=votes(0.9, 0.1)),
+        group([media([NATAL])], candidates=votes(0.9, 0.1), hidden=NATAL),
+        group([media([NATAL])], candidates=votes(0.9, 0.1), status="pending"),
+        group([media([NATAL])], candidates=votes(0.9, 0.1), status="failed", reason="x"),
+    ]
+
+    report = compute_report(rows)
+
+    row = level_zero_row(report, 0.5)
+    assert (row.coverage.hits, row.coverage.total) == (1, 1)
+
+
+def test_the_default_cutoff_of_the_table_is_the_one_the_classification_applies() -> None:
+    sure = [group([media([NATAL])], candidates=votes(0.9, 0.1)) for _ in range(30)]
+    wrong = [group([media([PASCOA])], candidates=votes(0.6, 0.1)) for _ in range(10)]
+
+    report = compute_report([*sure, *wrong])
+
+    assert [row.cutoff for row in report.level_zero if row.is_default] == [0.65]
+    assert [row.cutoff for row in compute_report(sure[:5]).level_zero if row.is_default] == [0.8]

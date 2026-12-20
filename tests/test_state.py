@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0003"
+HEAD_REVISION = "v1_0004"
+CLEANUP_REVISION = "v1_0003"
 RANGE_REVISION = "v1_0002"
 
 
@@ -105,6 +106,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        CLEANUP_REVISION,
         RANGE_REVISION,
         INITIAL_REVISION,
     ]
@@ -150,6 +152,30 @@ def test_the_cleanup_round_migration_adds_an_empty_table_to_the_previous_revisio
         assert version.all() == [HEAD_REVISION]
     # O banco de antes fica sem limites gravados até a primeira marcação.
     assert rows == []
+    engine.dispose()
+
+
+def test_the_level_migration_marks_the_answered_groups_as_answered_by_the_model(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, CLEANUP_REVISION)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO classification_group (id, signature, media_count, outcome, answered_at) "
+            "VALUES (1, 'answered', 3, 'tag', '2026-12-01 10:00:00'), "
+            "(2, 'waiting', 2, NULL, NULL)"
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("SELECT id, level FROM classification_group")
+        levels = {row[0]: row[1] for row in rows}
+        version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+        assert version.all() == [HEAD_REVISION]
+    # O grupo respondido antes era do modelo; o que espera resposta segue sem nível.
+    assert levels == {1: 1, 2: None}
     engine.dispose()
 
 

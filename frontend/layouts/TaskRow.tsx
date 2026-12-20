@@ -27,6 +27,23 @@ function ResumeInventoryButton() {
   )
 }
 
+// O nível 0 retoma sozinho: não usa o modelo nem os limites do lote.
+function ResumeLevelZeroButton() {
+  const start = useStartClassification()
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={start.isPending}
+      onClick={() =>
+        start.mutate({ mode: 'level_zero', max_items: null, stop_at: null, retry_failures: false })
+      }
+    >
+      Retomar
+    </Button>
+  )
+}
+
 // O lote retoma com os últimos limites guardados na configuração.
 function ResumeClassificationButton() {
   const { data: config } = useConfig()
@@ -39,6 +56,7 @@ function ResumeClassificationButton() {
       onClick={() =>
         config &&
         start.mutate({
+          mode: 'model',
           max_items: config.config.classification.max_items,
           stop_at: config.config.classification.stop_at,
           retry_failures: false,
@@ -69,6 +87,7 @@ function ResumeEvaluationButton({ runId }: { runId: number }) {
 function ResumeButton({ job }: { job: JobInfo }) {
   if (job.kind === 'inventory') return <ResumeInventoryButton />
   if (job.kind === 'classification') return <ResumeClassificationButton />
+  if (job.kind === 'level_zero') return <ResumeLevelZeroButton />
   if (job.kind === 'evaluation' && job.subject_id !== null) {
     return <ResumeEvaluationButton runId={job.subject_id} />
   }
@@ -90,7 +109,10 @@ export function TaskRow({ job, canResume, onNavigate }: TaskRowProps) {
   const badge = JOB_STATUS_BADGES[job.status]
   const ended = job.status !== 'queued' && job.status !== 'running'
   const resumableKind =
-    job.kind === 'inventory' || job.kind === 'classification' || job.kind === 'evaluation'
+    job.kind === 'inventory' ||
+    job.kind === 'classification' ||
+    job.kind === 'level_zero' ||
+    job.kind === 'evaluation'
   const unfinished = job.status === 'stopped' || job.status === 'interrupted'
   const message = job.error ?? job.stop_reason
 

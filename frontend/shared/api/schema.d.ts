@@ -1637,8 +1637,18 @@ export interface components {
         ClassificationSummary: {
             /** Eligible */
             eligible: number;
+            /** Level Zero */
+            level_zero: number;
+            /** Level Zero Groups */
+            level_zero_groups: number;
             /** Waiting */
             waiting: number;
+            /** Groups Waiting */
+            groups_waiting: number;
+            /** Model Answered */
+            model_answered: number;
+            /** Model Answered Groups */
+            model_answered_groups: number;
             /** Suggestion */
             suggestion: number;
             /** New Tag */
@@ -1649,8 +1659,6 @@ export interface components {
             failed: number;
             /** Groups */
             groups: number;
-            /** Groups Waiting */
-            groups_waiting: number;
             /** Pending Duplicates */
             pending_duplicates: number;
             /** Pending Cleanup */
@@ -2294,7 +2302,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "level_zero" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -2410,6 +2418,19 @@ export interface components {
         KeptMediaList: {
             /** Items */
             items: components["schemas"]["KeptMediaInfo"][];
+        };
+        /**
+         * LevelZeroRow
+         * @description O que um corte do nível 0 faz na rodada: a cobertura (as mídias que as fotos parecidas
+         *     resolvem, das avaliadas) e a precisão (as resolvidas com a tag exata certa, das resolvidas).
+         */
+        LevelZeroRow: {
+            /** Cutoff */
+            cutoff: number;
+            /** Is Default */
+            is_default: boolean;
+            coverage: components["schemas"]["Rate"];
+            precision: components["schemas"]["Rate"];
         };
         /**
          * Levels
@@ -2599,6 +2620,11 @@ export interface components {
             /** Pending */
             pending: number;
             simulation?: components["schemas"]["Simulation"] | null;
+            /**
+             * Level Zero
+             * @default []
+             */
+            level_zero: components["schemas"]["LevelZeroRow"][];
         };
         /** ResolvedModel */
         ResolvedModel: {
@@ -2666,6 +2692,8 @@ export interface components {
              * @enum {string}
              */
             outcome: "tag" | "new" | "none_of_these" | "failure";
+            /** Level */
+            level: (0 | 1) | null;
             /** Tag */
             tag: string | null;
             new_tag: components["schemas"]["ReviewNewTag"] | null;
@@ -2950,6 +2978,12 @@ export interface components {
         };
         /** StartClassificationRequest */
         StartClassificationRequest: {
+            /**
+             * Mode
+             * @default model
+             * @enum {string}
+             */
+            mode: "level_zero" | "model";
             /** Max Items */
             max_items?: number | null;
             /** Stop At */

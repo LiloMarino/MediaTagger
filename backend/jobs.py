@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 JobKind = Literal[
     "classification",
+    "level_zero",
     "evaluation",
     "inventory",
     "find_duplicates",

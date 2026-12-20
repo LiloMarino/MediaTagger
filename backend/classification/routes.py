@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,6 +19,7 @@ from ..api import (
     resolve_model_or_400,
 )
 from ..config import STOP_AT_PATTERN
+from ..evaluation.level_zero import automatic_cutoff
 from ..jobs import JobInfo, JobRunner, NothingToDo, Prepared
 from ..similarity.embedder import EmbedderLoader
 from ..state import StateDatabase
@@ -28,6 +29,7 @@ from .events_branch import EventsBranchInfo, deduce_events_branch
 from .group_call import CallOptions, TagChoices
 from .service import (
     PHASE_CLASSIFY,
+    PHASE_SIMILAR,
     BatchSettings,
     ClassificationSummary,
     FailureInfo,
@@ -35,6 +37,7 @@ from .service import (
     drop_failures,
     image_groups_enabled,
     list_failures,
+    make_similar_work,
     make_work,
     measure_plan,
     next_stop_time,
@@ -60,7 +63,13 @@ def get_clock(request: Request) -> Callable[[], datetime]:
 Clock = Annotated[Callable[[], datetime], Depends(get_clock)]
 
 
+ClassificationMode = Literal["level_zero", "model"]
+
+
 class StartClassificationRequest(BaseModel):
+    # `level_zero` classifica pelas fotos parecidas, sem o modelo de visão; `model` pergunta ao
+    # modelo os grupos que o nível 0 não resolveu.
+    mode: ClassificationMode = "model"
     # Quantas mídias o lote classifica, e o horário local ("HH:MM") em que ele para; vazios, sem
     # limite.
     max_items: int | None = Field(default=None, ge=1)
@@ -92,12 +101,31 @@ def start_classification(
             )
 
         by_image = config.classification.similar_photos
+        if body.mode == "level_zero" and not by_image:
+            raise HTTPException(
+                status_code=400,
+                detail="Ligue as fotos parecidas na Configuração para classificar sem o modelo.",
+            )
         with database.session() as session:
             if body.retry_failures:
                 drop_failures(session)
             size = measure_plan(session, by_image=by_image)
+            cutoff = automatic_cutoff(session)
         if size.waiting_groups == 0:
             raise NothingToDo("Nenhum grupo espera resposta.")
+
+        # O nível 0 não precisa do servidor do modelo nem dos limites do lote.
+        if body.mode == "level_zero":
+            return Prepared(
+                total=size.total,
+                done=size.done,
+                phase=PHASE_SIMILAR,
+                work=make_similar_work(
+                    database,
+                    SimilarSource(embedder, library.items, set(tag_paths), library.excluded_tags),
+                    cutoff,
+                ),
+            )
 
         # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
         model = resolve_model_or_400(config, transport)
@@ -140,10 +168,11 @@ def start_classification(
                 clock=clock,
                 transport=transport,
                 similar=similar,
+                cutoff=cutoff,
             ),
         )
 
-    return jobs.submit("classification", prepare)
+    return jobs.submit("level_zero" if body.mode == "level_zero" else "classification", prepare)
 
 
 @router.get("/summary")

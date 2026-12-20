@@ -23,6 +23,14 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
     stopping: 'Parando: o lote termina a foto em curso e pode ser retomado depois.',
     route: '/classification',
   },
+  level_zero: {
+    title: 'Classificação sem o modelo',
+    shortName: 'Sem o modelo',
+    unit: 'foto',
+    running: 'O lote segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: o lote termina o grupo em curso e pode ser retomado depois.',
+    route: '/classification',
+  },
   evaluation: {
     title: 'Avaliando',
     shortName: 'Avaliando',

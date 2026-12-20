@@ -13,7 +13,8 @@ type ClassificationSummaryCardProps = {
   summary: ClassificationSummary
 }
 
-// O que o modelo já respondeu sobre as mídias que o lote considera, em mídias e em grupos.
+// A cascata sobre as mídias que o lote considera: o que as fotos parecidas resolveram, o que espera
+// o modelo e o que o modelo já respondeu.
 export function ClassificationSummaryCard({ summary }: ClassificationSummaryCardProps) {
   const { eligible } = summary
 
@@ -25,29 +26,51 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
           {formatCount(summary.groups, 'grupo', 'grupos')}
         </CardTitle>
         <CardDescription>
-          {formatCount(summary.waiting, 'mídia espera', 'mídias esperam')} resposta, em{' '}
-          {formatCount(summary.groups_waiting, 'grupo', 'grupos')}. As mídias da entrada, lidas por
-          inteiro e fora das duplicatas marcadas, são separadas em grupos pelo horário em que foram
-          feitas; o modelo responde a um grupo de cada vez.
+          As mídias da entrada, lidas por inteiro e fora das duplicatas marcadas, são separadas em
+          grupos pelo horário em que foram feitas e pela imagem. As fotos parecidas respondem
+          primeiro; o modelo responde aos grupos que sobram, um de cada vez.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm">
         <CountRow
-          label="Esperam resposta"
+          label={`Resolvidas pelas fotos parecidas (${formatCount(summary.level_zero_groups, 'grupo', 'grupos')})`}
+          count={summary.level_zero}
+          of={eligible}
+          hint={
+            <p>
+              Mídias de grupos em que as fotos parecidas da Biblioteca concordaram numa tag, sem o
+              modelo de visão. Exemplo: 300 de 400 (75%) quer dizer que 300 mídias já têm a tag
+              sugerida e só falta a revisão.
+            </p>
+          }
+        />
+        <CountRow
+          label={`Esperam o modelo (${formatCount(summary.groups_waiting, 'grupo', 'grupos')})`}
           count={summary.waiting}
           of={eligible}
           hint={
             <p>
-              Mídias de grupos que o modelo ainda não respondeu, ou que mudaram depois da resposta.
-              É a fila do próximo lote. Exemplo: 120 de 400 (30%) quer dizer que o lote ainda tem
-              120 mídias a fazer.
+              Mídias de grupos que nenhum nível respondeu ainda, ou que mudaram depois da resposta.
+              É a fila do modelo no próximo lote. Exemplo: 120 de 400 (30%) quer dizer que o modelo
+              ainda tem 120 mídias a fazer.
+            </p>
+          }
+        />
+        <CountRow
+          label={`Respondidas pelo modelo (${formatCount(summary.model_answered_groups, 'grupo', 'grupos')})`}
+          count={summary.model_answered}
+          of={eligible}
+          hint={
+            <p>
+              Mídias de grupos que o modelo de visão respondeu, com tag, com tag nova, sem tag que
+              sirva ou com falha. As linhas abaixo dividem este número.
             </p>
           }
         />
         <CountRow
           label="Com tag da lista"
           count={summary.suggestion}
-          of={eligible}
+          of={summary.model_answered}
           hint={
             <p>
               O modelo escolheu para o grupo uma tag que já existe na árvore do digiKam. Fica
@@ -58,7 +81,7 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
         <CountRow
           label="Com tag nova"
           count={summary.new_tag}
-          of={eligible}
+          of={summary.model_answered}
           hint={
             <p>
               O modelo achou que o grupo é um assunto que a árvore ainda não tem e propôs um nome
@@ -70,7 +93,7 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
         <CountRow
           label={'Respondidas "nenhuma destas"'}
           count={summary.none_of_these}
-          of={eligible}
+          of={summary.model_answered}
           hint={
             <>
               <p>O modelo disse que nenhuma tag da lista serve para o grupo.</p>
@@ -84,7 +107,7 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
         <CountRow
           label="Falharam"
           count={summary.failed}
-          of={eligible}
+          of={summary.model_answered}
           hint={
             <p>
               A resposta veio fora do formato esperado, o servidor do modelo não respondeu ou uma

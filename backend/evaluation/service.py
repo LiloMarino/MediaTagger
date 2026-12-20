@@ -446,7 +446,7 @@ def _record_signal(
         session.commit()
 
 
-def _latest_job_status(session: Session, run_id: int) -> JobStatus:
+def latest_job_status(session: Session, run_id: int) -> JobStatus:
     job = session.scalars(
         select(Job)
         .where(Job.kind == "evaluation", Job.subject_id == run_id)
@@ -458,7 +458,7 @@ def _latest_job_status(session: Session, run_id: int) -> JobStatus:
 
 def _run_status(session: Session, run_id: int, *, queued: bool) -> JobStatus:
     """O estado da rodada: a que espera na fila é `queued`, a menos que já esteja rodando."""
-    status = _latest_job_status(session, run_id)
+    status = latest_job_status(session, run_id)
     return "queued" if queued and status != "running" else status
 
 

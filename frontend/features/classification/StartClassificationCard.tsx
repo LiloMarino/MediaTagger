@@ -40,12 +40,22 @@ export function StartClassificationCard({
     ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
     : null
 
-  // Os limites que o lote leva são os dos campos, gravados antes de iniciar; o segundo botão
-  // manda as falhas de volta à fila.
-  async function run(retryFailures: boolean) {
+  const similarOffReason = limits.similar_photos
+    ? null
+    : 'Ligue as fotos parecidas na Configuração para classificar sem o modelo.'
+
+  // Sem o modelo, o lote não tem limites: roda só o voto das fotos parecidas.
+  function runWithoutModel() {
+    start.mutate({ mode: 'level_zero', max_items: null, stop_at: null, retry_failures: false })
+  }
+
+  // Os limites que o lote do modelo leva são os dos campos, gravados antes de iniciar; o botão das
+  // falhas as manda de volta à fila.
+  async function runWithModel(retryFailures: boolean) {
     const saved = await Promise.all([maxItems.flush(), stopAt.flush()])
     if (saved.includes(false)) return
     start.mutate({
+      mode: 'model',
       max_items: maxItems.draft,
       stop_at: stopAt.draft === '' ? null : stopAt.draft,
       retry_failures: retryFailures,
@@ -57,9 +67,12 @@ export function StartClassificationCard({
       <CardHeader>
         <CardTitle>Classificar em lote</CardTitle>
         <CardDescription>
-          Roda o modelo em cada grupo de mídias que ainda não tem resposta, um por vez, e guarda
-          cada resposta assim que ela chega. Parar e rodar de novo continua de onde parou. Os dois
-          limites são opcionais e valem entre um grupo e outro: o grupo em curso termina.
+          "Classificar sem o modelo" dá a tag aos grupos em que as fotos parecidas da Biblioteca
+          concordam, sem precisar do servidor do modelo. "Pedir ao modelo" aplica as fotos parecidas
+          primeiro e roda o modelo de visão só nos grupos que ficaram sem resposta, um por vez,
+          guardando cada resposta assim que ela chega. Parar e rodar de novo continua de onde parou.
+          Os dois limites são opcionais, valem para o modelo e entre um grupo e outro: o grupo em
+          curso termina.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -67,7 +80,7 @@ export function StartClassificationCard({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void run(false)
+            void runWithModel(false)
           }}
         >
           <div className="flex flex-wrap gap-4">
@@ -106,24 +119,41 @@ export function StartClassificationCard({
           <div className="flex flex-col items-start gap-2">
             <div className="flex flex-wrap gap-2">
               <Button
+                type="button"
+                variant="secondary"
+                disabled={
+                  blockedReason !== null ||
+                  similarOffReason !== null ||
+                  summary.waiting === 0 ||
+                  start.isPending
+                }
+                onClick={runWithoutModel}
+              >
+                {start.isPending && <Spinner />}
+                Classificar sem o modelo
+              </Button>
+              <Button
                 type="submit"
                 disabled={blockedReason !== null || summary.waiting === 0 || start.isPending}
               >
                 {start.isPending && <Spinner />}
-                Classificar as mídias sem resposta
+                Pedir ao modelo
               </Button>
               {summary.failed > 0 && (
                 <Button
                   type="button"
                   variant="outline"
                   disabled={blockedReason !== null || start.isPending}
-                  onClick={() => void run(true)}
+                  onClick={() => void runWithModel(true)}
                 >
                   Tentar de novo as falhas
                 </Button>
               )}
             </div>
             {blockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
+            {!blockedReason && similarOffReason && (
+              <p className="text-sm text-muted-foreground">{similarOffReason}</p>
+            )}
             {!blockedReason && job && <p className="text-sm text-muted-foreground">{QUEUE_NOTE}</p>}
             {start.data?.status === 'queued' && (
               <p className="text-sm text-muted-foreground">{QUEUED_NOTICE}</p>

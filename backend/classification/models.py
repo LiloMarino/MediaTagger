@@ -13,6 +13,10 @@ from ..state import Base, UtcDateTime
 # nenhuma imagem do grupo abriu). Sem pergunta feita, o desfecho é nulo.
 GroupOutcome = Literal["tag", "new", "none_of_these", "failure"]
 
+# Quem respondeu o grupo (D14): 0 são as fotos parecidas, sem o modelo de visão; 1 é o modelo de
+# visão. Nulo enquanto o grupo não foi respondido.
+ClassificationLevel = Literal[0, 1]
+
 
 class ClassificationGroup(Base):
     """Um grupo de mídias seguidas no tempo e a resposta do modelo sobre ele. A assinatura
@@ -52,7 +56,8 @@ class ClassificationGroup(Base):
     attention: Mapped[str | None]
     # Os candidatos que foram no pedido: uma lista de `{tag, reasons, share}`.
     candidates: Mapped[list[dict[str, object]] | None] = mapped_column(JSON)
-    # Nulo enquanto o modelo não foi perguntado.
+    level: Mapped[int | None]
+    # Nulo enquanto o grupo não foi respondido.
     answered_at: Mapped[datetime | None] = mapped_column(UtcDateTime)
 
 

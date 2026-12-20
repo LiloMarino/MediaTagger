@@ -20,18 +20,26 @@ from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
 from ..inventory.models import InventoryItem
 from ..inventory.video import middle_frame, spread_frames
-from ..jobs import Job, JobContext, JobInfo, Work, info_of
+from ..jobs import Job, JobContext, JobInfo, JobKind, Work, info_of
 from ..media import MediaError
 from ..mediafiles import relative_to_inbox
 from ..review.service import approved_media, sync_index
 from ..similarity.embedder import EmbedderLoader
 from ..similarity.index import Votes
 from ..similarity.learning import current_vector_marks, load_current_vectors
+from ..similarity.level_zero import FALLBACK_CUTOFF, ranked_shares, resolved_tag, vote_all
 from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
 from .calendar import CalendarEntry, CalendarIndex
-from .evidence import Candidate, build_candidates, file_origin, origin_of_name, query_vectors
+from .evidence import (
+    Candidate,
+    build_candidates,
+    file_origin,
+    level_zero_candidates,
+    origin_of_name,
+    query_vectors,
+)
 from .group_call import (
     DEFAULT_OPTIONS,
     VIDEO_MOSAIC_FRAMES,
@@ -50,12 +58,18 @@ from .grouping import (
     group_signature,
     split_by_gap,
 )
-from .models import ClassificationGroup, GroupMember
+from .models import ClassificationGroup, ClassificationLevel, GroupMember
 from .mosaic import CellSource
 from .vectors import compute_vectors
 
 # O tanto de ids que uma cláusula `IN` leva por vez.
 CHUNK = 500
+
+# Os níveis da cascata (D14).
+SIMILAR_LEVEL: ClassificationLevel = 0
+MODEL_LEVEL: ClassificationLevel = 1
+# Os dois trabalhos que classificam grupos: o lote com o modelo e o nível 0 sozinho.
+CLASSIFICATION_KINDS: tuple[JobKind, ...] = ("classification", "level_zero")
 
 
 def local_now() -> datetime:
@@ -68,17 +82,22 @@ class ClassificationSummary(BaseModel):
 
     # As fotos elegíveis: presentes, lidas por inteiro e sem marca de duplicata nem de descarte.
     eligible: int
-    # Elegíveis em grupo sem resposta, na fila do próximo lote.
+    # A cascata (D14), em mídias e em grupos: o que o nível 0 (as fotos parecidas) resolveu, o que
+    # espera o nível 1 (o modelo de visão) e o que o modelo já respondeu, a falha inclusive.
+    level_zero: int
+    level_zero_groups: int
     waiting: int
-    # As mídias de grupo respondido, por desfecho: com tag da lista, com tag nova, "nenhuma destas"
-    # e com falha.
+    groups_waiting: int
+    model_answered: int
+    model_answered_groups: int
+    # As mídias que o modelo respondeu, por desfecho: com tag da lista, com tag nova, "nenhuma
+    # destas" e com falha.
     suggestion: int
     new_tag: int
     none_of_these: int
     failed: int
-    # Os grupos pelo tempo de agora e quantos esperam resposta.
+    # Os grupos de agora.
     groups: int
-    groups_waiting: int
     # Fotos marcadas como duplicata e ainda na entrada: o lote as pula.
     pending_duplicates: int
     # Fotos marcadas para descarte na Limpeza e ainda na entrada: o lote as pula até alguém decidir.
@@ -254,14 +273,24 @@ def sync_groups(session: Session, groups: list[TimeGroup]) -> dict[str, int]:
     return existing
 
 
-def _answered_signatures(session: Session) -> dict[str, str | None]:
-    """A assinatura de cada grupo respondido e o desfecho dele."""
+class _Answered(NamedTuple):
+    """O desfecho de um grupo respondido e o nível que o respondeu; o grupo respondido antes de o
+    nível ser guardado vale como resposta do modelo."""
+
+    outcome: str | None
+    level: int
+
+
+def _answered_signatures(session: Session) -> dict[str, _Answered]:
+    """A assinatura de cada grupo respondido, com o desfecho e o nível dele."""
     return {
-        signature: outcome
-        for signature, outcome in session.execute(
-            select(ClassificationGroup.signature, ClassificationGroup.outcome).where(
-                ClassificationGroup.answered_at.is_not(None)
-            )
+        signature: _Answered(outcome, MODEL_LEVEL if level is None else level)
+        for signature, outcome, level in session.execute(
+            select(
+                ClassificationGroup.signature,
+                ClassificationGroup.outcome,
+                ClassificationGroup.level,
+            ).where(ClassificationGroup.answered_at.is_not(None))
         )
     }
 
@@ -367,6 +396,7 @@ def _store_answer(
     group = session.get(ClassificationGroup, group_id)
     if group is None:
         return
+    group.level = MODEL_LEVEL
     group.model = settings.model
     group.calls = result.calls
     group.candidates = [candidate.model_dump() for candidate in candidates]
@@ -535,9 +565,11 @@ def make_work(
     clock: Clock,
     transport: httpx.BaseTransport | None,
     similar: SimilarSource | None = None,
+    cutoff: float = FALLBACK_CUTOFF,
 ) -> Work:
     """O trabalho do lote: o sinal das fotos parecidas e o vetor de cada mídia da entrada (quando
-    ligado) e depois os grupos da fila, um por vez, com a parada conferida entre eles."""
+    ligado), o nível 0 sobre a fila e depois os grupos que sobraram, um por vez, com a parada
+    conferida entre eles."""
 
     def work(context: JobContext) -> None:
         signal = SimilarSignal()
@@ -561,11 +593,19 @@ def make_work(
         # grupo não muda no meio do lote.
         with database.session() as session:
             plan = plan_classification(session, by_image=by_image)
-        if similar is not None:
-            context.begin_phase(PHASE_CLASSIFY, done=plan.done, total=plan.total)
-        guard = BatchGuard(context, limits, clock)
         done = plan.done
-        for queued in plan.queue:
+        queue = plan.queue
+        # O nível 0 vem antes do modelo: o que o voto resolve não chega a ele.
+        if signal.current_index() is not None:
+            resolved = _apply_level_zero(context, database, plan, signal, cutoff)
+            if resolved is None:
+                return
+            done += sum(queued.size for queued in plan.queue if queued.id in resolved)
+            queue = [queued for queued in plan.queue if queued.id not in resolved]
+        if similar is not None:
+            context.begin_phase(PHASE_CLASSIFY, done=done, total=plan.total)
+        guard = BatchGuard(context, limits, clock)
+        for queued in queue:
             if guard.must_stop():
                 return
             failure = _classify_group(database, queued, settings, signal, transport)
@@ -579,12 +619,106 @@ def make_work(
     return work
 
 
+PHASE_SIMILAR = "Classificando pelas fotos parecidas"
+
+
+def _resolve_by_similar_photos(
+    database: StateDatabase, queued: QueuedGroup, signal: SimilarSignal, cutoff: float
+) -> bool:
+    """Grava a resposta do nível 0 quando as fotos parecidas resolvem o grupo no corte; o grupo sem
+    vetor, sem índice ou sem voto segue esperando o modelo. Devolve se o grupo foi resolvido."""
+    index = signal.current_index()
+    if index is None:
+        return False
+    with database.session() as session:
+        item_ids = list(
+            session.scalars(
+                select(GroupMember.item_id)
+                .where(GroupMember.group_id == queued.id)
+                .order_by(GroupMember.item_id)
+            )
+        )
+        vectors = load_current_vectors(session, InventoryItem.id.in_(item_ids))
+    queries = [vectors[item_id] for item_id in item_ids if item_id in vectors]
+    if not queries:
+        return False
+    votes = vote_all(index, queries)
+    tag = resolved_tag(ranked_shares(votes), cutoff)
+    if tag is None:
+        return False
+    candidates = level_zero_candidates(votes, tag, len(queries))
+    with database.session() as session:
+        group = session.get(ClassificationGroup, queued.id)
+        if group is None:
+            return False
+        group.level = SIMILAR_LEVEL
+        group.outcome = "tag"
+        group.tag = tag
+        group.kind = "existing"
+        group.confidence = "high"
+        group.candidates = [candidate.model_dump() for candidate in candidates]
+        group.answered_at = utc_now()
+        for member in session.scalars(select(GroupMember).where(GroupMember.group_id == queued.id)):
+            member.content_tag = None
+            member.suggested_tags = [tag]
+        session.commit()
+        # A resposta nova pode ter vencido uma aprovação antiga das mesmas mídias.
+        sync_index(session, item_ids)
+    return True
+
+
+def _apply_level_zero(
+    context: JobContext,
+    database: StateDatabase,
+    plan: ClassificationPlan,
+    signal: SimilarSignal,
+    cutoff: float,
+) -> set[int] | None:
+    """O nível 0 sobre a fila do plano, com a parada conferida entre os grupos. Devolve os ids dos
+    grupos que o voto resolveu, ou None quando a parada foi pedida."""
+    context.begin_phase(PHASE_SIMILAR, done=plan.done, total=plan.total)
+    done = plan.done
+    resolved: set[int] = set()
+    for queued in plan.queue:
+        if context.stop_requested:
+            return None
+        if _resolve_by_similar_photos(database, queued, signal, cutoff):
+            resolved.add(queued.id)
+        done += queued.size
+        context.advance(done)
+    return resolved
+
+
+def make_similar_work(database: StateDatabase, similar: SimilarSource, cutoff: float) -> Work:
+    """O trabalho do nível 0: o sinal das fotos parecidas, o vetor de cada mídia da entrada e os
+    grupos da fila, resolvidos pelo voto no corte; o que o voto não resolve segue para o modelo."""
+
+    def work(context: JobContext) -> None:
+        signal = prepare_signal(
+            context,
+            database,
+            similar.loader,
+            similar.items,
+            similar.suggestible,
+            similar.excluded,
+        )
+        if signal.stopped:
+            return
+        if signal.embedder is not None and not compute_vectors(context, database, signal.embedder):
+            return
+        with database.session() as session:
+            plan = plan_classification(session, by_image=True)
+        _apply_level_zero(context, database, plan, signal, cutoff)
+
+    return work
+
+
 # --- o resumo ----------------------------------------------------------------------------------
 
 
 def _last_job(session: Session) -> JobInfo | None:
     job = session.scalars(
-        select(Job).where(Job.kind == "classification").order_by(Job.id.desc())
+        select(Job).where(Job.kind.in_(CLASSIFICATION_KINDS)).order_by(Job.id.desc())
     ).first()
     return None if job is None else info_of(job)
 
@@ -594,14 +728,21 @@ def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
     answered = _answered_signatures(session)
     media_by_outcome: dict[str | None, int] = {}
     waiting_groups = waiting_media = 0
+    level_zero_groups = level_zero_media = model_groups = model_media = 0
     for group in groups:
         signature = group.signature
-        if signature in answered:
-            outcome = answered[signature]
-            media_by_outcome[outcome] = media_by_outcome.get(outcome, 0) + len(group.entries)
-        else:
+        size = len(group.entries)
+        if signature not in answered:
             waiting_groups += 1
-            waiting_media += len(group.entries)
+            waiting_media += size
+        elif answered[signature].level == SIMILAR_LEVEL:
+            level_zero_groups += 1
+            level_zero_media += size
+        else:
+            outcome = answered[signature].outcome
+            media_by_outcome[outcome] = media_by_outcome.get(outcome, 0) + size
+            model_groups += 1
+            model_media += size
 
     pending_duplicates = (
         session.scalar(
@@ -617,13 +758,17 @@ def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
     )
     return ClassificationSummary(
         eligible=sum(len(group.entries) for group in groups),
+        level_zero=level_zero_media,
+        level_zero_groups=level_zero_groups,
         waiting=waiting_media,
+        groups_waiting=waiting_groups,
+        model_answered=model_media,
+        model_answered_groups=model_groups,
         suggestion=media_by_outcome.get("tag", 0),
         new_tag=media_by_outcome.get("new", 0),
         none_of_these=media_by_outcome.get("none_of_these", 0),
         failed=media_by_outcome.get("failure", 0),
         groups=len(groups),
-        groups_waiting=waiting_groups,
         pending_duplicates=pending_duplicates,
         pending_cleanup=_count(session, *candidate_photos(), marked_for_cleanup()),
         last_job=_last_job(session),

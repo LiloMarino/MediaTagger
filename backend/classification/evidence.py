@@ -123,6 +123,29 @@ def build_candidates(
     return list(by_tag.values())
 
 
+def level_zero_reason(tag: str, votes: Votes, queries: int) -> str:
+    """De onde vem a tag do nível 0, com as contagens do voto: com uma consulta, "8 das 10 fotos
+    mais parecidas têm X"; com várias, as vizinhas de todas somadas, "24 de 30 fotos parecidas
+    (as mais próximas de 3 mídias do grupo) têm X"."""
+    count, total = votes.counts[tag], votes.neighbors
+    if queries == 1:
+        return f"{count} das {total} fotos mais parecidas têm {tag}"
+    return (
+        f"{count} de {total} fotos parecidas (as mais próximas de {queries} mídias do grupo) "
+        f"têm {tag}"
+    )
+
+
+def level_zero_candidates(votes: Votes, tag: str, queries: int) -> list[Candidate]:
+    """Os candidatos da resposta do nível 0: as tags mais votadas, a líder com o motivo do nível 0
+    e cada uma com a parcela do voto."""
+    candidates = build_candidates(votes, [], {})
+    for candidate in candidates:
+        if candidate.tag == tag:
+            candidate.reasons = [level_zero_reason(tag, votes, queries)]
+    return candidates
+
+
 def origin_of_name(path: str) -> Origin | None:
     if is_screenshot_by_name(path):
         return "screenshot"
