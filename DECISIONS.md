@@ -4,7 +4,7 @@ Companion: [ROADMAP.md](ROADMAP.md), o kanban dos itens (`F#`) e o plano dos mar
 
 Este documento guarda o porquê: as necessidades (`N#`), o que se quer poder fazer, ver ou saber, e as decisões transversais (`D#`), que valem para o projeto inteiro e condicionam itens. Criar ou mudar um `N#`/`D#` aqui é espelhado no Glossário do ROADMAP na mesma mudança.
 
-**Última mudança (2026-12-12):** a D9 foi revista pela D12 (a lixeira do app no lugar das pastas de rejeitadas e de duplicatas), e a D4, a D5, a D7 e a D8 passaram a descrever a classificação por grupo com o contexto do acervo, a fila de trabalhos e a configuração na tela de cada etapa.
+**Última mudança (2026-12-20):** a D14 põe a classificação em cascata (vetor de imagem de toda a entrada, grupos pela imagem e pelo tempo, um nível sem o modelo de visão e a tag ideal livre), e a D15 reduz a Revisão a uma decisão por grupo, sem ação que leve mídia para a lixeira; a D4, a D5, a D6, a D12 e a D13 foram ajustadas a elas.
 
 ## Contexto
 
@@ -69,8 +69,8 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 ### D4 — Taxonomia: a árvore do digiKam é a lista fechada
 **Status:** ✅ Decidida
 
-**Decisão:** As tags que o modelo pode sugerir saem da árvore que já existe no digiKam, menos as de pessoas, as internas do próprio digiKam e as tags-pai que só organizam as filhas: entra a tag que é folha ou que já foi dada direto a alguma mídia. O modelo responde por structured output, com um enum fechado dessas tags mais duas saídas: "nenhuma destas" e "novo", que propõe uma tag filha de um ramo da lista. A tag nova só nasce quando a revisão aprova o nome dela.
-**Por quê:** Escolher de uma lista é bem mais fácil para um modelo pequeno do que inventar um nome, e a lista que importa já existe: é a que o acervo usa. Uma tag-pai que nunca recebe mídia direto (`Evento`, que só agrupa `Evento/Natal` e `Evento/Aniversário`) é pasta, não rótulo, e sugeri-la junto com a filha repete a mesma informação. A saída "nenhuma destas" evita forçar uma mídia numa tag errada. A saída "novo" cobre o tipo que o acervo ainda não tem sem deixar o modelo inventar um nome solto: ele escolhe o ramo, e quem usa dá o nome. As pessoas ficam com o reconhecimento facial do digiKam, que faz isso melhor.
+**Decisão:** As tags que o modelo pode sugerir saem da árvore que já existe no digiKam, menos as de pessoas, as internas do próprio digiKam e as tags-pai que só organizam as filhas: entra a tag que é folha ou que já foi dada direto a alguma mídia. O modelo responde por structured output, com um enum fechado dessas tags mais duas saídas: "nenhuma destas" e "novo", que propõe uma tag filha de um ramo da lista. A tag nova só nasce quando a revisão aprova o nome dela. Além da escolha, o modelo dá a tag ideal, o nome que daria sem lista nenhuma (D14).
+**Por quê:** Escolher de uma lista é bem mais fácil para um modelo pequeno do que inventar um nome, e a lista que importa já existe: é a que o acervo usa. Uma tag-pai que nunca recebe mídia direto (`Evento`, que só agrupa `Evento/Natal` e `Evento/Aniversário`) é pasta, não rótulo, e sugeri-la junto com a filha repete a mesma informação. A saída "nenhuma destas" evita forçar uma mídia numa tag errada. A saída "novo" cobre o tipo que o acervo ainda não tem: o modelo propõe o ramo e o nome, a tag aparece na Revisão marcada como sugerida, e só nasce quando alguém a aprova. As pessoas ficam com o reconhecimento facial do digiKam, que faz isso melhor.
 **Consequências:** A árvore é lida do banco a cada execução (F2), então uma tag criada no digiKam entra na lista sem configuração. Se a árvore crescer a ponto de pesar no contexto do modelo, a pergunta pode ser dividida por ramo.
 
 ### D5 — Eventos: grupos pelo tempo, classificados com o contexto do acervo
@@ -78,7 +78,7 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 
 **Decisão:**
 
-- A entrada inteira vira grupos pelo tempo: um intervalo grande entre duas mídias começa um grupo novo, e uma mídia isolada é um grupo de uma. O intervalo é um valor interno do app, e não há mínimo de mídias por grupo.
+- A entrada inteira vira grupos pelo tempo: um intervalo grande entre duas mídias começa um grupo novo, e uma mídia isolada é um grupo de uma. O intervalo é um valor interno do app, e não há mínimo de mídias por grupo. A D14 divide cada grupo pelo que as mídias mostram e junta pela imagem a mídia baixada, cujo horário não diz do que se trata.
 - O grupo é a unidade da classificação. O modelo recebe um mosaico das mídias do grupo, a data e o calendário tirado da Biblioteca (as tags de evento que caíram perto desse dia em outros anos) e devolve uma tag para o grupo inteiro. Por mídia, entra só uma tag de conteúdo, quando a mídia destoa do grupo.
 - O evento é nomeado pelo **tipo**, sem ano (`Evento/Natal`, não `Natal 2025`): o ano já está na data da mídia.
 - O ramo de eventos é deduzido da Biblioteca (o ramo cujas tags se concentram em poucos dias) e confirmado por quem usa no primeiro uso. O tipo que ainda não existe vira tag nova nesse ramo, pela saída "novo" da D4.
@@ -90,7 +90,7 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 **Status:** ✅ Decidida
 
 **Decisão:** O MediaTagger inteiro é um app local: backend FastAPI e frontend React com Vite, Tailwind, shadcn/ui e TanStack Query, mostrado numa janela própria pelo `pywebview`, que usa o WebView2 do Windows. Abrir o MediaTagger sobe o servidor e abre a janela; dali em diante, tudo acontece nas telas: configuração, diagnóstico, avaliação do modelo, inventário da entrada, classificação, revisão, gravação dos sidecars, mudança para a Biblioteca, conferência e histórico. As miniaturas são geradas no inventário, para a grade abrir rápido. O fluxo é rascunho e depois aplicar: o que você aprova na revisão vira um rascunho, e só a gravação escreve os sidecars. No desenvolvimento, o Vite serve o frontend no navegador.
-**Por quê:** Revisar centenas de mídias pede uma grade agrupada por evento e por tag, com a sugestão do modelo ao lado e ações em lote (aprovar o grupo, trocar a tag de várias, rejeitar); no digiKam, a mídia teria de entrar na coleção antes de a revisão terminar. Com a revisão numa interface web, os outros passos ganham a mesma tela: o progresso de um lote longo, a prévia do que vai mudar antes da confirmação e o histórico para desfazer, num lugar só e sem comandos para decorar. A janela própria faz o MediaTagger abrir como um programa, e não como uma aba perdida entre as outras.
+**Por quê:** Revisar centenas de mídias pede uma grade agrupada por evento e por tag, com a sugestão do modelo ao lado e uma decisão por grupo (D15); no digiKam, a mídia teria de entrar na coleção antes de a revisão terminar. Com a revisão numa interface web, os outros passos ganham a mesma tela: o progresso de um lote longo, a prévia do que vai mudar antes da confirmação e o histórico para desfazer, num lugar só e sem comandos para decorar. A janela própria faz o MediaTagger abrir como um programa, e não como uma aba perdida entre as outras.
 **Consequências:** O projeto tem um frontend (`frontend/`) com build próprio, que vai dentro do pacote Python e do executável: quem usa não precisa de Node. Pelo código, o comando `mediatagger` abre o app; o executável para Windows (F20) dispensa o Python e o terminal. As regras de operação estão na D7.
 
 ### D7 — Operação: segundo plano, prévia e servidor só local
@@ -152,7 +152,7 @@ A F17 testa as duas numa cópia.
 
 - A mídia original nunca é editada nem renomeada.
 - A mídia aprovada é movida (não copiada), com o sidecar, para a pasta do ano dela na Biblioteca (`Biblioteca/2024`), pela data da mídia.
-- O que sai do fluxo (a cópia de uma duplicata, a mídia descartada na Limpeza, a rejeitada na Revisão) vai para a lixeira do app, uma pasta própria dentro da pasta de dados dele, em `%LOCALAPPDATA%\mediatagger`. Detectar uma duplicata só marca; tirar a cópia é uma ação de quem usa, com prévia.
+- O que sai do fluxo (a cópia de uma duplicata, a mídia descartada na Limpeza) vai para a lixeira do app, uma pasta própria dentro da pasta de dados dele, em `%LOCALAPPDATA%\mediatagger`. Detectar uma duplicata só marca; tirar a cópia é uma ação de quem usa, com prévia.
 - Apagar só acontece ao esvaziar a lixeira, por um botão que mostra antes quantos arquivos e quanto espaço. Até lá, o Histórico desfaz qualquer execução.
 - Entre discos diferentes, mover é copiar, conferir o hash da cópia e só então remover a origem.
 - Toda operação que muda arquivo entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira a partir dele.
@@ -171,7 +171,38 @@ A F17 testa as duas numa cópia.
 4. **A Revisão separa** o que está pronto para "Aprovar o grupo" do que precisa de atenção, e mostra o complemento pedido, os palpites e as alternativas em um clique.
 5. **O que a Revisão aprova entra no índice na hora**: o próximo grupo parecido já vê a resposta como vizinha. Só o que alguém aprovou vira referência.
 
-Os embeddings deixam de ser só do HD: no celular, eles dão as fotos parecidas (passo 1); no HD, continuam agrupando as descrições do que caiu em "nenhuma destas" (F16).
+Os embeddings deixam de ser só do HD: no celular, eles dão as fotos parecidas (passo 1); no HD, continuam agrupando as descrições do que caiu em "nenhuma destas" (F16). A D14 põe esses passos em níveis: quando as fotos parecidas concordam, a tag sai delas, sem o modelo de visão.
 
 **Por quê:** A medição da classificação por grupo (F35) mostrou o modelo de visão acertando o ramo em cerca de 70% das fotos e a tag exata em cerca de 15%, e quase todo erro é de instância: ver "uma festa" não diz qual festa. O contexto que resolve a instância já existe no acervo (a data, as fotos parecidas, o lugar), e achá-lo custa milissegundos sem o modelo. O modelo, que é o passo caro e o que raciocina, recebe as evidências prontas. Quando a instância não sai, subir um nível e pedir o complemento é mais útil na Revisão do que um chute errado com cara de certeza.
 **Consequências:** O Medir acerto passa a medir por nível (exato, tipo, ramo), a simular o evento inédito (a tag dele sai da lista e do índice, e a resposta certa vira tag nova ou "falta complemento"), a qualidade do nome novo, se a confiança é honesta e quantos grupos se aprovam em um clique. O índice, o calendário e o lugar nunca enxergam o próprio evento da foto testada. Sem acervo (quem acabou de instalar), sem GPS ou sem o modelo de embedding, cada sinal que falta sai, e o fluxo volta ao modelo de visão com a lista de tags. Ficam de fora o ajuste fino do modelo de visão, que não cabe com folga numa placa de 6 GB e que o índice substitui sem treinar nada, e o autotreino com sugestões não revisadas, que faria uma sugestão errada virar verdade. Quais sinais e combinações rendem se mede um de cada vez (F41, F44, F45), e o que não render sai do pedido. Com o raciocínio ligado, o modelo não responde igual duas vezes mesmo com temperatura 0, e a comparação entre duas variantes conta só a diferença maior que a de uma mesma variante repetida (F49).
+
+### D14 — Classificação em cascata: do sinal barato ao modelo caro
+**Status:** ✅ Decidida
+
+**Decisão:**
+
+- Antes de qualquer pergunta ao modelo de visão, toda mídia elegível da entrada ganha o vetor de imagem, o mesmo do índice da D13, guardado no estado. O vídeo entra pela média dos vetores de alguns quadros.
+- A unidade da classificação é o grupo pelo tempo dividido pela imagem: num grupo pelo tempo, as mídias que não se parecem formam grupos separados. A mídia baixada ou capturada (print, mensagem, sem data de câmera) se junta às parecidas de qualquer data, porque o horário dela diz quando chegou, e não do que se trata.
+- A classificação roda em níveis, do mais barato ao mais caro, e o grupo que um nível resolve sai dos seguintes:
+  - **Nível 0, sem o modelo de visão:** o grupo cujas fotos parecidas do acervo concordam numa tag recebe essa tag direto. O corte da concordância sai da medição no próprio acervo.
+  - **Nível 1, o modelo de visão por grupo:** o pedido traz as pistas do acervo, e a resposta traz, além da escolha, a **tag ideal**, o nome que o modelo daria sem lista nenhuma, exista ela ou não. A tag ideal que não existe e se repete em vários grupos vira uma tag sugerida, aprovada uma vez para todos eles.
+  - **Nível 2:** o que sobra vai a um modelo maior, num lote de madrugada, ou segue sem tag para quem usa resolver no digiKam.
+- A tag nova aprovada vale para os grupos em que nasceu e entra no índice na hora; os grupos ainda pendentes passam de novo pelo nível 0.
+
+**Por quê:** Na amostra da F44 (22 grupos, 117 fotos), as fotos parecidas sozinhas acertaram o ramo de 86% das fotos e a tag exata de 21%; o modelo de visão sozinho, 73% e 14%, a muitos segundos por grupo. O sinal barato ganhou do caro, e onde os vizinhos concordam não há o que o modelo acrescente. O nível 0 se mede por duas contas: a **cobertura**, a fração das mídias que ele resolve sozinho, e a **precisão**, a fração dessas que recebeu a tag certa. Um corte que resolve 40 de 100 mídias e acerta 38 delas tem cobertura de 40% e precisão de 95%: o modelo de visão fica com 60 mídias, e o nível 0 erra 2. Corte mais alto dá menos cobertura e mais precisão; o corte bom é o que deixa a precisão perto da de quem revisa, perto de 100%. O grupo só pelo tempo junta o meme baixado com a foto da câmera do mesmo dia, e no playtest o modelo descreveu bem um mosaico de memes, mas escolheu entre candidatos que não serviam: a lista ancorou a resposta. Pedir primeiro o nome livre separa o que o modelo entendeu da escolha numa lista, e a soma das tags ideais mostra a tag que falta no acervo ("30 grupos pediram `Conteúdo/Memes`") numa decisão só, em vez de trinta.
+**Consequências:** O Medir acerto mede o nível 0 por cobertura e precisão em cada corte, com o evento testado fora do índice (D13). A tela Classificação mostra quantas mídias cada nível resolveu e roda cada nível em separado, o barato primeiro. Calcular o vetor de toda a entrada é um passo a mais no começo, no processador. Sem acervo rotulado, o nível 0 não resolve nada e tudo segue para o nível 1.
+
+### D15 — Revisão: uma decisão por grupo, sem ação destrutiva
+**Status:** ✅ Decidida
+
+**Decisão:**
+
+- Cada grupo pede uma decisão: aceitar a sugestão, escolher uma das alternativas ou deixar sem tag. "Sem tag" é uma resposta como as outras, e a mídia sem tag segue para a Biblioteca.
+- A Revisão só decide tags. O que sai do fluxo saiu antes, na Limpeza e nas Duplicatas, e nenhuma ação da Revisão leva mídia para a lixeira.
+- Toda decisão se desfaz na própria tela.
+- A edição tag a tag (acrescentar e tirar tags em várias mídias) fica com o digiKam.
+- A tela é uma grade, como a da Limpeza e a das Duplicatas, com abas pela situação (sugerido pelo nível 0, pelo modelo, precisa de atenção, tag sugerida, decidido) e visões por grupo de imagem, por data e por tag.
+- As pistas do acervo (candidatos e motivos) aparecem separadas da resposta do modelo, e a tag que ainda não existe leva a marca de sugerida.
+
+**Por quê:** No playtest de 19/12, a Revisão tinha ações de sobra: "Rejeitar" levava a mídia para a lixeira depois de a Limpeza já ter decidido o que sai; "Voltar para a revisar" desfazia sem dizer isso; acrescentar, tirar e trocar tags pediam selecionar mídia a mídia; e os grupos em acordeão pediam abrir um por um. O objetivo é resolver os casos óbvios em poucos cliques e deixar o resto sem tag para o digiKam, que já tem a edição completa de tags. Uma decisão por grupo é o que cabe numa revisão de milhares de mídias.
+**Consequências:** Saem da Revisão a ação de rejeitar, o estado de rejeitada e as ações de acrescentar e de tirar tag. A grade reaproveita os componentes da Limpeza e das Duplicatas.

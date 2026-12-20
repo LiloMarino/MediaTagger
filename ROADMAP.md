@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-16):** Triado o playtest de 16/12: F55 junta os consertos (miniatura trocada, voltar a ser duplicata na hora, Manter no Histórico, telas desatualizadas depois de tarefa curta, Ctrl+Z na Limpeza, Lixeira, Início), e F56 leva o cartão de Semelhança, a aba Mantidas e a barra da Limpeza à crítica da impeccable.
+> **Última mudança (2026-12-20):** Registrado o M5, a classificação em cascata (D14: grupos pela imagem, nível 0 sem o modelo de visão, tag ideal, nível 2) e a Revisão com uma decisão por grupo (D15); a F46 e a F19 foram absorvidas pela F62 e pela F63.
 
 ## Glossário
 
@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F19](#f19), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61), [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F66](#f66), [F67](#f67), [F68](#f68) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -25,32 +25,39 @@
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
-| [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | Médio | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
-| [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
+| [**F62**](#f62) | Melhoria | Grupos pela imagem e pelo tempo | M5 | — | Médio | Bom | ⏳ |
+| [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | M5 | — | Baixo | Excelente | ⏳ |
+| [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 | — | Médio | Bom | ⏳ |
+| [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | Médio | Bom | ⏳ |
+| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | 🔍 |
+| [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | Médio | Médio | ⏳ |
+| [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (60 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (64 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **D1** | — | Escopo: foto e vídeo, num projeto só | — | [F14](#f14), [F15](#f15), [F18](#f18) | — | — | ✅ |
 | **D2** | — | Integração com o digiKam: sidecar antes do primeiro scan, banco só lido | — | [F2](#f2), [F12](#f12), [F13](#f13), [F21](#f21) | — | — | ✅ |
 | **D3** | — | Formato do sidecar | — | [F1](#f1), [F10](#f10), [F11](#f11), [F12](#f12), [F14](#f14) | — | — | ✅ |
-| **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21), [F35](#f35), [F42](#f42) | — | — | ✅ |
-| **D5** | — | Eventos: grupos pelo tempo, classificados com o contexto do acervo | — | [F8](#f8), [F14](#f14), [F35](#f35), [F41](#f41), [F42](#f42), [F46](#f46) | — | — | ✅ |
-| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25), [F26](#f26), [F52](#f52), [F56](#f56) | — | — | ✅ |
+| **D4** | — | Taxonomia: a árvore do digiKam é a lista fechada | — | [F2](#f2), [F3](#f3), [F13](#f13), [F16](#f16), [F21](#f21), [F35](#f35), [F42](#f42), [F64](#f64), [F65](#f65) | — | — | ✅ |
+| **D5** | — | Eventos: grupos pelo tempo, classificados com o contexto do acervo | — | [F8](#f8), [F14](#f14), [F35](#f35), [F41](#f41), [F42](#f42), [F62](#f62) | — | — | ✅ |
+| **D6** | — | App local: interface web numa janela própria | — | [F1](#f1), [F5](#f5), [F9](#f9), [F20](#f20), [F23](#f23), [F24](#f24), [F25](#f25), [F26](#f26), [F52](#f52), [F56](#f56), [F66](#f66) | — | — | ✅ |
 | **D7** | — | Operação: segundo plano, prévia e servidor só local | — | [F1](#f1), [F4](#f4), [F5](#f5), [F7](#f7), [F10](#f10), [F11](#f11), [F22](#f22), [F28](#f28), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F38](#f38), [F51](#f51), [F55](#f55), [F57](#f57) | — | — | ✅ |
-| **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39), [F42](#f42), [F44](#f44) | — | — | ✅ |
+| **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39), [F42](#f42), [F44](#f44), [F67](#f67) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
 | **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39), [F57](#f57), [F61](#f61) | — | — | ✅ |
-| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F46](#f46), [F47](#f47), [F48](#f48), [F49](#f49) | — | — | ✅ |
+| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F48](#f48), [F49](#f49), [F62](#f62), [F63](#f63), [F65](#f65) | — | — | ✅ |
+| **D14** | — | Classificação em cascata: do sinal barato ao modelo caro | — | [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F67](#f67), [F68](#f68) | — | — | ✅ |
+| **D15** | — | Revisão: uma decisão por grupo, sem ação destrutiva | — | [F66](#f66), [F67](#f67), [F68](#f68) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -64,6 +71,7 @@
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | — | — | ✅ |
+| [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | — | — | 🚫 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | — | — | ✅ |
@@ -87,6 +95,7 @@
 | [**F42**](#f42) | Feature | Sugestão por evidências: calendário, fotos parecidas e origem | M3 | — | — | — | ✅ |
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
+| [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🚫 |
 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | — | — | ✅ |
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | — | — | ✅ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
@@ -111,10 +120,10 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
+| [**F62**](#f62) | Melhoria | Grupos pela imagem e pelo tempo | M5 · 1º | 6 | Médio | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
-| [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | 0 | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
@@ -205,6 +214,24 @@
 | 19 | [**F60**](#f60) | Melhoria | Limpeza: selecionar todas as fotos da aba | — | ✅ Concluído |
 | 20 | [**F61**](#f61) | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | — | ✅ Concluído |
 
+### M5 — Classificação em cascata
+
+> **Objetivo:** Resolver o óbvio sem o modelo de visão, achar a tag que falta no acervo e revisar com uma decisão por grupo
+>
+> **Serve:** N1
+>
+> **Progresso:** 0/7 concluídos
+
+| # | ID | Tipo | Resumo | Depende de | Status |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [**F62**](#f62) | Melhoria | Grupos pela imagem e pelo tempo | — | ⏳ Pendente |
+| 2 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | [F62](#f62) | ⏳ Pendente |
+| 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | [F63](#f63) | ⏳ Pendente |
+| 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | [F64](#f64) | ⏳ Pendente |
+| 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | [F64](#f64) | 🔍 Em avaliação |
+| 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | [F64](#f64) | ⏳ Pendente |
+| 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | [F66](#f66), [F67](#f67) | ⏳ Pendente |
+
 ### M4 — HD
 
 > **Objetivo:** Saber o que há no HD e levar a mídia dele para a Biblioteca pelo mesmo fluxo.
@@ -227,7 +254,6 @@
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | [F12](#f12) | 0 | 🔍 Em avaliação |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | [F11](#f11) | 0 | 🔍 Em avaliação |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | N1 | [F41](#f41), [F42](#f42) | 0 | 🔍 Em avaliação |
-| [**F46**](#f46) | Spike | Grupos e lugares por semelhança | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | [F44](#f44) | 0 | 🔍 Em avaliação |
@@ -240,12 +266,36 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
+| **F62** | Melhoria | Grupos pela imagem e pelo tempo | N1 | D14, D5, D13 | M5 | — | Médio | Médio | Alto | Bom |
+| **F63** | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | N1 | D14, D13 | M5 | [F62](#f62) | Baixo | Baixo | Alto | Excelente |
+| **F64** | Feature | Nível 1: o modelo de visão com a tag ideal | N1 | D14, D4 | M5 | [F63](#f63) | Médio | Médio | Alto | Bom |
+| **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 | [F64](#f64) | Médio | Médio | Alto | Bom |
+| **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 | [F64](#f64) | Médio | Baixo | Médio | Médio |
+| **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
+
+<a id="f62"></a>
+**F62 — Grupos pela imagem e pelo tempo.** Um trabalho novo na fila calcula o vetor de imagem (o CLIP da D13) de toda mídia elegível da entrada, foto e vídeo, sem duplicata marcada nem Limpeza pendente, e grava na tabela de vetores da entrada que a classificação já preenche (`save_item_vectors` em `similarity/learning.py`), retomando de onde parou. O vídeo entra pela média normalizada dos vetores de 3 quadros (começo, meio e fim), tirados como no mosaico. A formação dos grupos (`time_groups` em `classification/service.py`) ganha dois passos: (1) dentro de cada grupo pelo tempo, um agrupamento aglomerativo de ligação média sobre a distância de cosseno, em numpy (a matriz de uma entrada de milhares de mídias cabe na memória), separa as mídias que não se parecem, por um corte de distância; (2) a mídia baixada ou capturada (`file_origin` diz print ou mensagem) e a sem data saem do grupo pelo tempo e se agrupam pela imagem com as parecidas de qualquer data, pelo mesmo agrupamento. A assinatura que guarda a resposta de um grupo já depende dos membros: o grupo que mudou volta a ser classificado, e o que ficou igual reaproveita a resposta. O corte se mede no Medir acerto, sobre a Biblioteca: para cada corte, o teto do agrupamento (o acerto se cada grupo recebesse a tag mais comum entre as fotos dele: 90% quer dizer que 9 em cada 10 fotos têm a tag da maioria do seu grupo) e o número de grupos, com o n de fotos ao lado; o corte padrão é o que sobe o teto sem multiplicar os grupos, e fica num valor interno. **Aceite:** na amostra da Biblioteca, o teto do agrupamento pela imagem e pelo tempo fica acima do teto só pelo tempo.
+
+<a id="f63"></a>
+**F63 — Nível 0: a tag das fotos parecidas, sem o modelo de visão.** Antes do pedido ao modelo, cada grupo (F62) passa pelo voto das fotos parecidas (`SimilarIndex.vote`, os 10 vizinhos de cada mídia, somados no grupo). Quando a tag líder tem a fração dos votos acima do corte e uma margem sobre a segunda, o grupo recebe a tag com a origem "nível 0" e a confiança igual à fração, e não vai ao modelo. O Medir acerto ganha a tabela do nível 0: para cada corte, de 0,5 a 0,95, a cobertura (a fração das mídias que o nível 0 resolve) e a precisão (a fração dessas com a tag exata certa), sempre com o n ao lado e com o evento testado fora do índice (D13). O corte padrão é o menor que dá precisão de 95% ou mais na amostra, num valor interno. A tela Classificação passa a mostrar a cascata: quantas mídias o nível 0 resolveu, quantas esperam o nível 1 e quantas seguem sem tag, e o nível 0 roda primeiro, em separado. Na Revisão, a sugestão do nível 0 diz de onde veio ("8 das 10 fotos mais parecidas têm `Evento/Natal`"). **Aceite:** o corte padrão dá precisão de 95% ou mais na amostra da Biblioteca, com a cobertura e o n na tela.
+
+<a id="f64"></a>
+**F64 — Nível 1: o modelo de visão com a tag ideal.** O pedido por grupo (`group_message` e `group_schema` em `classification/group_call.py`) muda de ordem: o modelo descreve o que vê, dá a `ideal_tag` (o caminho `Ramo/Nome` que daria sem lista nenhuma, exista ou não) e só então escolhe, com os candidatos apresentados como pistas do acervo, e não como as opções. A regra da tag nova deixa de falar só de evento e vale para qualquer ramo. A `ideal_tag` é guardada com a resposta do grupo (coluna nova, migração Alembic) e normalizada (caixa, acento, espaços) para somar entre grupos; a que coincide com uma tag existente conta como voto nela. A `ideal_tag` que não existe no digiKam e aparece em mais de um grupo vira, na Revisão, uma tag sugerida: o nome, quantos grupos e quantas mídias a pediram, e uma decisão para todos (criar e aplicar, renomear ou recusar). O Medir acerto mostra a tag ideal ao lado da escolha, com o acerto exato, o de ramo e o do nome novo no evento inédito simulado (F44).
+
+<a id="f65"></a>
+**F65 — Tag nova aprovada vale para os grupos dela e reabre o nível 0.** Aprovar uma tag sugerida (F64), ou a tag nova de um grupo, aplica a tag como rascunho (D4) a todos os grupos que a pediram e grava as mídias no índice como linhas `review` (`learn` em `similarity/learning.py`). Logo depois, um trabalho curto na fila (D7) refaz o nível 0 (F63) sobre os grupos ainda pendentes: os que agora concordam com a tag nova recebem a sugestão, com a origem "nível 0" e o motivo ("depois de `Conteúdo/Memes`"), e a tela diz quantos grupos mudaram. Desfazer a aprovação tira as linhas do índice (`forget`), e as sugestões que o nível 0 deu por causa dela voltam ao que eram.
+
+<a id="f67"></a>
+**F67 — Nível 2: modelo maior de madrugada ou sem tag.** Os grupos que o nível 1 (F64) deixou com confiança baixa ou em "nenhuma destas" formam o nível 2. A tela Classificação oferece duas saídas para eles: rodar com um segundo modelo (`classification.heavy_model` na configuração, no mesmo servidor local da D8, com o raciocínio ligado), num lote que pode parar num horário como os de hoje (`classification/batch.py`); ou marcá-los como sem tag de uma vez, para seguirem à Biblioteca e serem rotulados no digiKam (D15). A resposta do nível 2 substitui a do nível 1 e chega à Revisão com a origem "nível 2". Sem segundo modelo configurado, só a saída sem tag aparece.
+
+<a id="f68"></a>
+**F68 — Fluxograma da classificação em cascata.** O `docs/classification.md` passa a descrever a cascata da D14: o fluxograma ganha o vetor de toda a entrada, os grupos pela imagem e os níveis 0, 1 e 2, com a mesma legenda de cores; a seção do que o modelo recebe e devolve inclui a tag ideal; e a tabela da Revisão troca as ações de hoje pela decisão única da D15. A linha da Classificação no `docs/flow.md` acompanha.
 
 ---
 
@@ -257,10 +307,10 @@
 | **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
-| **F46** | Spike | Grupos e lugares por semelhança | N1 | D13, D5 | — | [F42](#f42) | Se grupos misturados (o dia inteiro de uma viagem) são frequentes a ponto de valer dividir. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
-| **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa) e se vale com o acervo de quem testa sem GPS. |
+| **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa), se vale com o acervo de quem testa sem GPS, e se os lugares que se repetem saem de um agrupamento do GPS do acervo (HDBSCAN), com o nome vindo da tag mais comum ali. |
 | **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
+| **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 | [F64](#f64) | Qual das variantes da design-canvas, e como as visões por grupo de imagem, por data e por tag convivem com as abas da situação. |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
@@ -274,9 +324,6 @@
 <a id="f45"></a>
 **F45 — Meta-classificador da confiança.** Pergunta: combinar os sinais num classificador pequeno deixa a confiança mais honesta do que a que o modelo de visão declara? Entra uma linha por grupo: o modelo escolheu este candidato?, a confiança dele, a fração dos vizinhos com essa tag, o calendário bateu?, a distância do GPS e a frequência da tag; sai a probabilidade de a sugestão estar certa. Candidatos: regressão logística, árvore de decisão (dá regras legíveis para o "precisa de atenção"), random forest, gradient boosting e combinação bayesiana dos sinais. Também uma sonda linear (regressão logística sobre o embedding de imagem, treinada em segundos no acervo) como segundo voto ao lado dos vizinhos. Treino e teste no acervo, deixando o evento testado de fora. Critério: a confiança alta passa a acertar mais vezes do que a declarada pelo modelo, na mesma amostra.
 
-<a id="f46"></a>
-**F46 — Grupos e lugares por semelhança.** Pergunta: agrupar por semelhança, além do tempo, melhora os grupos e o sinal de lugar? Dois usos: o agrupamento hierárquico aglomerativo, que começa com cada foto sozinha e junta as mais parecidas até um corte (o dendrograma), sobre o embedding de imagem e o horário, para dividir um grupo pelo tempo que mistura dois momentos (um passeio e um jantar no mesmo dia); e o HDBSCAN sobre o GPS do acervo, para descobrir os lugares que se repetem (casa, salão, escola) e dar ao lugar um nome vindo da tag mais comum ali. Critério: o teto do agrupamento (o acerto se cada grupo recebesse a tag mais comum entre as fotos dele) sobe na mesma amostra.
-
 <a id="f47"></a>
 **F47 — Dono do evento pelos rostos.** Pergunta: os rostos já marcados no digiKam ajudam a dizer de quem é o evento ("o aniversário de quem")? Ideia: comparar os rostos das fotos novas, por embedding de rosto, com as pessoas marcadas no acervo, e sugerir como dono a pessoa que mais aparece em destaque. Hoje a marcação de rostos acontece depois do MediaTagger, então o sinal só vale para pessoas que já existem no acervo, e o app nunca grava rostos (D4).
 
@@ -286,6 +333,9 @@
 <a id="f49"></a>
 **F49 — Medir com repetição: autoconsistência e exemplos visuais.** Pergunta: perguntar a mesma coisa várias vezes e votar deixa a sugestão mais certa e mais estável, e mostrar ao modelo as fotos rotuladas mais parecidas ajuda além dos candidatos em texto? Na F44, a mesma variante rodada duas vezes mudou a resposta de 13 dos 22 grupos (o ramo variou 19 fotos em 69), com temperatura 0: o raciocínio do modelo não sai igual duas vezes. Candidatos: (a) autoconsistência, 3 chamadas por grupo e a resposta da maioria, a 3× o tempo; (b) 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido. Para a medição separar uma variante de outra, o Medir acerto passa a rodar a mesma amostra mais de uma vez e mostrar a faixa entre a menor e a maior, ou a amostra cresce. Critério: o da F44 (ramo, exato, nome novo), contando só a diferença maior que a faixa da repetição.
 
+<a id="f66"></a>
+**F66 — Revisão em grade, uma decisão por grupo.** A tela Revisão é redesenhada pela design-canvas (crítica da tela de hoje pela impeccable e duas variantes ao lado dela), seguindo a D15 e olhando como o digiKam atribui tags (o painel de tags com busca e os atalhos). Já decidido: uma grade de grupos como a da Limpeza e a das Duplicatas no lugar dos acordeões (`ReviewGroupCard`), cada grupo com as miniaturas, a sugestão e a decisão (Aceitar, uma das 3 alternativas, Sem tag) com atalho de teclado; abas pela situação (nível 0, modelo, precisa de atenção, tag sugerida, decidido) e visões por grupo de imagem, por data e por tag; as pistas do acervo num bloco separado da resposta do modelo; a tag que não existe com a marca de sugerida, numa variante nova do `Badge`; e "Desfazer" no lugar de "Voltar para a revisar". No backend (`review/service.py` e as rotas), saem `reject`, o estado de rejeitada e os modos de acrescentar e tirar de `change_tags`, e entra a decisão "sem tag"; o `CLAUDE.md` deixa de citar a mídia rejeitada entre o que vai para a lixeira.
+
 ---
 
 ## 💤 Sem prioridade
@@ -293,14 +343,10 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F18** | Feature | Documentos do HD | N2 | D1 | — | [F15](#f15) | Alto | Alto | Médio | Incerto |
-| **F19** | Spike | Classificador por vizinhança com embedding de imagem | N1 | — | — | [F4](#f4) | Médio | Médio | Médio | Incerto |
 | **F40** | Melhoria | Tema alternativo Fichário | N1 | — | — | [F23](#f23), [F24](#f24) | Baixo | Baixo | Baixo | Médio |
 
 <a id="f18"></a>
 **F18 — Documentos do HD.** Hoje o inventário (F15) só conta os documentos. O plano: extrair o texto dos PDFs (`pypdf`) e dos documentos do Office (`python-docx`, `openpyxl`), sem OCR; pedir ao modelo uma pasta de destino de uma árvore de pastas definida antes por quem usa, na mesma mecânica de lista fechada das tags; revisar na tela de revisão (F9); e mover com o diário e o Histórico para uma pasta de documentos fora da Biblioteca. Documento escaneado como imagem fica de fora, por exigir OCR. Sem prioridade: a mídia vem primeiro (D1).
-
-<a id="f19"></a>
-**F19 — Classificador por vizinhança com embedding de imagem.** Pergunta: um classificador sem LLM, que compara a foto nova com as fotos já rotuladas, acerta tanto quanto o modelo de visão, e muito mais rápido? Plano: gerar o embedding de imagem de cada foto da Biblioteca (SigLIP ou CLIP, pelo `open_clip`, que roda até sem GPU); para uma foto nova, pegar as 10 fotos mais parecidas por similaridade de cosseno e sugerir as tags que aparecem na maioria delas. Rodar na mesma avaliação da F4, sem a foto testada entre as vizinhas, e comparar tag a tag com o modelo de visão. Critério: se acertar tanto quanto ele na maior parte das tags, vira o classificador padrão, e o modelo de visão fica com o que cai em "nenhuma destas". Sem prioridade: vale se o modelo de visão decepcionar na avaliação ou for lento demais na máquina de quem usa.
 
 <a id="f40"></a>
 **F40 — Tema alternativo "Fichário".** Quem usa gostou também da segunda variante da F23, a "Fichário", desenhada na `.claude/trabalho/desenho-f23/` (modo foto `?v=1&tela=revisao&w=1920&foto=1`), e outra pessoa pode preferir ela. Como a F23 deixa cores e fontes só em variáveis CSS, o tema é um segundo conjunto de variáveis sobre as mesmas telas:
@@ -786,4 +832,13 @@ A grade, a seleção e o player que moram em `features/cleanup/` passam a ter do
 
 ## 🚫 Descartado
 
-> Nenhum item neste status.
+| ID | Tipo | Resumo | Serve |
+| --- | --- | --- | --- |
+| **F19** | Spike | Classificador por vizinhança com embedding de imagem | N1 |
+| **F46** | Spike | Grupos e lugares por semelhança | N1 |
+
+<a id="f19"></a>
+**F19 — Descartado.** 🚫 Virou o nível 0 da cascata (F63, D14): a medição da F44 já mostrou as fotos parecidas acertando mais que o modelo de visão, e o nível 0 mede o corte por cobertura e precisão.
+
+<a id="f46"></a>
+**F46 — Descartado.** 🚫 A parte de imagem virou a F62 (grupos pela imagem e pelo tempo, D14); os lugares que se repetem pelo GPS ficam com a F48, que já trata o lugar como evidência.
