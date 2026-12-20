@@ -31,12 +31,11 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | Alto | Bom | ⏳ |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | Médio | Médio | ⏳ |
 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (68 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (69 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -108,6 +107,7 @@
 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | M5 | — | — | — | ✅ |
 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 | — | — | — | ✅ |
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | — | — | ✅ |
+| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -120,7 +120,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 · 5º | 1 | Alto | Bom | ⏳ |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 · 6º | 1 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -221,7 +220,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 4/7 concluídos
+> **Progresso:** 5/7 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -229,7 +228,7 @@
 | 2 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | — | ✅ Concluído |
 | 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | — | ✅ Concluído |
 | 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | — | ✅ Concluído |
-| 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | [F64](#f64) | ⏳ Pendente |
+| 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | — | ✅ Concluído |
 | 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | [F64](#f64) | ⏳ Pendente |
 | 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | [F66](#f66), [F67](#f67) | ⏳ Pendente |
 
@@ -267,7 +266,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 | [F64](#f64) | Alto | Médio | Alto | Bom |
 | **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 | [F64](#f64) | Médio | Baixo | Médio | Médio |
 | **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
 
@@ -276,9 +274,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f66"></a>
-**F66 — Revisão em grade, uma decisão por grupo.** A tela Revisão troca os acordeões (`ReviewGroupCard`) por uma grade de grupos no molde da Limpeza (`CleanupGrid`, com `useGridSelection` e `useSentinel` de `shared/hooks/`), seguindo a D15 e o jeito do digiKam de atribuir tags (busca e atalhos). Cada célula é um grupo: as miniaturas de capa, quantas mídias, a sugestão, a origem (fotos parecidas ou modelo) e a marca de atenção; a tag que o digiKam ainda não tem leva a variante nova `suggested` do `Badge`. A decisão do grupo é uma rota só (`POST /api/review/decide`): Aceitar (a sugestão; tag nova e complemento seguem pedindo o nome, como hoje), uma das até 3 alternativas, ou Sem tag (a mídia aprovada sem tag segue para a Biblioteca). Com o foco na grade, Enter aceita, 1 a 3 escolhem a alternativa, S deixa sem tag, Espaço abre o grupo e Ctrl+Z desfaz a última decisão, com a legenda de atalhos ao lado (`ShortcutList`). O grupo aberto mostra todas as mídias, a resposta do modelo (descrição, tag ideal, confiança, atenção) num bloco e as pistas do acervo (candidatos e motivos) noutro, a troca de tags da mídia que destoa (só o modo de substituir) e "Desfazer" no lugar de "Voltar para a revisar". As abas são pela situação, com a contagem: Fotos parecidas (nível 0), Modelo, Precisa de atenção (inclui as falhas), Tags sugeridas (a lista da F64 e os grupos que pedem uma) e Decididos; as visões por data (seções por dia, como a Limpeza) e por tag (seções pela tag sugerida) reorganizam a mesma grade. No backend saem `reject`, o estado `rejected` (a migração apaga as rejeições gravadas, e essas mídias voltam a "a revisar"), os modos `add` e `remove` de `change_tags`, as rejeitadas da Aplicação (`apply/service.py`), do fluxo (`flow.py`) e da volta da lixeira (`revert_rejected_at`); o `CLAUDE.md` deixa de citar a mídia rejeitada entre o que vai para a lixeira. O desenho segue direto da D15 e da Limpeza, sem as variantes da design-canvas.
 
 <a id="f67"></a>
 **F67 — Nível 2: modelo maior de madrugada ou sem tag.** Os grupos que o nível 1 (F64) deixou com confiança baixa ou em "nenhuma destas", e que ainda não têm decisão na Revisão, formam o nível 2. A tela Classificação oferece rodá-los com um segundo modelo (`classification.heavy_model` na configuração, no mesmo servidor local da D8, com o timeout próprio `classification.heavy_timeout_seconds`, porque o modelo maior demora mais), num lote que pode parar num horário como os de hoje (`classification/batch.py`), com trabalho próprio na fila e o "Retomar" no painel de tarefas. O raciocínio é o do modelo escolhido: o cliente segue lendo só a resposta final. A resposta do nível 2 substitui a do nível 1 (`level = 2`) e chega à Revisão com o selo "Modelo maior". Sem segundo modelo configurado, o botão não aparece e a tela diz onde configurá-lo. A saída sem tag fica na Revisão (D15): um botão "Deixar sem tag" aprova sem tag, de uma vez, as mídias a revisar dos grupos do nível 2, com a contagem de grupos e mídias e o "Desfazer".
@@ -400,6 +395,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F63** | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | N1 | D14, D13 | M5 |
 | **F64** | Feature | Nível 1: o modelo de visão com a tag ideal | N1 | D14, D4 | M5 |
 | **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 |
+| **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -828,6 +824,31 @@ A grade, a seleção e o player que moram em `features/cleanup/` passam a ter do
 
 <a id="f65"></a>
 **F65 — Nível 0 refeito depois de uma tag nova aprovada.** Aprovar um grupo com tag nova, ou criar (ou renomear) uma tag sugerida que o digiKam ainda não tem, põe na fila o trabalho `level_zero_tag`, um por tag (o pedido igual que ainda espera na fila é o mesmo). Na vez dele, o trabalho lê o índice das fotos parecidas e o corte automático do nível 0 e confere os grupos em que nenhuma mídia tem decisão valendo. No grupo que o modelo respondeu e em que o voto escolhe a tag nova, ela é acrescentada às sugestões de cada mídia, e o grupo guarda em `added_tags` a tag e o motivo do voto; a Revisão mostra a linha "Fotos parecidas, depois de X: motivo" logo abaixo da tag ideal. O grupo que ficou sem resposta do modelo (nunca respondido, ou com falha) vira do nível 0 com a tag. O grupo que já tem decisão fica como está. O aviso do trabalho, no painel de tarefas, diz em quantos grupos a tag entrou (e de quantos saiu); com o índice vazio, diz que nada mudou e por quê. Desfazer a aprovação põe o mesmo trabalho na fila para cada tag que as mídias sustentavam: onde a tag deixou de liderar o voto, ela sai das sugestões e das `added_tags`, e o grupo que tinha virado do nível 0 só por ela volta a esperar resposta. A migração `v1_0006` acrescenta a coluna `added_tags`, nula nos grupos antigos. Rejeitar, trocar ou restaurar tags também mudam o índice, mas não pedem o trabalho: a tag fica nos grupos até o próximo pedido dela.
+
+<a id="f66"></a>
+**F66 — Revisão em grade, uma decisão por grupo.** A Revisão (`pages/ReviewPage.tsx`) virou uma grade de grupos no molde da Limpeza (`features/review/ReviewGrid.tsx`, `ReviewGroupCell.tsx`). Cada célula mostra até 4 capas, quantas mídias, a sugestão, o selo da origem (Fotos parecidas ou Modelo), a marca de atenção e os botões da decisão. Na aba "Tags sugeridas", a célula mostra também a tag ideal. A decisão é uma rota só, `POST /api/review/decide`, com três escolhas: `accept` (a sugestão; a tag nova pede o nome, e o complemento pede o que falta), `alternative` (uma das alternativas do modelo; outra tag dá erro 400) e `no_tag` (as mídias aprovadas sem tag). A decisão vale para as mídias a revisar e as editadas, e a já aprovada fica como está. A tag nova aceita entra na fila do nível 0 refeito.
+
+As abas mostram, pela contagem do backend, a situação de cada grupo, nesta ordem de precedência: Decididos, Tags sugeridas, Precisa de atenção (com as falhas), Fotos parecidas e Modelo. A aba é `?situation=` na URL. Duas visões reorganizam a grade: "Por data" (o padrão, com a sem data por último) e "Por tag" ("Sem tag" por último), em `?view=`. Os atalhos, com a legenda ao lado:
+- Enter aceita;
+- 1, 2 e 3 escolhem a alternativa;
+- S deixa sem tag;
+- Espaço ou clique duplo abre o grupo;
+- as setas movem o foco;
+- Ctrl+A seleciona tudo;
+- Ctrl+Z desfaz a última decisão.
+
+A seleção de vários grupos aceita ou deixa sem tag todos de uma vez, e a tela diz quantos ficaram de fora por pedirem nome ou complemento. Cada decisão deixa um aviso com "Desfazer".
+
+O grupo aberto (`ReviewGroupDialog.tsx`) mostra as mídias com o estado de cada uma e dois blocos separados: "Resposta do modelo" e "Pistas do acervo". Traz também a tag sugerida só daquele grupo, a troca de tags das mídias escolhidas (só substituir) e os mesmos botões. A tag que o digiKam não tem leva a variante tracejada `suggested` do `Badge`.
+
+Saíram:
+- a rejeição, com o estado `rejected`: a migração `v1_0007` apaga essas linhas, e as mídias voltam a "a revisar";
+- as rejeitadas na Aplicação, no fluxo e na Lixeira;
+- os modos acrescentar e tirar tag;
+- as rotas `approve`, `reject`, `group-tag` e `tags/present`;
+- o acordeão `ReviewGroupCard`.
+
+O `CLAUDE.md`, o README, o `PRODUCT.md` e o `docs/flow.md` acompanham. O desenho segue direto da D15 e da Limpeza, sem as variantes da design-canvas.
 
 ---
 
