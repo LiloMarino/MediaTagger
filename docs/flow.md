@@ -21,8 +21,8 @@ flowchart LR
 |---|---|
 | Entrada | Lista o que chegou na pasta de entrada, com a data de cada mídia, e marca as duplicatas: as que já estão na Biblioteca e as repetidas dentro da própria entrada. |
 | Duplicatas | Mostra os pares, com a prévia, e move as duplicatas marcadas para a Lixeira do app. |
-| Classificação | Junta as mídias em grupos pelo horário e pede ao modelo uma tag por grupo, escolhida da árvore de tags do digiKam ou proposta como tag nova num ramo dela. Roda em lotes, e um lote pode parar num número de mídias ou num horário. O passo a passo está em [classification.md](classification.md). |
-| Revisão | Você confere as sugestões por evento e por grupo, troca o que estiver errado, aprova. |
+| Classificação | Calcula o vetor de imagem de toda a entrada, junta as mídias em grupos pela imagem e pelo tempo e resolve cada grupo em cascata: as fotos parecidas do acervo, sem o modelo; o modelo de visão, que dá também a tag ideal; e um modelo maior para o que sobra. Roda em lotes, e um lote pode parar num número de mídias ou num horário. O passo a passo está em [classification.md](classification.md). |
+| Revisão | Você vê os grupos numa grade, com abas pela situação, e toma uma decisão por grupo: aceitar a sugestão, escolher uma alternativa ou deixar sem tag. |
 | Aplicar | A prévia mostra o que vai mudar. Na confirmação, cada foto aprovada ganha as tags no sidecar, ainda na entrada, e só depois vai para `Biblioteca/<ano>`, com o sidecar chegando antes dela. |
 | Conferir | Depois de o digiKam procurar itens novos, confere se cada mídia levada está lá com as tags do sidecar e lista as que faltam. |
 | Histórico | Mostra o relatório de cada execução e desfaz uma execução inteira. |
