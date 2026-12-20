@@ -31,14 +31,13 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 | — | Médio | Bom | ⏳ |
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | Médio | Bom | ⏳ |
 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | 🔍 |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | Médio | Médio | ⏳ |
 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (66 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (67 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -108,6 +107,7 @@
 | [**F61**](#f61) | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | M3 | — | — | — | ✅ |
 | [**F62**](#f62) | Melhoria | Grupos pela imagem e pelo tempo | M5 | — | — | — | ✅ |
 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | M5 | — | — | — | ✅ |
+| [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -120,7 +120,9 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 · 3º | 4 | Médio | Bom | ⏳ |
+| [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 · 4º | 0 | Médio | Bom | ⏳ |
+| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 · 5º | 1 | — | — | 🔍 |
+| [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 · 6º | 1 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -220,13 +222,13 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 2/7 concluídos
+> **Progresso:** 3/7 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F62**](#f62) | Melhoria | Grupos pela imagem e pelo tempo | — | ✅ Concluído |
 | 2 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | — | ✅ Concluído |
-| 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | [F63](#f63) | ⏳ Pendente |
+| 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | — | ✅ Concluído |
 | 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | [F64](#f64) | ⏳ Pendente |
 | 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | [F64](#f64) | 🔍 Em avaliação |
 | 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | [F64](#f64) | ⏳ Pendente |
@@ -266,7 +268,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F64** | Feature | Nível 1: o modelo de visão com a tag ideal | N1 | D14, D4 | M5 | [F63](#f63) | Médio | Médio | Alto | Bom |
 | **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 | [F64](#f64) | Médio | Médio | Alto | Bom |
 | **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 | [F64](#f64) | Médio | Baixo | Médio | Médio |
 | **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
@@ -276,9 +277,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f64"></a>
-**F64 — Nível 1: o modelo de visão com a tag ideal.** O pedido por grupo (`group_message` e `group_schema` em `classification/group_call.py`) muda de ordem: o modelo descreve o que vê, dá a `ideal_tag` (o caminho `Ramo/Nome` que daria sem lista nenhuma, exista ou não) e só então escolhe, com os candidatos apresentados como pistas do acervo, e não como as opções. A regra da tag nova deixa de falar só de evento e vale para qualquer ramo. A `ideal_tag` é guardada com a resposta do grupo (coluna nova, migração Alembic) e normalizada (caixa, acento, espaços) para somar entre grupos; a que coincide com uma tag existente conta como voto nela. A `ideal_tag` que não existe no digiKam e aparece em mais de um grupo vira, na Revisão, uma tag sugerida: o nome, quantos grupos e quantas mídias a pediram, e uma decisão para todos (criar e aplicar, renomear ou recusar). O Medir acerto mostra a tag ideal ao lado da escolha, com o acerto exato, o de ramo e o do nome novo no evento inédito simulado (F44).
 
 <a id="f65"></a>
 **F65 — Tag nova aprovada vale para os grupos dela e reabre o nível 0.** Aprovar uma tag sugerida (F64), ou a tag nova de um grupo, aplica a tag como rascunho (D4) a todos os grupos que a pediram e grava as mídias no índice como linhas `review` (`learn` em `similarity/learning.py`). Logo depois, um trabalho curto na fila (D7) refaz o nível 0 (F63) sobre os grupos ainda pendentes: os que agora concordam com a tag nova recebem a sugestão, com a origem "nível 0" e o motivo ("depois de `Conteúdo/Memes`"), e a tela diz quantos grupos mudaram. Desfazer a aprovação tira as linhas do índice (`forget`), e as sugestões que o nível 0 deu por causa dela voltam ao que eram.
@@ -405,6 +403,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F61** | Melhoria | Lixeira: grade grande, com miniatura e player de vídeo | N1 | D12 | M3 |
 | **F62** | Melhoria | Grupos pela imagem e pelo tempo | N1 | D14, D5, D13 | M5 |
 | **F63** | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | N1 | D14, D13 | M5 |
+| **F64** | Feature | Nível 1: o modelo de visão com a tag ideal | N1 | D14, D4 | M5 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -827,6 +826,9 @@ A grade, a seleção e o player que moram em `features/cleanup/` passam a ter do
 
 <a id="f63"></a>
 **F63 — Nível 0: a tag das fotos parecidas, sem o modelo de visão.** Antes do pedido ao modelo, cada grupo (F62) passa pelo voto das fotos parecidas: todos os vetores válidos do grupo consultam o índice (`vote_all` em `similarity/level_zero.py`, os 10 vizinhos de cada mídia, somados no grupo). Quando a tag líder tem a fração dos votos de ao menos o corte e passa da segunda por ao menos 0,2 (`MARGIN`), o grupo recebe a tag com `level=0` (coluna nova, migração `v1_0004`; os grupos já respondidos viram `level=1`) e a confiança alta, com a fração nos candidatos e o motivo com a contagem ("8 das 10 fotos mais parecidas têm `Evento/Natal`"), e não vai ao modelo. A regra de "resolvido por um corte" (`resolved_tag`) é uma só para a classificação e para o Medir acerto. O Medir acerto ganha a tabela do nível 0: para cada corte, de 0,5 a 0,95, a cobertura (a fração das mídias que o nível 0 resolve) e a precisão (a fração dessas com a tag exata certa), sempre com o n ao lado e com o evento testado fora do índice (D13). O corte é automático (`evaluation/level_zero.py`): o menor da grade que, na última rodada concluída do Medir acerto, dá precisão de 95% ou mais com ao menos 30 mídias resolvidas; sem rodada que sirva, 0,8. A tela Classificação tem dois botões: "Classificar sem o modelo" roda só os vetores e o nível 0 (trabalho próprio, `level_zero`, que não precisa do servidor do modelo e se retoma pelo painel de tarefas), e "Pedir ao modelo" roda o nível 0 primeiro e o modelo nos grupos que sobraram. O resumo mostra a cascata: quantas mídias o nível 0 resolveu, quantas esperam o modelo e quantas o modelo respondeu, com os grupos ao lado. Na Revisão, o grupo do nível 0 leva o selo "Fotos parecidas" e a linha de onde veio a sugestão. **Aceite:** o corte padrão dá precisão de 95% ou mais na amostra da Biblioteca, com a cobertura e o n na tela.
+
+<a id="f64"></a>
+**F64 — Nível 1: o modelo de visão com a tag ideal.** O pedido por grupo (`group_message` e `group_schema` em `classification/group_call.py`) muda de ordem: o modelo descreve o que vê, dá a `ideal_tag` (o caminho `Ramo/Nome` que daria sem lista nenhuma, exista ou não) e só então escolhe, com os candidatos apresentados como pistas do acervo, e não como as opções. A regra da tag nova vale para qualquer ramo e a tag nova (`new`) passa a ser a própria `ideal_tag`, repartida em ramo e nome. A regra de forma e comparação de caminho é uma só (`tagpaths.py`): cada segmento sem acento, em minúsculas e com os espaços colapsados, de 1 a 60 caracteres, ao menos dois segmentos; a `ideal_tag` que coincide com uma tag da árvore ganha o caminho real e, se estiver na lista, conta como voto nela (vai à frente das alternativas). Entre as chamadas de um grupo vale a `ideal_tag` mais frequente. Ela é guardada no grupo da classificação e no da avaliação (migração `v1_0005`, que cria também a tabela `refused_tag`). Na Revisão, a `ideal_tag` que o digiKam não tem vira tag sugerida: a pedida por 2 ou mais grupos entra na lista "Tags sugeridas" no topo, com quantos grupos e quantas mídias, e a de um grupo só aparece no cartão dele. As decisões valem para todos os grupos que a pediram: "Criar e aplicar" (ou "Renomear", com outro caminho) acrescenta a tag às tags que cada mídia a revisar ou editada já leva e aprova essas mídias, com a tag nascendo no digiKam na Aplicação; "Recusar" guarda o nome, que não volta a ser sugerido, e devolve cada grupo à escolha do modelo (o grupo de tag nova recusada fica sem tag). O grupo aberto mostra a tag ideal do modelo, e o Testar uma foto também. O Medir acerto ganha a seção "Tag ideal": o acerto exato e o de ramo contra as tags da mídia, os grupos sem tag ideal e a parecença do nome da ideal com o da tag escondida no evento inédito simulado (F44).
 
 ---
 
