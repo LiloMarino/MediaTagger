@@ -32,7 +32,7 @@
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | Médio | Bom | ⏳ |
-| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | 🔍 |
+| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | Alto | Bom | ⏳ |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | Médio | Médio | ⏳ |
 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
@@ -121,7 +121,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 · 4º | 0 | Médio | Bom | ⏳ |
-| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 · 5º | 1 | — | — | 🔍 |
+| [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 · 5º | 1 | Alto | Bom | ⏳ |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 · 6º | 1 | Médio | Médio | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
@@ -230,7 +230,7 @@
 | 2 | [**F63**](#f63) | Feature | Nível 0: a tag das fotos parecidas, sem o modelo de visão | — | ✅ Concluído |
 | 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | — | ✅ Concluído |
 | 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | [F64](#f64) | ⏳ Pendente |
-| 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | [F64](#f64) | 🔍 Em avaliação |
+| 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | [F64](#f64) | ⏳ Pendente |
 | 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | [F64](#f64) | ⏳ Pendente |
 | 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | [F66](#f66), [F67](#f67) | ⏳ Pendente |
 
@@ -269,6 +269,7 @@
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 | **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 | [F64](#f64) | Médio | Médio | Alto | Bom |
+| **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 | [F64](#f64) | Alto | Médio | Alto | Bom |
 | **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 | [F64](#f64) | Médio | Baixo | Médio | Médio |
 | **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
 
@@ -280,6 +281,9 @@
 
 <a id="f65"></a>
 **F65 — Tag nova aprovada vale para os grupos dela e reabre o nível 0.** Aprovar uma tag sugerida (F64), ou a tag nova de um grupo, aplica a tag como rascunho (D4) a todos os grupos que a pediram e grava as mídias no índice como linhas `review` (`learn` em `similarity/learning.py`). Logo depois, um trabalho curto na fila (D7) refaz o nível 0 (F63) sobre os grupos ainda pendentes: os que agora concordam com a tag nova recebem a sugestão, com a origem "nível 0" e o motivo ("depois de `Conteúdo/Memes`"), e a tela diz quantos grupos mudaram. Desfazer a aprovação tira as linhas do índice (`forget`), e as sugestões que o nível 0 deu por causa dela voltam ao que eram.
+
+<a id="f66"></a>
+**F66 — Revisão em grade, uma decisão por grupo.** A tela Revisão troca os acordeões (`ReviewGroupCard`) por uma grade de grupos no molde da Limpeza (`CleanupGrid`, com `useGridSelection` e `useSentinel` de `shared/hooks/`), seguindo a D15 e o jeito do digiKam de atribuir tags (busca e atalhos). Cada célula é um grupo: as miniaturas de capa, quantas mídias, a sugestão, a origem (fotos parecidas ou modelo) e a marca de atenção; a tag que o digiKam ainda não tem leva a variante nova `suggested` do `Badge`. A decisão do grupo é uma rota só (`POST /api/review/decide`): Aceitar (a sugestão; tag nova e complemento seguem pedindo o nome, como hoje), uma das até 3 alternativas, ou Sem tag (a mídia aprovada sem tag segue para a Biblioteca). Com o foco na grade, Enter aceita, 1 a 3 escolhem a alternativa, S deixa sem tag, Espaço abre o grupo e Ctrl+Z desfaz a última decisão, com a legenda de atalhos ao lado (`ShortcutList`). O grupo aberto mostra todas as mídias, a resposta do modelo (descrição, tag ideal, confiança, atenção) num bloco e as pistas do acervo (candidatos e motivos) noutro, a troca de tags da mídia que destoa (só o modo de substituir) e "Desfazer" no lugar de "Voltar para a revisar". As abas são pela situação, com a contagem: Fotos parecidas (nível 0), Modelo, Precisa de atenção (inclui as falhas), Tags sugeridas (a lista da F64 e os grupos que pedem uma) e Decididos; as visões por data (seções por dia, como a Limpeza) e por tag (seções pela tag sugerida) reorganizam a mesma grade. No backend saem `reject`, o estado `rejected` (a migração apaga as rejeições gravadas, e essas mídias voltam a "a revisar"), os modos `add` e `remove` de `change_tags`, as rejeitadas da Aplicação (`apply/service.py`), do fluxo (`flow.py`) e da volta da lixeira (`revert_rejected_at`); o `CLAUDE.md` deixa de citar a mídia rejeitada entre o que vai para a lixeira. O desenho segue direto da D15 e da Limpeza, sem as variantes da design-canvas.
 
 <a id="f67"></a>
 **F67 — Nível 2: modelo maior de madrugada ou sem tag.** Os grupos que o nível 1 (F64) deixou com confiança baixa ou em "nenhuma destas" formam o nível 2. A tela Classificação oferece duas saídas para eles: rodar com um segundo modelo (`classification.heavy_model` na configuração, no mesmo servidor local da D8, com o raciocínio ligado), num lote que pode parar num horário como os de hoje (`classification/batch.py`); ou marcá-los como sem tag de uma vez, para seguirem à Biblioteca e serem rotulados no digiKam (D15). A resposta do nível 2 substitui a do nível 1 e chega à Revisão com a origem "nível 2". Sem segundo modelo configurado, só a saída sem tag aparece.
@@ -300,7 +304,6 @@
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
 | **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa), se vale com o acervo de quem testa sem GPS, e se os lugares que se repetem saem de um agrupamento do GPS do acervo (HDBSCAN), com o nome vindo da tag mais comum ali. |
 | **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
-| **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 | [F64](#f64) | Qual das variantes da design-canvas, e como as visões por grupo de imagem, por data e por tag convivem com as abas da situação. |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
@@ -322,9 +325,6 @@
 
 <a id="f49"></a>
 **F49 — Medir com repetição: autoconsistência e exemplos visuais.** Pergunta: perguntar a mesma coisa várias vezes e votar deixa a sugestão mais certa e mais estável, e mostrar ao modelo as fotos rotuladas mais parecidas ajuda além dos candidatos em texto? Na F44, a mesma variante rodada duas vezes mudou a resposta de 13 dos 22 grupos (o ramo variou 19 fotos em 69), com temperatura 0: o raciocínio do modelo não sai igual duas vezes. Candidatos: (a) autoconsistência, 3 chamadas por grupo e a resposta da maioria, a 3× o tempo; (b) 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido. Para a medição separar uma variante de outra, o Medir acerto passa a rodar a mesma amostra mais de uma vez e mostrar a faixa entre a menor e a maior, ou a amostra cresce. Critério: o da F44 (ramo, exato, nome novo), contando só a diferença maior que a faixa da repetição.
-
-<a id="f66"></a>
-**F66 — Revisão em grade, uma decisão por grupo.** A tela Revisão é redesenhada pela design-canvas (crítica da tela de hoje pela impeccable e duas variantes ao lado dela), seguindo a D15 e olhando como o digiKam atribui tags (o painel de tags com busca e os atalhos). Já decidido: uma grade de grupos como a da Limpeza e a das Duplicatas no lugar dos acordeões (`ReviewGroupCard`), cada grupo com as miniaturas, a sugestão e a decisão (Aceitar, uma das 3 alternativas, Sem tag) com atalho de teclado; abas pela situação (nível 0, modelo, precisa de atenção, tag sugerida, decidido) e visões por grupo de imagem, por data e por tag; as pistas do acervo num bloco separado da resposta do modelo; a tag que não existe com a marca de sugerida, numa variante nova do `Badge`; e "Desfazer" no lugar de "Voltar para a revisar". No backend (`review/service.py` e as rotas), saem `reject`, o estado de rejeitada e os modos de acrescentar e tirar de `change_tags`, e entra a decisão "sem tag"; o `CLAUDE.md` deixa de citar a mídia rejeitada entre o que vai para a lixeira.
 
 ---
 
