@@ -20,7 +20,7 @@ from backend.evaluation.service import EvalSource, create_run, make_work
 from backend.inventory.models import InventoryItem
 from backend.jobs import JobContext, JobRunner
 from backend.llm import NONE_OF_THESE
-from backend.review.service import ReviewTarget, approve, change_tags
+from backend.review.service import ReviewTarget, change_tags, decide
 from backend.similarity.index import excluded_tags, save_excluded_tags, update_index
 from backend.similarity.learning import ItemEmbedding, save_item_vectors
 from backend.similarity.models import ItemVector, PhotoVector
@@ -126,7 +126,7 @@ def test_approving_puts_the_photo_in_the_index_with_the_approved_tags(review: Re
     path = str(review.inbox.folder / "a.jpg")
 
     assert rows_of(review.database) == {}
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     (row,) = rows_of(review.database).values()
     assert (row.path, row.origin, row.item_id, row.tags) == (path, "review", item, [PRAIA])
@@ -139,7 +139,7 @@ def test_a_tag_the_tree_knows_and_the_model_does_not_suggest_stays_out_of_the_ro
     mixed = photo_with_vector(review, "a.jpg", [PRAIA, PESSOA])
     only_person = photo_with_vector(review, "b.jpg", [PESSOA])
 
-    review.act("approve", review.ids(mixed, only_person))
+    review.approve(review.ids(mixed, only_person))
 
     (row,) = rows_of(review.database).values()
     assert (row.item_id, row.tags) == (mixed, [PRAIA])
@@ -150,7 +150,7 @@ def test_a_new_tag_made_by_the_complement_enters_the_row(review: Review) -> None
     for item in items:
         keep_vector(review, item)
 
-    review.act("approve", {"group": key}, new_tag_name="Ana")
+    review.approve({"group": key}, new_tag_name="Ana")
 
     assert {row.item_id: row.tags for row in rows_of(review.database).values()} == {
         item: [f"{NATAL_TAG}/Ana"] for item in items
@@ -160,9 +160,9 @@ def test_a_new_tag_made_by_the_complement_enters_the_row(review: Review) -> None
 def test_the_new_tag_of_the_group_enters_together_with_the_suggestible_one(review: Review) -> None:
     item = photo_with_vector(review, "a.jpg", [PRAIA])
     with review.database.session() as session:
-        change_tags(session, ReviewTarget(item_ids=[item]), "add", [NOVA])
+        change_tags(session, ReviewTarget(item_ids=[item]), [PRAIA, NOVA])
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     (row,) = rows_of(review.database).values()
     assert row.tags == [PRAIA, NOVA]
@@ -174,7 +174,7 @@ def test_without_a_stored_set_every_approved_tag_enters(review: Review) -> None:
         session.commit()
     item = photo_with_vector(review, "a.jpg", [PESSOA])
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     (row,) = rows_of(review.database).values()
     assert row.tags == [PESSOA]
@@ -203,18 +203,17 @@ def test_approving_a_whole_group_puts_each_photo_in(review: Review) -> None:
     keep_vector(review, first)
     keep_vector(review, second)
 
-    review.act("approve", {"group": key, "filter": "pending"})
+    review.approve({"group": key, "filter": "pending"})
 
     assert {row.item_id for row in rows_of(review.database).values()} == {first, second}
 
 
-@pytest.mark.parametrize("action", ["reject", "revert"])
-def test_rejecting_or_reverting_takes_the_photo_out(review: Review, action: str) -> None:
+def test_reverting_takes_the_photo_out(review: Review) -> None:
     item = photo_with_vector(review, "a.jpg")
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     assert len(rows_of(review.database)) == 1
 
-    review.act(action, review.ids(item))
+    review.act("revert", review.ids(item))
 
     assert rows_of(review.database) == {}
 
@@ -223,12 +222,12 @@ def test_changing_the_tags_of_an_approved_photo_takes_it_out_until_it_is_approve
     review: Review,
 ) -> None:
     item = photo_with_vector(review, "a.jpg")
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
-    review.tags("replace", review.ids(item), [SERRA])
+    review.edit(review.ids(item), [SERRA])
     assert rows_of(review.database) == {}
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     (row,) = rows_of(review.database).values()
     assert row.tags == [SERRA]
 
@@ -238,8 +237,8 @@ def test_the_alternative_tag_of_the_group_is_what_enters(review: Review) -> None
     key = review.answer_group([first], tag=PRAIA)
     keep_vector(review, first)
 
-    review.tags("replace", {"group": key, "filter": "pending"}, [SERRA])
-    review.act("approve", review.ids(first))
+    review.edit({"group": key, "filter": "pending"}, [SERRA])
+    review.approve(review.ids(first))
 
     (row,) = rows_of(review.database).values()
     assert row.tags == [SERRA]
@@ -250,7 +249,7 @@ def test_a_photo_approved_without_a_stored_vector_does_not_enter_and_raises_noth
 ) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
 
-    result = review.act("approve", review.ids(item))
+    result = review.approve(review.ids(item))
 
     assert result["changed"] == 1
     assert rows_of(review.database) == {}
@@ -264,7 +263,7 @@ def test_a_vector_of_a_file_that_changed_afterwards_does_not_enter(review: Revie
         row.mtime_ns = 99
         session.commit()
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     assert rows_of(review.database) == {}
 
@@ -276,7 +275,7 @@ def test_a_vector_of_another_model_does_not_enter(review: Review) -> None:
         stored.model = "outro-modelo"
         session.commit()
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     assert rows_of(review.database) == {}
 
@@ -289,7 +288,7 @@ def test_an_approved_video_with_a_vector_does_not_enter(review: Review) -> None:
         row.kind = "video"
         session.commit()
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     assert rows_of(review.database) == {}
 
@@ -360,7 +359,7 @@ def test_the_applied_photo_follows_to_the_library_and_the_next_update_keeps_one_
         row.size, row.mtime_ns = stat.st_size, stat.st_mtime_ns
         session.commit()
     keep_vector(review, item)
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     (before,) = rows_of(review.database).values()
 
     apply_now(client)
@@ -395,7 +394,7 @@ def test_the_undo_of_the_apply_brings_the_approved_photo_back_to_the_index_at_th
     item = review.photo("a.jpg", tags=[PRAIA])
     set_taken_at(review, item, TAKEN_AT)
     keep_vector(review, item)
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     apply_now(client)
 
     undo(client, last_run(client)["id"])
@@ -417,16 +416,16 @@ def library_with_praia(inbox: Inbox) -> None:
     )
 
 
-def approve_item(database: StateDatabase, name: str, *, add_tag: str | None = None) -> None:
-    """A aprovação feita na Revisão, pelo nome do arquivo, com a tag que o usuário acrescentou."""
+def approve_item(database: StateDatabase, name: str, *, tags: list[str] | None = None) -> None:
+    """A aprovação feita na Revisão, pelo nome do arquivo, com as tags que o usuário deixou."""
     with database.session() as session:
         ids = list(
             session.scalars(select(InventoryItem.id).where(InventoryItem.path.like(f"%{name}")))
         )
         target = ReviewTarget(item_ids=ids)
-        if add_tag is not None:
-            change_tags(session, target, "add", [add_tag])
-        approve(session, target)
+        if tags is not None:
+            change_tags(session, target, tags)
+        decide(session, target, "accept")
 
 
 def test_the_next_group_of_the_same_batch_gets_the_approved_tag_as_a_candidate(
@@ -468,7 +467,7 @@ def test_the_next_group_gets_the_new_tag_made_in_the_review_as_a_candidate(
         texts.append(sent_text(request))
         # A Revisão aprova o primeiro grupo, com uma tag que nenhuma foto da Biblioteca tem.
         if len(texts) == 2:
-            approve_item(database_of(holder["client"]), "a.jpg", add_tag=NOVA)
+            approve_item(database_of(holder["client"]), "a.jpg", tags=[PRAIA, NOVA])
         return reply(PRAIA)
 
     client = make_client(handler, embedder_loader=FakeEmbedderLoader())
@@ -561,22 +560,20 @@ def test_the_approved_event_enters_the_calendar_of_the_next_group(
     assert "- Evento/Natal: perto desta data em 2023" in texts[2]
 
 
-def test_the_review_summary_counts_the_groups_that_need_attention(review: Review) -> None:
+def test_the_attention_situation_lists_the_groups_that_need_attention(review: Review) -> None:
     quiet = review.photo("a.jpg")
     flagged = review.photo("b.jpg")
     review.answer_group([flagged], attention="As fotos parecidas apontam para Lugar/Praia")
-    review.act("approve", review.ids(quiet))
 
-    assert review.client.get("/api/review/summary").json()["attention_groups"] == 1
-    plain = review.client.get("/api/review/groups", params={"filter": "pending"}).json()
-    flagged_only = review.client.get(
-        "/api/review/groups", params={"filter": "pending", "attention_only": True}
-    ).json()
-    assert len(plain["groups"]) == 1
-    assert [group["key"] for group in flagged_only["groups"]] == [review.key(flagged)]
+    counts = review.counts()
+    shown = review.groups("attention")
 
-    review.act("approve", review.ids(flagged))
-    assert review.client.get("/api/review/summary").json()["attention_groups"] == 0
+    assert counts["attention"] == 1
+    assert [group["key"] for group in shown] == [review.key(flagged)]
+
+    review.approve(review.ids(flagged))
+    assert review.counts()["attention"] == 0
+    assert review.key(quiet) not in [group["key"] for group in review.groups("attention")]
 
 
 # --- a simulação de aprovações na medição de acerto ------------------------------------------

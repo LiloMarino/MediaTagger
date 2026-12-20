@@ -13,7 +13,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 import { Spinner } from '@/shared/components/ui/spinner'
 import { useGridSelection } from '@/shared/hooks/useGridSelection'
 import { useSentinel } from '@/shared/hooks/useSentinel'
-import { formatCount, formatNumber } from '@/shared/lib/format'
+import { formatCount, formatDay, formatNumber } from '@/shared/lib/format'
 import { baseName } from '@/shared/lib/path'
 import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
@@ -26,7 +26,7 @@ import {
   useReadTab,
   useSetDecision,
 } from './api'
-import { formatDay, formatTime, TAB_LABELS } from './labels'
+import { formatTime, TAB_LABELS } from './labels'
 import { PhotoBadges } from './PhotoBadges'
 import { ShortcutLegend } from './ShortcutLegend'
 import { ZoomDialog } from './ZoomDialog'

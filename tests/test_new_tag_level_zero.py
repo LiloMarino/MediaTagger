@@ -93,7 +93,7 @@ def waiting_photo(
 
 
 def approve_new_tag(review: Review, item: int) -> None:
-    review.act("approve", review.ids(item), new_tag_name="Memes")
+    review.approve(review.ids(item), new_tag_name="Memes")
     review.client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
 
 
@@ -143,7 +143,7 @@ def test_approving_a_group_without_a_new_tag_hands_nothing_to_the_queue(review: 
     seed_beach_library(review)
     item = waiting_photo(review, "a.jpg")
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     review.client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
 
     assert jobs_of(review.database) == []
@@ -174,14 +174,14 @@ def test_the_new_tag_joins_the_answered_group_where_the_similar_photos_pick_it(
 def test_the_group_with_a_decision_that_still_holds_stays_out(review: Review) -> None:
     seed_beach_library(review)
     approved = new_tag_photo(review)
-    rejected = waiting_photo(review, "rejeitada.jpg")
+    decided = waiting_photo(review, "decidida.jpg")
     edited = waiting_photo(review, "editada.jpg")
-    review.act("reject", review.ids(rejected))
-    review.tags("add", review.ids(edited), [SERRA])
+    review.approve(review.ids(decided))
+    review.edit(review.ids(edited), [SERRA])
 
     approve_new_tag(review, approved)
 
-    for item in (rejected, edited):
+    for item in (decided, edited):
         assert suggested_of(review.database, item) == [PRAIA]
         assert added_tags_of(review.database, item) == []
     assert review.states(review.key(edited)) == {"editada.jpg": "edited"}
@@ -341,7 +341,7 @@ def test_reverting_keeps_the_groups_already_decided(review: Review) -> None:
     decided = waiting_photo(review, "decidido.jpg")
     open_group = waiting_photo(review, "aberto.jpg")
     approve_new_tag(review, approved)
-    review.act("approve", review.ids(decided))
+    review.approve(review.ids(decided))
 
     review.act("revert", review.ids(approved))
     review.client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
@@ -358,7 +358,7 @@ def test_reverting_a_photo_whose_tag_no_group_received_hands_nothing_to_the_queu
 ) -> None:
     seed_beach_library(review)
     item = waiting_photo(review, "a.jpg", BEACH_SCENE)
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     review.act("revert", review.ids(item))
     review.client.app.state.jobs.wait(10)  # type: ignore[attr-defined]
@@ -370,6 +370,6 @@ def test_the_added_tags_stay_out_of_the_action_response(review: Review) -> None:
     seed_beach_library(review)
     approved = new_tag_photo(review)
 
-    response: dict[str, Any] = review.act("approve", review.ids(approved), new_tag_name="Memes")
+    response: dict[str, Any] = review.approve(review.ids(approved), new_tag_name="Memes")
 
     assert response == {"changed": 1, "skipped": 0}

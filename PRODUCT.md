@@ -28,7 +28,7 @@ O modelo escolhe só entre as tags que o acervo já usa, e mede o próprio acert
 ## Capabilities and Constraints
 
 - Telas: Início, Entrada, Duplicatas, Limpeza, Classificação (Lote, Uma foto, Medir acerto), Revisão, Aplicar, Lixeira, Histórico, Configuração, Diagnóstico, mais o assistente de primeiro uso e o painel de tarefas.
-- A Revisão mostra milhares de miniaturas, agrupadas por evento (grupos pelo tempo) e por tag, com ações em lote: aprovar o grupo, trocar a tag, rejeitar.
+- A Revisão mostra milhares de miniaturas, agrupadas por evento (grupos pelo tempo) e por tag, com uma decisão por grupo: aceitar a sugestão, trocar pela alternativa ou deixar sem tag.
 - Toda ação que muda arquivo tem prévia e confirmação; o que sai do fluxo vai para a lixeira do app até ela ser esvaziada.
 - Interface em pt-BR. Stack do frontend: React, Vite, Tailwind, shadcn/ui (sobre `@base-ui/react`) e TanStack Query.
 - Termos do produto: Entrada (pasta de entrada), Biblioteca (a coleção do digiKam), evento, tag, sidecar, lixeira do app.

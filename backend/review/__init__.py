@@ -1,1 +1,1 @@
-"""Revisão: o rascunho do que a pessoa aprova, troca e rejeita antes de gravar os sidecars."""
+"""Revisão: o rascunho do que a pessoa aprova e troca antes de gravar os sidecars."""

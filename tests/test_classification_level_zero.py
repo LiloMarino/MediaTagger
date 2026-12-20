@@ -305,7 +305,7 @@ def test_the_review_group_says_which_level_answered(make_client, inbox: Inbox) -
     start(client, **LEVEL_ZERO)
     wait_for_job(client)
 
-    groups = client.get(GROUPS).json()["groups"]
+    groups = client.get(GROUPS, params={"situation": "similar"}).json()["groups"]
     assert [(group["level"], group["tag"]) for group in groups] == [(0, NATAL)]
     assert groups[0]["candidates"][0]["reasons"] == [
         "10 das 10 fotos mais parecidas têm Evento/Natal"

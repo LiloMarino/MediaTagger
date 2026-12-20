@@ -1,7 +1,6 @@
 import { useState } from 'react'
 
 import { useLibraryTags } from '@/shared/api/library'
-import { type ReviewTarget, type TagMode, usePresentReviewTags } from '@/shared/api/review'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Badge } from '@/shared/components/ui/badge'
 import { Button } from '@/shared/components/ui/button'
@@ -16,30 +15,8 @@ import {
 } from '@/shared/components/ui/dialog'
 import { formatCount } from '@/shared/lib/format'
 
-const COPY: Record<TagMode, { title: string; description: string; confirm: string }> = {
-  replace: {
-    title: 'Trocar as tags',
-    description:
-      'As tags escolhidas substituem as que as fotos têm agora. Sem nenhuma, as fotos ficam sem tags.',
-    confirm: 'Trocar as tags',
-  },
-  add: {
-    title: 'Acrescentar tags',
-    description: 'As tags escolhidas entram junto das que as fotos já têm.',
-    confirm: 'Acrescentar',
-  },
-  remove: {
-    title: 'Tirar tags',
-    description: 'As tags escolhidas saem das fotos que as têm.',
-    confirm: 'Tirar',
-  },
-}
-
 type TagsDialogProps = {
-  mode: TagMode
-  // As fotos que a ação alcança; "Tirar" lista as tags que elas levam.
-  target: ReviewTarget
-  // Quantas fotos a ação alcança, para a pessoa saber onde está mexendo.
+  // Quantas mídias a troca alcança, para a pessoa saber onde está mexendo.
   photoCount: number
   pending: boolean
   error: string | null
@@ -53,35 +30,23 @@ function branchOf(path: string) {
   return slash === -1 ? 'Raiz da árvore' : path.slice(0, slash)
 }
 
-// A escolha das tags de uma ação em lote: "Trocar" e "Acrescentar" escolhem da árvore do digiKam;
-// "Tirar" escolhe entre as tags que as fotos levam.
-export function TagsDialog({
-  mode,
-  target,
-  photoCount,
-  pending,
-  error,
-  onConfirm,
-  onClose,
-}: TagsDialogProps) {
+// A troca das tags das mídias escolhidas: as tags vêm da árvore do digiKam e, sem nenhuma, as
+// mídias ficam sem tags.
+export function TagsDialog({ photoCount, pending, error, onConfirm, onClose }: TagsDialogProps) {
   const [chosen, setChosen] = useState<string[]>([])
-  const removing = mode === 'remove'
-  const library = useLibraryTags(!removing)
-  const present = usePresentReviewTags(target, removing)
-  const tagsError = removing ? present.error : library.error
-  const counts = new Map((present.data ?? []).map((tag) => [tag.path, tag.count]))
-  const paths = removing ? [...counts.keys()] : (library.data ?? []).map((tag) => tag.path)
-  const copy = COPY[mode]
-  const options = paths.filter((path) => !chosen.includes(path))
-  const canConfirm = mode === 'replace' || chosen.length > 0
+  const library = useLibraryTags(true)
+  const options = (library.data ?? [])
+    .map((tag) => tag.path)
+    .filter((path) => !chosen.includes(path))
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
+          <DialogTitle>Trocar as tags</DialogTitle>
           <DialogDescription>
-            {copy.description} Vale para {formatCount(photoCount, 'foto', 'fotos')}.
+            As tags escolhidas substituem as que as mídias têm agora. Sem nenhuma, as mídias ficam
+            sem tags. Vale para {formatCount(photoCount, 'mídia', 'mídias')}.
           </DialogDescription>
         </DialogHeader>
 
@@ -89,19 +54,10 @@ export function TagsDialog({
         <Combobox
           items={options}
           groupBy={branchOf}
-          itemDetail={
-            removing ? (path) => formatCount(counts.get(path) ?? 0, 'foto', 'fotos') : undefined
-          }
           value={null}
           onValueChange={(path) => path !== null && setChosen([...chosen, path])}
-          placeholder={
-            removing ? 'Buscar entre as tags das fotos' : 'Buscar uma tag da árvore do digiKam'
-          }
-          emptyText={
-            removing && paths.length === 0
-              ? 'As fotos escolhidas não têm tags.'
-              : 'Nenhuma tag encontrada.'
-          }
+          placeholder="Buscar uma tag da árvore do digiKam"
+          emptyText="Nenhuma tag encontrada."
         />
         {chosen.length > 0 && (
           <ul className="flex flex-wrap gap-1.5">
@@ -118,9 +74,9 @@ export function TagsDialog({
             ))}
           </ul>
         )}
-        {tagsError && (
+        {library.error && (
           <Alert variant="destructive">
-            <AlertDescription>{tagsError.message}</AlertDescription>
+            <AlertDescription>{library.error.message}</AlertDescription>
           </Alert>
         )}
         {error && (
@@ -133,8 +89,8 @@ export function TagsDialog({
           <Button variant="outline" onClick={onClose}>
             Cancelar
           </Button>
-          <Button disabled={!canConfirm || pending} onClick={() => onConfirm(chosen)}>
-            {copy.confirm}
+          <Button disabled={pending} onClick={() => onConfirm(chosen)}>
+            Trocar as tags
           </Button>
         </DialogFooter>
       </DialogContent>

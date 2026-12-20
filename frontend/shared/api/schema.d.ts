@@ -537,8 +537,9 @@ export interface paths {
         };
         /**
          * List Review Groups
-         * @description Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página. Com
-         *     `attention_only`, só os grupos em que o modelo pede atenção.
+         * @description Os grupos da situação pedida pelo tempo, com a resposta do modelo, e a contagem de grupos de
+         *     cada situação; as fotos vêm por página. Sem banco do digiKam escolhido, não há como saber quais
+         *     tags faltam na árvore e nenhum grupo está em `suggested`.
          */
         get: operations["list_review_groups"];
         put?: never;
@@ -612,7 +613,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/review/approve": {
+    "/api/review/decide": {
         parameters: {
             query?: never;
             header?: never;
@@ -622,32 +623,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Approve Photos
-         * @description Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora. A tag
-         *     nova aprovada vai para a fila do nível 0 nos grupos dela.
+         * Decide Group
+         * @description Decide as fotos a revisar do alvo: aceita a sugestão, troca a tag do grupo por uma
+         *     alternativa do modelo ou aprova sem tag. A tag nova aprovada vai para a fila do nível 0 nos
+         *     grupos dela.
          */
-        post: operations["approve_photos"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/review/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reject Photos
-         * @description Marca as fotos como rejeitadas; elas vão para a lixeira na etapa de levar para a
-         *     Biblioteca.
-         */
-        post: operations["reject_photos"];
+        post: operations["decide_group"];
         delete?: never;
         options?: never;
         head?: never;
@@ -686,51 +667,9 @@ export interface paths {
         put?: never;
         /**
          * Change Photo Tags
-         * @description Troca, acrescenta ou tira tags das fotos. Trocar e acrescentar exigem cada tag na árvore do
-         *     digiKam; tirar vale para qualquer tag que a foto leve.
+         * @description Troca as tags das fotos pelas escolhidas, cada uma na árvore do digiKam.
          */
         post: operations["change_photo_tags"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/review/group-tag": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Swap Group Tag
-         * @description Troca a tag que o modelo deu ao grupo por outra da árvore do digiKam, na posição dela; as
-         *     outras tags das fotos ficam.
-         */
-        post: operations["swap_group_tag"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/review/tags/present": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * List Present Tags
-         * @description As tags que as fotos escolhidas levam, com quantas fotos têm cada uma.
-         */
-        post: operations["list_present_tags"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1570,12 +1509,6 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
-        /** ApproveRequest */
-        ApproveRequest: {
-            target: components["schemas"]["ReviewTarget"];
-            /** New Tag Name */
-            new_tag_name?: string | null;
-        };
         /**
          * AttentionReport
          * @description Os grupos que a Revisão marcaria como "precisa de atenção" e se a marca separa o que o modelo
@@ -1660,9 +1593,9 @@ export interface components {
             target: components["schemas"]["ReviewTarget"];
             /**
              * Mode
-             * @enum {string}
+             * @constant
              */
-            mode: "replace" | "add" | "remove";
+            mode: "replace";
             /** Tags */
             tags: string[];
         };
@@ -1932,6 +1865,19 @@ export interface components {
             /** Groups */
             groups: number;
         };
+        /** DecideRequest */
+        DecideRequest: {
+            target: components["schemas"]["ReviewTarget"];
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "accept" | "alternative" | "no_tag";
+            /** Tag */
+            tag?: string | null;
+            /** New Tag Name */
+            new_tag_name?: string | null;
+        };
         /** DiagnosticCheck */
         DiagnosticCheck: {
             /** Id */
@@ -2200,8 +2146,6 @@ export interface components {
             ready: number;
             /** Approved */
             approved: number;
-            /** Rejected */
-            rejected: number;
             /** Trash */
             trash: number;
         };
@@ -2523,8 +2467,6 @@ export interface components {
             to_library: number;
             /** Years */
             years: components["schemas"]["YearCount"][];
-            /** Rejected */
-            rejected: number;
             /** Collisions */
             collisions: components["schemas"]["NameCollision"][];
         };
@@ -2652,16 +2594,6 @@ export interface components {
             library: string;
         };
         /**
-         * PresentTag
-         * @description Uma tag que as fotos escolhidas levam e quantas delas a têm.
-         */
-        PresentTag: {
-            /** Path */
-            path: string;
-            /** Count */
-            count: number;
-        };
-        /**
          * Rate
          * @description Acertos de um total de mídias: o percentual só se lê junto com o tamanho da amostra.
          */
@@ -2744,6 +2676,19 @@ export interface components {
             skipped: number;
         };
         /**
+         * ReviewCover
+         * @description Uma mídia da capa do grupo na grade.
+         */
+        ReviewCover: {
+            /** Item Id */
+            item_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video" | "other";
+        };
+        /**
          * ReviewGroup
          * @description Um grupo pelo tempo: o que o modelo respondeu sobre ele e quantas fotos estão em cada
          *     estado.
@@ -2764,6 +2709,11 @@ export interface components {
             outcome: "tag" | "new" | "none_of_these" | "failure";
             /** Level */
             level: (0 | 1) | null;
+            /**
+             * Situation
+             * @enum {string}
+             */
+            situation: "similar" | "model" | "attention" | "suggested" | "decided";
             /** Tag */
             tag: string | null;
             new_tag: components["schemas"]["ReviewNewTag"] | null;
@@ -2789,14 +2739,14 @@ export interface components {
             candidates: components["schemas"]["Candidate"][];
             /** Added Tags */
             added_tags: components["schemas"]["AddedTag"][];
+            /** Covers */
+            covers: components["schemas"]["ReviewCover"][];
             /** To Review */
             to_review: number;
             /** Edited */
             edited: number;
             /** Approved */
             approved: number;
-            /** Rejected */
-            rejected: number;
             /** Total */
             readonly total: number;
         };
@@ -2804,6 +2754,7 @@ export interface components {
         ReviewGroups: {
             /** Groups */
             groups: components["schemas"]["ReviewGroup"][];
+            counts: components["schemas"]["ReviewSituationCounts"];
         };
         /**
          * ReviewNewTag
@@ -2832,7 +2783,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "to_review" | "edited" | "approved" | "rejected";
+            state: "to_review" | "edited" | "approved";
             /**
              * Status
              * @enum {string}
@@ -2849,8 +2800,7 @@ export interface components {
         };
         /**
          * ReviewPhotoDraft
-         * @description O rascunho de uma foto: as tags que ela levava e o estado em que estava. A foto rejeitada
-         *     não aparece: as ações de tag a deixam como está.
+         * @description O rascunho de uma foto: as tags que ela levava e o estado em que estava.
          */
         ReviewPhotoDraft: {
             /** Item Id */
@@ -2871,6 +2821,22 @@ export interface components {
             total: number;
         };
         /**
+         * ReviewSituationCounts
+         * @description Quantos grupos há em cada situação.
+         */
+        ReviewSituationCounts: {
+            /** Similar */
+            similar: number;
+            /** Model */
+            model: number;
+            /** Attention */
+            attention: number;
+            /** Suggested */
+            suggested: number;
+            /** Decided */
+            decided: number;
+        };
+        /**
          * ReviewSummary
          * @description As fotos da revisão e o estado de cada uma.
          */
@@ -2887,10 +2853,6 @@ export interface components {
             edited: number;
             /** Approved */
             approved: number;
-            /** Rejected */
-            rejected: number;
-            /** Attention Groups */
-            attention_groups: number;
         };
         /** ReviewTagsResult */
         ReviewTagsResult: {
@@ -2913,7 +2875,7 @@ export interface components {
              * @default pending
              * @enum {string}
              */
-            filter: "pending" | "approved" | "rejected";
+            filter: "pending" | "approved" | "all";
             /** Item Ids */
             item_ids?: number[] | null;
         };
@@ -3126,12 +3088,6 @@ export interface components {
             shared: components["schemas"]["SuggestedTag"][];
             /** Single */
             single: components["schemas"]["SuggestedTag"][];
-        };
-        /** SwapGroupTagRequest */
-        SwapGroupTagRequest: {
-            target: components["schemas"]["ReviewTarget"];
-            /** Tag */
-            tag: string;
         };
         /** TagStat */
         TagStat: {
@@ -4004,8 +3960,7 @@ export interface operations {
     list_review_groups: {
         parameters: {
             query?: {
-                filter?: "pending" | "approved" | "rejected";
-                attention_only?: boolean;
+                situation?: "similar" | "model" | "attention" | "suggested" | "decided";
             };
             header?: never;
             path?: never;
@@ -4090,7 +4045,7 @@ export interface operations {
         parameters: {
             query: {
                 group: string;
-                filter?: "pending" | "approved" | "rejected";
+                filter?: "pending" | "approved" | "all";
                 offset?: number;
                 limit?: number;
             };
@@ -4120,7 +4075,7 @@ export interface operations {
             };
         };
     };
-    approve_photos: {
+    decide_group: {
         parameters: {
             query?: never;
             header?: never;
@@ -4129,40 +4084,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ApproveRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewActionResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    reject_photos: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ActionRequest"];
+                "application/json": components["schemas"]["DecideRequest"];
             };
         };
         responses: {
@@ -4239,72 +4161,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewTagsResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    swap_group_tag: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SwapGroupTagRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReviewTagsResult"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    list_present_tags: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ActionRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PresentTag"][];
                 };
             };
             /** @description Validation Error */

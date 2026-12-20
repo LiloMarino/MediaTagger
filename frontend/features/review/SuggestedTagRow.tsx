@@ -41,7 +41,7 @@ export function SuggestedTagRow({ suggestion }: SuggestedTagRowProps) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <Badge variant="outline">{suggestion.name}</Badge>
+        <Badge variant="suggested">{suggestion.name}</Badge>
         <span className="text-sm text-muted-foreground">
           {formatCount(suggestion.groups, 'grupo', 'grupos')},{' '}
           {formatCount(suggestion.media, 'mídia', 'mídias')} a revisar

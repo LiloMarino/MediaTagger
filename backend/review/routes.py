@@ -15,14 +15,15 @@ from ..tagpaths import normalize_tag_path
 from . import service
 from .service import (
     PHOTOS_PAGE_SIZE,
+    Decision,
     LevelZeroResult,
-    PresentTag,
+    PhotoFilter,
     ReviewActionResult,
     ReviewError,
-    ReviewFilter,
     ReviewGroups,
     ReviewPhotoDraft,
     ReviewPhotoPage,
+    ReviewSituation,
     ReviewSummary,
     ReviewTagsResult,
     ReviewTarget,
@@ -40,14 +41,8 @@ Jobs = Annotated[JobRunner, Depends(get_jobs)]
 class ChangeTagsRequest(BaseModel):
     target: ReviewTarget
     mode: TagMode
-    # Caminhos da árvore do digiKam; em `replace` a lista pode ser vazia.
+    # Caminhos da árvore do digiKam; a lista pode ser vazia.
     tags: list[str]
-
-
-class SwapGroupTagRequest(BaseModel):
-    target: ReviewTarget
-    # A tag da árvore do digiKam que passa a ser a do grupo (uma alternativa do modelo).
-    tag: str
 
 
 class RestoreTagsRequest(BaseModel):
@@ -59,10 +54,13 @@ class ActionRequest(BaseModel):
     target: ReviewTarget
 
 
-class ApproveRequest(ActionRequest):
-    # O nome do filho novo: exigido ao aprovar fotos a revisar de um grupo com tag nova, onde o
-    # caminho da tag é o ramo que o modelo propôs mais este nome; opcional num grupo que pede
-    # complemento, onde o filho nasce sob a tag do tipo.
+class DecideRequest(ActionRequest):
+    decision: Decision
+    # A alternativa do modelo que vira a tag do grupo, em `alternative`.
+    tag: str | None = None
+    # O nome do filho novo, em `accept`: exigido ao aprovar fotos a revisar de um grupo com tag
+    # nova, onde o caminho da tag é o ramo que o modelo propôs mais este nome; opcional num grupo
+    # que pede complemento, onde o filho nasce sob a tag do tipo.
     new_tag_name: str | None = None
 
 
@@ -107,13 +105,14 @@ def get_review_summary(database: Database) -> ReviewSummary:
 
 
 @router.get("/groups")
-def list_review_groups(
-    database: Database, filter: ReviewFilter = "pending", attention_only: bool = False
-) -> ReviewGroups:
-    """Os grupos pelo tempo, com a resposta do modelo e as contagens; as fotos vêm por página. Com
-    `attention_only`, só os grupos em que o modelo pede atenção."""
+def list_review_groups(database: Database, situation: ReviewSituation = "model") -> ReviewGroups:
+    """Os grupos da situação pedida pelo tempo, com a resposta do modelo, e a contagem de grupos de
+    cada situação; as fotos vêm por página. Sem banco do digiKam escolhido, não há como saber quais
+    tags faltam na árvore e nenhum grupo está em `suggested`."""
+    config = load_config_or_400()
+    known_tags = _library_tag_paths(config) if config.digikam.database.strip() else None
     with database.session() as session:
-        return service.list_groups(session, filter, attention_only=attention_only)
+        return service.list_groups(session, situation, known_tags)
 
 
 @router.get("/suggested-tags")
@@ -150,7 +149,7 @@ def decide_suggested_tag(
 def list_review_photos(
     database: Database,
     group: str,
-    filter: ReviewFilter = "pending",
+    filter: PhotoFilter = "all",
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = PHOTOS_PAGE_SIZE,
 ) -> ReviewPhotoPage:
@@ -163,28 +162,24 @@ def list_review_photos(
         raise _bad_request(error) from error
 
 
-@router.post("/approve")
-def approve_photos(body: ApproveRequest, database: Database, jobs: Jobs) -> ReviewActionResult:
-    """Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora. A tag
-    nova aprovada vai para a fila do nível 0 nos grupos dela."""
+@router.post("/decide")
+def decide_group(body: DecideRequest, database: Database, jobs: Jobs) -> ReviewActionResult:
+    """Decide as fotos a revisar do alvo: aceita a sugestão, troca a tag do grupo por uma
+    alternativa do modelo ou aprova sem tag. A tag nova aprovada vai para a fila do nível 0 nos
+    grupos dela."""
     try:
         with database.session() as session:
-            result = service.approve(session, body.target, new_tag_name=body.new_tag_name)
+            result = service.decide(
+                session,
+                body.target,
+                body.decision,
+                tag=body.tag,
+                new_tag_name=body.new_tag_name,
+            )
     except ReviewError as error:
         raise _bad_request(error) from error
     _hand_to_queue(jobs, database, result)
     return result
-
-
-@router.post("/reject")
-def reject_photos(body: ActionRequest, database: Database) -> ReviewActionResult:
-    """Marca as fotos como rejeitadas; elas vão para a lixeira na etapa de levar para a
-    Biblioteca."""
-    try:
-        with database.session() as session:
-            return service.reject(session, body.target)
-    except ReviewError as error:
-        raise _bad_request(error) from error
 
 
 @router.post("/revert")
@@ -202,45 +197,17 @@ def revert_photos(body: ActionRequest, database: Database, jobs: Jobs) -> Review
 
 @router.post("/tags")
 def change_photo_tags(body: ChangeTagsRequest, database: Database) -> ReviewTagsResult:
-    """Troca, acrescenta ou tira tags das fotos. Trocar e acrescentar exigem cada tag na árvore do
-    digiKam; tirar vale para qualquer tag que a foto leve."""
-    if body.mode != "remove":
-        known = {tag.path for tag in _suggestible_tags(load_config_or_400())}
-        unknown = [tag for tag in body.tags if tag not in known]
-        if unknown:
-            raise HTTPException(
-                status_code=400,
-                detail=f'A tag "{unknown[0]}" não existe na árvore do digiKam.',
-            )
-    try:
-        with database.session() as session:
-            return service.change_tags(session, body.target, body.mode, body.tags)
-    except ReviewError as error:
-        raise _bad_request(error) from error
-
-
-@router.post("/group-tag")
-def swap_group_tag(body: SwapGroupTagRequest, database: Database) -> ReviewTagsResult:
-    """Troca a tag que o modelo deu ao grupo por outra da árvore do digiKam, na posição dela; as
-    outras tags das fotos ficam."""
+    """Troca as tags das fotos pelas escolhidas, cada uma na árvore do digiKam."""
     known = {tag.path for tag in _suggestible_tags(load_config_or_400())}
-    if body.tag not in known:
+    unknown = [tag for tag in body.tags if tag not in known]
+    if unknown:
         raise HTTPException(
-            status_code=400, detail=f'A tag "{body.tag}" não existe na árvore do digiKam.'
+            status_code=400,
+            detail=f'A tag "{unknown[0]}" não existe na árvore do digiKam.',
         )
     try:
         with database.session() as session:
-            return service.swap_group_tag(session, body.target, body.tag)
-    except ReviewError as error:
-        raise _bad_request(error) from error
-
-
-@router.post("/tags/present")
-def list_present_tags(body: ActionRequest, database: Database) -> list[PresentTag]:
-    """As tags que as fotos escolhidas levam, com quantas fotos têm cada uma."""
-    try:
-        with database.session() as session:
-            return service.present_tags(session, body.target)
+            return service.change_tags(session, body.target, body.tags)
     except ReviewError as error:
         raise _bad_request(error) from error
 

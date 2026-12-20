@@ -8,7 +8,8 @@ type MediaThumbnailProps = {
   // `null` onde não há miniatura (mídia sem leitura).
   src: string | null
   video: boolean
-  caption: string
+  // Sem legenda, a miniatura fica sem o texto embaixo da moldura (a capa de um grupo).
+  caption?: string
   // A dica da legenda, para quando ela mostra só parte do que identifica a mídia.
   captionTitle?: string
   selected?: boolean
@@ -49,7 +50,7 @@ export function MediaThumbnail({
       {showImage ? (
         <img
           src={src}
-          alt={caption}
+          alt={caption ?? ''}
           loading="lazy"
           className="size-full object-cover"
           onError={() => setFailedSrc(src)}

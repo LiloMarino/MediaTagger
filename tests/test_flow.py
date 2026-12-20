@@ -43,7 +43,6 @@ def test_the_flow_of_an_empty_app_is_all_zeros(client: TestClient) -> None:
         "review_answered": 0,
         "ready": 0,
         "approved": 0,
-        "rejected": 0,
         "trash": 0,
     }
 
@@ -55,13 +54,11 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     review.photo("a.jpg")
     edited = review.photo("b.jpg")
     approved = review.photo("c.jpg")
-    rejected = review.photo("d.jpg")
     marked = review.photo("e.jpg")
     review.photo("sem-resposta.jpg", status=None)
     review.inbox.add(review.database, "filme.mp4", kind="video")
-    review.tags("replace", review.ids(edited), [PRAIA])
-    review.act("approve", review.ids(approved))
-    review.act("reject", review.ids(rejected))
+    review.edit(review.ids(edited), [PRAIA])
+    review.approve(review.ids(approved))
     with review.database.session() as session:
         add_duplicate_mark(
             session,
@@ -82,13 +79,13 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     }
 
     assert flow["inbox"] == summaries["inventory"]["photos"] + summaries["inventory"]["videos"]
-    assert flow["inbox"] == 7
+    assert flow["inbox"] == 6
     assert flow["duplicates"] == 1
     assert flow["waiting"] == summaries["classification"]["waiting"] == 2
     assert (
         flow["to_review"] == summaries["review"]["to_review"] + summaries["review"]["edited"] == 2
     )
-    assert flow["ready"] == summaries["review"]["approved"] + summaries["review"]["rejected"] == 2
+    assert flow["ready"] == summaries["review"]["approved"] == 1
     assert flow["classifying"] is None
     # O que o Início mostra vem do mesmo retorno.
     inventory, classification, reviewed = summaries.values()
@@ -105,7 +102,8 @@ def test_the_flow_counts_each_stage_like_the_summaries_of_its_screens(
     )
     assert flow["failed"] == classification["failed"]
     assert flow["review_answered"] == reviewed["answered"]
-    assert (flow["approved"], flow["rejected"]) == (reviewed["approved"], reviewed["rejected"])
+    assert flow["approved"] == reviewed["approved"]
+    assert "rejected" not in flow
 
 
 def test_the_flow_shows_the_progress_of_a_running_classification(client: TestClient) -> None:

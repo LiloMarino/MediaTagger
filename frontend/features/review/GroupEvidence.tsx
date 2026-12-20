@@ -4,24 +4,19 @@ import { Button } from '@/shared/components/ui/button'
 import { Field, FieldDescription, FieldLabel } from '@/shared/components/ui/field'
 import { Input } from '@/shared/components/ui/input'
 
-// Os candidatos que o acervo deu ao modelo, cada um com o motivo.
+// As tags que o acervo sugeriu para o grupo, cada uma com o motivo.
 export function CandidateList({ candidates }: { candidates: ReviewGroup['candidates'] }) {
   if (candidates.length === 0) return null
 
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs font-medium text-muted-foreground">
-        Candidatos que o acervo deu ao modelo
-      </span>
-      <ul className="flex flex-col gap-1 text-sm">
-        {candidates.map((candidate) => (
-          <li key={candidate.tag} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <Badge variant="secondary">{candidate.tag}</Badge>
-            <span className="text-muted-foreground">{candidate.reasons.join('; ')}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="flex flex-col gap-1 text-sm">
+      {candidates.map((candidate) => (
+        <li key={candidate.tag} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <Badge variant="secondary">{candidate.tag}</Badge>
+          <span className="text-muted-foreground">{candidate.reasons.join('; ')}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -77,33 +72,5 @@ export function ComplementField({ group, value, onChange }: ComplementFieldProps
         </div>
       )}
     </Field>
-  )
-}
-
-type AlternativeButtonsProps = {
-  alternatives: ReviewGroup['alternatives']
-  disabled: boolean
-  onPick: (tag: string) => void
-}
-
-// As outras tags que o modelo considerou: um clique troca a do grupo por elas.
-export function AlternativeButtons({ alternatives, disabled, onPick }: AlternativeButtonsProps) {
-  if (alternatives.length === 0) return null
-
-  return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="text-xs text-muted-foreground">Trocar a tag do grupo por:</span>
-      {alternatives.map((alternative) => (
-        <Button
-          key={alternative}
-          size="xs"
-          variant="outline"
-          disabled={disabled}
-          onClick={() => onPick(alternative)}
-        >
-          {alternative}
-        </Button>
-      ))}
-    </div>
   )
 }

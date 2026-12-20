@@ -25,7 +25,6 @@ from test_apply import (
     operations,
     preview,
     seed,
-    set_taken_at,
     sha,
     sidecar_of,
     undo,
@@ -54,13 +53,6 @@ def trashed(run_id: int, relative: str) -> Path:
     return trash_dir() / str(run_id) / relative
 
 
-def rejected(review: Review, name: str, year: int = 2024) -> int:
-    item = review.photo(name)
-    set_taken_at(review, item, datetime(year, 3, 1, 9, 0))
-    review.act("reject", review.ids(item))
-    return item
-
-
 def apply_now(client: TestClient) -> dict[str, Any]:
     data = preview(client)
     response = client.post(WRITE, json={"fingerprint": data["fingerprint"]}, headers=ORIGIN)
@@ -85,13 +77,10 @@ def item_missing(review: Review, item: int) -> bool:
 # --- prévia ------------------------------------------------------------------------------------
 
 
-def test_the_preview_counts_the_library_by_year_and_the_rejected(
-    client: TestClient, review: Review
-) -> None:
+def test_the_preview_counts_the_library_by_year(client: TestClient, review: Review) -> None:
     approved(review, "a.jpg", [PRAIA])
     approved(review, "b.jpg", [], datetime(2023, 12, 31, 23, 0))
     approved(review, "c.jpg", [])
-    rejected(review, "r.jpg")
 
     library = preview(client)["library"]
 
@@ -102,7 +91,7 @@ def test_the_preview_counts_the_library_by_year_and_the_rejected(
         {"year": 2023, "media_count": 1},
         {"year": 2024, "media_count": 2},
     ]
-    assert library["rejected"] == 1
+    assert "rejected" not in library
     assert library["collisions"] == []
 
 
@@ -132,14 +121,13 @@ def test_the_photos_count_is_the_distinct_photos_the_execution_touches(
     approved(review, "tag.jpg", [PRAIA])
     approved(review, "semtag.jpg", [])
     approved(review, "outra.jpg", [])
-    rejected(review, "r.jpg")
     library_of(review, "outra.jpg").parent.mkdir(parents=True)
     library_of(review, "outra.jpg").write_bytes(b"outro conteudo")
 
     data = preview(client)
 
-    # tag.jpg (escrita e movimentação), semtag.jpg e r.jpg; outra.jpg fica na entrada.
-    assert data["photos"] == 3
+    # tag.jpg (escrita e movimentação) e semtag.jpg; outra.jpg fica na entrada.
+    assert data["photos"] == 2
     assert data["sidecars"]["to_create"] == 1
 
 
@@ -157,7 +145,7 @@ def test_an_approved_media_without_a_date_is_counted_and_stays(
     client: TestClient, review: Review
 ) -> None:
     undated = review.photo("sem-data.jpg", undated=True)
-    review.act("approve", review.ids(undated))
+    review.approve(review.ids(undated))
     approved(review, "a.jpg", [])
 
     data = preview(client)["library"]
@@ -253,7 +241,7 @@ def test_an_approved_video_goes_to_the_year_folder_with_its_own_sidecar_arriving
         taken_at=datetime(2024, 6, 15, 10, 0),
     )
     review.answer(item, "suggestion", [PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     before = sha(media_of(review, "filme.mp4"))
 
     apply_now(client)
@@ -293,12 +281,14 @@ def test_an_approved_media_without_tags_goes_without_a_new_sidecar_and_takes_the
     assert writes_of(client, last_run(client)["id"]) == []
 
 
-def test_the_rejected_go_to_the_trash_in_the_inbox_layout_with_the_sidecar(
+def test_the_copy_the_library_already_has_goes_to_the_trash_in_the_inbox_layout_with_the_sidecar(
     client: TestClient, review: Review
 ) -> None:
     (review.inbox.folder / "Fotos ç").mkdir()
-    item = rejected(review, "Fotos ç/r.jpg")
+    item = approved(review, "Fotos ç/r.jpg", [])
     approved(review, "a.jpg", [])
+    library_of(review, "r.jpg").parent.mkdir(parents=True)
+    library_of(review, "r.jpg").write_bytes(SAME_CONTENT)
     sidecar_of(review, "Fotos ç/r.jpg").write_bytes(b"tags")
 
     apply_now(client)
@@ -311,11 +301,12 @@ def test_the_rejected_go_to_the_trash_in_the_inbox_layout_with_the_sidecar(
     assert library_of(review, "a.jpg").exists()
 
 
-def test_restoring_a_rejected_photo_from_the_trash_puts_it_back_to_review(
+def test_restoring_a_copy_from_the_trash_puts_it_back_in_the_inbox_still_approved(
     client: TestClient, review: Review
 ) -> None:
-    item = rejected(review, "r.jpg")
-    approved(review, "a.jpg", [])
+    item = approved(review, "r.jpg", [])
+    library_of(review, "r.jpg").parent.mkdir(parents=True)
+    library_of(review, "r.jpg").write_bytes(SAME_CONTENT)
     apply_now(client)
     run_id = last_run(client)["id"]
     assert trashed(run_id, "r.jpg").exists()
@@ -335,14 +326,7 @@ def test_restoring_a_rejected_photo_from_the_trash_puts_it_back_to_review(
 
     assert media_of(review, "r.jpg").exists()
     assert not item_missing(review, item)
-    assert item not in review.outcome().rejected
-    states = {
-        name: state
-        for group in review.groups()
-        for name, state in review.states(group["key"]).items()
-    }
-    assert states["r.jpg"] == "to_review"
-    assert preview(client)["library"]["rejected"] == 0
+    assert [photo.item_id for photo in review.approved()] == [item]
 
 
 @pytest.mark.parametrize(
@@ -394,7 +378,6 @@ def test_the_undo_of_the_whole_run_returns_media_and_sidecars_byte_for_byte(
 ) -> None:
     approved(review, "tag.jpg", [PRAIA])
     approved(review, "sem.jpg", [])
-    rejected(review, "r.jpg")
     seed(
         client,
         media_of(review, "tag.jpg"),
@@ -407,7 +390,7 @@ def test_the_undo_of_the_whole_run_returns_media_and_sidecars_byte_for_byte(
         sidecar_of(review, "sem.jpg"),
         "-XMP-xmp:Rating=4",
     )
-    names = ["tag.jpg", "sem.jpg", "r.jpg"]
+    names = ["tag.jpg", "sem.jpg"]
     media_before = {name: sha(media_of(review, name)) for name in names}
     sidecars_before = {name: sha(sidecar_of(review, name)) for name in names[:2]}
 
@@ -420,7 +403,6 @@ def test_the_undo_of_the_whole_run_returns_media_and_sidecars_byte_for_byte(
     assert {name: sha(sidecar_of(review, name)) for name in names[:2]} == sidecars_before
     assert not library_of(review, "tag.jpg").exists()
     assert not library_sidecar_of(review, "tag.jpg").exists()
-    assert not trashed(run_id, "r.jpg").exists()
     assert last_run(client)["status"] == "done"
 
 
@@ -461,7 +443,6 @@ def test_the_check_tells_what_digikam_has_what_it_lacks_and_which_tags_are_missi
     approved(review, "falta.jpg", [PRAIA])
     approved(review, "sem-tag.jpg", [SERRA])
     approved(review, "caixa.jpg", [])
-    rejected(review, "r.jpg")
     apply_now(client)
     with digikam_connection(review.inbox.digikam) as connection:
         add_image(connection, 1, 2, "ok.jpg", 4)

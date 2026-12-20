@@ -11,7 +11,7 @@ from backend.classification.grouping import group_signature
 from backend.classification.models import ClassificationGroup, GroupMember
 from backend.inventory.models import InventoryItem
 from backend.review.models import PhotoReview
-from backend.review.service import ReviewOutcome, group_key, review_outcome
+from backend.review.service import ApprovedPhoto, approved_photos, group_key
 from backend.state import StateDatabase, utc_now
 from helpers import ORIGIN, add_duplicate_mark, add_tag, digikam_connection
 from test_classification_batch import NATAL, Inbox, database_of
@@ -179,16 +179,35 @@ class Review:
     def ids(self, *item_ids: int) -> dict[str, Any]:
         return {"item_ids": list(item_ids)}
 
-    def tags(self, mode: str, target: dict[str, Any], tags: list[str]) -> dict[str, Any]:
-        return self.act("tags", target, mode=mode, tags=tags)
+    def edit(self, target: dict[str, Any], tags: list[str]) -> dict[str, Any]:
+        """Troca as tags das fotos pelas `tags`."""
+        return self.act("tags", target, mode="replace", tags=tags)
 
-    def groups(self, review_filter: str = "pending") -> list[dict[str, Any]]:
-        response = self.client.get(GROUPS, params={"filter": review_filter})
-        assert response.status_code == 200
-        return response.json()["groups"]
+    def approve(self, target: dict[str, Any], **extra: Any) -> dict[str, Any]:
+        """Aceita a sugestão das fotos do alvo."""
+        return self.act("decide", target, decision="accept", **extra)
 
-    def group(self, key: str, review_filter: str = "pending") -> dict[str, Any]:
-        return next(group for group in self.groups(review_filter) if group["key"] == key)
+    def decide_response(self, target: dict[str, Any], decision: str, **extra: Any) -> Any:
+        return self.post("/decide", {"target": target, "decision": decision, **extra})
+
+    def groups(self, situation: str | None = None) -> list[dict[str, Any]]:
+        """Os grupos de uma situação; sem ela, os de todas as situações na ordem do tempo."""
+        situations = (
+            [situation] if situation else ["similar", "model", "attention", "suggested", "decided"]
+        )
+        found: list[dict[str, Any]] = []
+        for name in situations:
+            response = self.client.get(GROUPS, params={"situation": name})
+            assert response.status_code == 200, response.text
+            found.extend(response.json()["groups"])
+        found.sort(key=lambda g: (g["starts_at"] is None, g["starts_at"] or "", g["id"]))
+        return found
+
+    def counts(self) -> dict[str, int]:
+        return self.client.get(GROUPS, params={"situation": "model"}).json()["counts"]
+
+    def group(self, key: str) -> dict[str, Any]:
+        return next(group for group in self.groups() if group["key"] == key)
 
     def photos(
         self, key: str, review_filter: str = "pending", offset: int = 0, limit: int = 60
@@ -203,9 +222,9 @@ class Review:
         page = self.photos(key, review_filter)
         return {Path(photo["relative_path"]).name: photo["state"] for photo in page["items"]}
 
-    def outcome(self) -> ReviewOutcome:
+    def approved(self) -> list[ApprovedPhoto]:
         with self.database.session() as session:
-            return review_outcome(session)
+            return approved_photos(session)
 
 
 @pytest.fixture
@@ -315,36 +334,86 @@ def test_a_group_shows_what_the_model_answered(review: Review) -> None:
 
 
 def test_a_group_counts_its_photos_by_state(review: Review) -> None:
-    items = [review.photo(f"f{index}.jpg", status=None) for index in range(4)]
+    items = [review.photo(f"f{index}.jpg", status=None) for index in range(3)]
     key = review.answer_group(items, tag=PRAIA)
-    review.tags("add", review.ids(items[1]), [SERRA])
-    review.act("approve", review.ids(items[2]))
-    review.act("reject", review.ids(items[3]))
+    review.edit(review.ids(items[1]), [PRAIA, SERRA])
+    review.approve(review.ids(items[2]))
 
     group = review.group(key)
-    approved = review.group(key, "approved")
-    rejected = review.group(key, "rejected")
 
-    assert (group["to_review"], group["edited"], group["approved"], group["rejected"]) == (
-        1,
-        1,
-        1,
-        1,
-    )
-    assert group["total"] == 4
-    assert (approved["key"], rejected["key"]) == (key, key)
+    assert (group["to_review"], group["edited"], group["approved"]) == (1, 1, 1)
+    assert group["total"] == 3
 
 
-def test_the_filter_picks_the_groups_that_have_photos_in_that_state(review: Review) -> None:
-    approved = review.photo("a.jpg", tags=[PRAIA])
-    pending = review.photo("b.jpg", tags=[SERRA])
-    rejected = review.photo("c.jpg", tags=[NATAL])
-    review.act("approve", review.ids(approved))
-    review.act("reject", review.ids(rejected))
+def test_a_group_shows_up_in_one_situation_only(review: Review) -> None:
+    similar = review.photo("a.jpg", taken_at=DAY_ONE)
+    review.answer_group([similar], level=0)
+    model = review.photo("b.jpg", taken_at=DAY_ONE + timedelta(days=1))
+    review.answer_group([model], level=1)
+    # A atenção vence o nível: o grupo das fotos parecidas com atenção fica só em "attention".
+    flagged = review.photo("c.jpg", taken_at=DAY_ONE + timedelta(days=2))
+    review.answer_group([flagged], level=0, attention="Pouca confiança")
+    failed = review.photo("d.jpg", status="failure", tags=[], reason="falhou")
+    decided = review.photo("e.jpg", taken_at=DAY_ONE + timedelta(days=3))
+    review.approve(review.ids(decided))
 
-    assert [group["key"] for group in review.groups("pending")] == [review.key(pending)]
-    assert [group["key"] for group in review.groups("approved")] == [review.key(approved)]
-    assert [group["key"] for group in review.groups("rejected")] == [review.key(rejected)]
+    by_situation = {
+        name: {group["key"] for group in review.groups(name)}
+        for name in ("similar", "model", "attention", "suggested", "decided")
+    }
+
+    assert by_situation == {
+        "similar": {review.key(similar)},
+        "model": {review.key(model)},
+        "attention": {review.key(flagged), review.key(failed)},
+        "suggested": set(),
+        "decided": {review.key(decided)},
+    }
+    assert review.counts() == {
+        "similar": 1,
+        "model": 1,
+        "attention": 2,
+        "suggested": 0,
+        "decided": 1,
+    }
+
+
+def test_a_group_with_an_ideal_tag_the_library_lacks_is_in_suggested(review: Review) -> None:
+    first = review.photo("a.jpg")
+    second = review.photo("b.jpg")
+    known = review.photo("c.jpg")
+    review.answer_group([first], level=1, ideal_tag="Evento/Nova")
+    review.answer_group([second], level=1, ideal_tag="Evento/Nova")
+    review.answer_group([known], level=1, ideal_tag=PRAIA)
+
+    assert {g["key"] for g in review.groups("suggested")} == {review.key(first), review.key(second)}
+    assert [g["key"] for g in review.groups("model")] == [review.key(known)]
+    assert review.counts()["suggested"] == 2
+
+
+def test_a_decided_group_leaves_the_suggested_situation(review: Review) -> None:
+    first = review.photo("a.jpg")
+    second = review.photo("b.jpg")
+    review.answer_group([first], level=1, ideal_tag="Evento/Nova")
+    review.answer_group([second], level=1, ideal_tag="Evento/Nova")
+    review.approve(review.ids(first))
+
+    assert [g["key"] for g in review.groups("suggested")] == [review.key(second)]
+    assert [g["key"] for g in review.groups("decided")] == [review.key(first)]
+
+
+def test_a_group_carries_the_first_media_as_covers(review: Review) -> None:
+    items = [review.photo(f"foto{index}.jpg", status=None) for index in range(6)]
+    key = review.answer_group(items)
+
+    covers = review.group(key)["covers"]
+
+    assert [cover["item_id"] for cover in covers] == items[:4]
+    assert {cover["kind"] for cover in covers} == {"photo"}
+
+
+def test_an_unknown_situation_is_a_422(review: Review) -> None:
+    assert review.client.get(GROUPS, params={"situation": "pending"}).status_code == 422
 
 
 @pytest.mark.parametrize("key", ["lixo", "tag:Evento/Natal", "group:", "group:x"])
@@ -406,62 +475,59 @@ def test_only_the_photos_that_deviate_carry_a_content_tag(review: Review) -> Non
 def test_approving_keeps_the_suggested_tags(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA, SERRA])
 
-    result = review.act("approve", review.ids(item))
+    result = review.approve(review.ids(item))
 
     assert result == {"changed": 1, "skipped": 0}
-    outcome = review.outcome()
-    assert [(a.item_id, a.tags) for a in outcome.approved] == [(item, (PRAIA, SERRA))]
+    assert [(a.item_id, a.tags) for a in review.approved()] == [(item, (PRAIA, SERRA))]
 
 
 def test_a_photo_with_none_of_these_or_a_failure_is_approved_without_tags(review: Review) -> None:
     none = review.photo("a.jpg", status="none_of_these", tags=[])
     failed = review.photo("b.jpg", status="failure", tags=[], reason="falhou")
 
-    review.act("approve", review.ids(none, failed))
+    review.approve(review.ids(none, failed))
 
-    outcome = review.outcome()
-    assert sorted((a.item_id, a.tags) for a in outcome.approved) == [(none, ()), (failed, ())]
+    assert sorted((a.item_id, a.tags) for a in review.approved()) == [(none, ()), (failed, ())]
 
 
 def test_a_failure_can_get_tags_by_editing_before_approving(review: Review) -> None:
     failed = review.photo("b.jpg", status="failure", tags=[], reason="falhou")
     key = review.key(failed)
 
-    review.tags("add", review.ids(failed), [PRAIA])
+    review.edit(review.ids(failed), [PRAIA])
     assert review.states(key) == {"b.jpg": "edited"}
-    review.act("approve", review.ids(failed))
+    review.approve(review.ids(failed))
 
-    assert [a.tags for a in review.outcome().approved] == [(PRAIA,)]
+    assert [a.tags for a in review.approved()] == [(PRAIA,)]
 
 
-def test_replace_add_and_remove_tags(review: Review) -> None:
+def test_the_tags_of_the_photos_are_replaced(review: Review) -> None:
     item = review.photo("a.jpg", status=None)
     other = review.photo("b.jpg", status=None)
     key = review.answer_group([item, other], tag=PRAIA, content_tags={other: SERRA})
-    both = review.ids(item, other)
 
-    def current() -> dict[int, list[str]]:
-        return {p["item_id"]: p["tags"] for p in review.photos(key)["items"]}
+    review.edit(review.ids(item), [SERRA, NATAL, SERRA])
 
-    review.tags("add", both, [NATAL])
-    after_add = current()
-    review.tags("remove", both, [PRAIA])
-    after_remove = current()
-    review.tags("replace", review.ids(item), [SERRA, NATAL])
-    after_replace = current()
+    tags = {p["item_id"]: p["tags"] for p in review.photos(key)["items"]}
+    assert tags == {item: [SERRA, NATAL], other: [PRAIA, SERRA]}
+    assert review.states(key) == {"a.jpg": "edited", "b.jpg": "to_review"}
 
-    assert after_add == {item: [PRAIA, NATAL], other: [PRAIA, SERRA, NATAL]}
-    assert after_remove == {item: [NATAL], other: [SERRA, NATAL]}
-    assert after_replace == {item: [SERRA, NATAL], other: [SERRA, NATAL]}
-    assert set(review.states(key).values()) == {"edited"}
+
+@pytest.mark.parametrize("mode", ["add", "remove"])
+def test_the_modes_that_left_the_tags_route_are_a_422(review: Review, mode: str) -> None:
+    item = review.photo("a.jpg")
+
+    response = review.post("/tags", {"target": review.ids(item), "mode": mode, "tags": [SERRA]})
+
+    assert response.status_code == 422
 
 
 def test_a_change_that_leaves_the_tags_alone_does_not_touch_the_photo(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
     key = review.key(item)
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
-    result = review.tags("add", review.ids(item), [PRAIA])
+    result = review.edit(review.ids(item), [PRAIA])
 
     assert result["changed"] == 0
     assert review.states(key, "approved") == {"a.jpg": "approved"}
@@ -469,43 +535,33 @@ def test_a_change_that_leaves_the_tags_alone_does_not_touch_the_photo(review: Re
 
 def test_editing_an_approved_photo_sends_it_back_to_edited(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
-    review.tags("add", review.ids(item), [SERRA])
+    review.edit(review.ids(item), [PRAIA, SERRA])
 
     assert review.states(review.key(item)) == {"a.jpg": "edited"}
-    assert review.outcome().approved == []
+    assert review.approved() == []
 
 
 def test_replace_can_empty_the_list(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
 
-    review.tags("replace", review.ids(item), [])
-    review.act("approve", review.ids(item))
+    review.edit(review.ids(item), [])
+    review.approve(review.ids(item))
 
-    assert [a.tags for a in review.outcome().approved] == [()]
+    assert [a.tags for a in review.approved()] == [()]
 
 
 def test_a_tag_outside_the_digikam_tree_is_a_400(review: Review) -> None:
     item = review.photo("a.jpg")
 
     response = review.post(
-        "/tags", {"target": review.ids(item), "mode": "add", "tags": ["Lugar/Marte"]}
+        "/tags", {"target": review.ids(item), "mode": "replace", "tags": ["Lugar/Marte"]}
     )
 
     assert response.status_code == 400
     assert "Lugar/Marte" in response.json()["detail"]
     assert review.states(review.key(item)) == {"a.jpg": "to_review"}
-
-
-def test_removing_a_tag_outside_the_digikam_tree_works(review: Review) -> None:
-    # A tag que a foto já leva vale mesmo sem estar na árvore (a tag nova ainda não criada).
-    item = review.photo("a.jpg", tags=["Evento/Nova"])
-
-    result = review.tags("remove", review.ids(item), ["Evento/Nova"])
-
-    assert result["changed"] == 1
-    assert review.photos(review.key(item))["items"][0]["tags"] == []
 
 
 def drafts(result: dict[str, Any]) -> dict[int, tuple[list[str], str]]:
@@ -517,10 +573,10 @@ def test_a_tag_action_returns_the_draft_of_each_photo_it_changed(review: Review)
     edited = review.photo("b.jpg", tags=[PRAIA])
     approved = review.photo("c.jpg", tags=[PRAIA])
     untouched = review.photo("d.jpg", tags=[SERRA])
-    review.tags("add", review.ids(edited), [NATAL])
-    review.act("approve", review.ids(approved))
+    review.edit(review.ids(edited), [PRAIA, NATAL])
+    review.approve(review.ids(approved))
 
-    result = review.tags("replace", review.ids(plain, edited, approved, untouched), [SERRA])
+    result = review.edit(review.ids(plain, edited, approved, untouched), [SERRA])
 
     assert drafts(result) == {
         plain: ([PRAIA], "to_review"),
@@ -533,8 +589,8 @@ def test_a_tag_action_returns_the_draft_of_each_photo_it_changed(review: Review)
 def test_restore_puts_each_photo_back_to_its_draft_and_state(review: Review) -> None:
     plain = review.photo("a.jpg", tags=[PRAIA])
     edited = review.photo("b.jpg", tags=[PRAIA])
-    review.tags("add", review.ids(edited), [NATAL])
-    changed = review.tags("replace", review.ids(plain, edited), [SERRA])
+    review.edit(review.ids(edited), [PRAIA, NATAL])
+    changed = review.edit(review.ids(plain, edited), [SERRA])
 
     result = restore(review, changed)
 
@@ -554,26 +610,19 @@ def test_restore_puts_each_photo_back_to_its_draft_and_state(review: Review) -> 
 def test_restore_leaves_a_photo_decided_in_the_meantime_alone(review: Review) -> None:
     kept = review.photo("a.jpg", tags=[PRAIA])
     approved = review.photo("b.jpg", tags=[PRAIA])
-    rejected = review.photo("c.jpg", tags=[PRAIA])
-    changed = review.tags("replace", review.ids(kept, approved, rejected), [SERRA])
-    review.act("approve", review.ids(approved))
-    review.act("reject", review.ids(rejected))
+    changed = review.edit(review.ids(kept, approved), [SERRA])
+    review.approve(review.ids(approved))
 
     result = restore(review, changed)
 
-    assert result == {"changed": 1, "skipped": 2}
+    assert result == {"changed": 1, "skipped": 1}
     tags = {
         photo["item_id"]: (photo["tags"], photo["state"])
-        for state in ("pending", "approved", "rejected")
-        for photo in [
-            *review.photos(review.key(kept), state)["items"],
-            *review.photos(review.key(approved), state)["items"],
-            *review.photos(review.key(rejected), state)["items"],
-        ]
+        for key in (review.key(kept), review.key(approved))
+        for photo in review.photos(key, "all")["items"]
     }
     assert tags[kept] == ([PRAIA], "to_review")
     assert tags[approved] == ([SERRA], "approved")
-    assert tags[rejected] == ([SERRA], "rejected")
 
 
 def restore(review: Review, changed: dict[str, Any]) -> dict[str, Any]:
@@ -582,56 +631,34 @@ def restore(review: Review, changed: dict[str, Any]) -> dict[str, Any]:
     return response.json()
 
 
-def present(review: Review, target: dict[str, Any]) -> list[tuple[str, int]]:
-    result = review.post("/tags/present", {"target": target})
-    assert result.status_code == 200, result.text
-    return [(tag["path"], tag["count"]) for tag in result.json()]
-
-
-def test_present_tags_count_the_photos_that_carry_each_one(review: Review) -> None:
-    first = review.photo("a.jpg", tags=[PRAIA])
-    second = review.photo("b.jpg", tags=[PRAIA, SERRA])
-    bare = review.photo("c.jpg", tags=[])
-    review.tags("add", review.ids(bare), [NATAL])
-
-    assert present(review, review.ids(first, second, bare)) == [(NATAL, 1), (PRAIA, 2), (SERRA, 1)]
-    assert present(review, review.ids(first)) == [(PRAIA, 1)]
-
-
-def test_present_tags_of_the_whole_group_reach_the_pages_not_loaded(review: Review) -> None:
-    items = [review.photo(f"f{index:02d}.jpg", status=None) for index in range(70)]
-    key = review.answer_group(items, tag=PRAIA)
-    review.tags("add", review.ids(*items[65:]), [SERRA])
-
-    assert review.photos(key, limit=10)["total"] == 70
-    assert present(review, {"group": key}) == [(PRAIA, 70), (SERRA, 5)]
-
-
-def test_present_tags_ignore_the_rejected_photos(review: Review) -> None:
-    kept = review.photo("a.jpg", tags=[PRAIA])
-    rejected = review.photo("b.jpg", tags=[SERRA])
-    review.act("reject", review.ids(rejected))
-
-    assert present(review, review.ids(kept, rejected)) == [(PRAIA, 1)]
-
-
-def test_reject_and_revert(review: Review) -> None:
+def test_revert(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
     key = review.key(item)
-
-    review.act("reject", review.ids(item))
-    assert review.states(key, "rejected") == {"a.jpg": "rejected"}
-    assert review.outcome().rejected == [item]
+    review.approve(review.ids(item))
+    assert review.states(key, "approved") == {"a.jpg": "approved"}
 
     result = review.act("revert", review.ids(item))
+
     assert result["changed"] == 1
     assert review.states(key) == {"a.jpg": "to_review"}
-    assert review.outcome().rejected == []
+    assert review.approved() == []
+
+
+def test_a_whole_group_can_be_reverted_after_the_group_was_decided(review: Review) -> None:
+    items = [review.photo(f"f{index}.jpg", status=None) for index in range(3)]
+    key = review.answer_group(items, tag=PRAIA)
+    review.approve({"group": key})
+    assert review.group(key)["to_review"] == 0
+
+    result = review.act("revert", {"group": key, "filter": "all"})
+
+    assert result["changed"] == 3
+    assert review.group(key)["to_review"] == 3
 
 
 def test_revert_drops_the_edited_tags(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.tags("replace", review.ids(item), [SERRA])
+    review.edit(review.ids(item), [SERRA])
 
     review.act("revert", review.ids(item))
 
@@ -641,55 +668,87 @@ def test_revert_drops_the_edited_tags(review: Review) -> None:
         assert session.scalars(select(PhotoReview)).all() == []
 
 
-def test_a_rejected_photo_ignores_approval_and_tag_changes(review: Review) -> None:
-    item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("reject", review.ids(item))
-
-    approved = review.act("approve", review.ids(item))
-    changed = review.tags("add", review.ids(item), [SERRA])
-
-    assert approved == {"changed": 0, "skipped": 1}
-    assert changed == {"changed": 0, "skipped": 1, "previous": []}
-    assert review.states(review.key(item), "rejected") == {"a.jpg": "rejected"}
-
-
-def test_approving_the_group_uses_the_edited_tags_and_leaves_rejected_alone(
-    review: Review,
-) -> None:
+def test_approving_the_group_uses_the_edited_tags(review: Review) -> None:
     plain = review.photo("a.jpg", status=None)
     edited = review.photo("b.jpg", status=None)
-    rejected = review.photo("c.jpg", status=None)
-    key = review.answer_group([plain, edited, rejected], tag=PRAIA)
-    review.tags("replace", review.ids(edited), [SERRA])
-    review.act("reject", review.ids(rejected))
+    key = review.answer_group([plain, edited], tag=PRAIA)
+    review.edit(review.ids(edited), [SERRA])
 
-    result = review.act("approve", {"group": key})
+    result = review.approve({"group": key})
 
     assert result == {"changed": 2, "skipped": 0}
-    outcome = review.outcome()
-    assert sorted((a.item_id, a.tags) for a in outcome.approved) == [
+    assert sorted((a.item_id, a.tags) for a in review.approved()) == [
         (plain, (PRAIA,)),
         (edited, (SERRA,)),
     ]
-    assert outcome.rejected == [rejected]
 
 
 def test_a_whole_group_selection_reaches_the_photos_of_other_pages(review: Review) -> None:
     items = [review.photo(f"f{index:02d}.jpg", status=None) for index in range(70)]
     key = review.answer_group(items, tag=PRAIA)
 
-    result = review.tags("add", {"group": key}, [SERRA])
+    result = review.edit({"group": key}, [SERRA])
 
     assert result["changed"] == 70
     assert review.photos(key, limit=1)["total"] == 70
 
 
 def test_the_action_needs_exactly_one_scope(review: Review) -> None:
-    both = review.post("/approve", {"target": {"group": "group:1", "item_ids": [1]}})
-    neither = review.post("/approve", {"target": {}})
+    both = review.decide_response({"group": "group:1", "item_ids": [1]}, "accept")
+    neither = review.decide_response({}, "accept")
 
     assert both.status_code == 422
     assert neither.status_code == 422
+
+
+# --- as decisões do grupo ----------------------------------------------------------------------
+
+
+def test_an_already_approved_photo_is_left_as_it_is(review: Review) -> None:
+    first = review.photo("a.jpg", tags=[PRAIA])
+    key = review.key(first)
+    review.approve(review.ids(first))
+
+    result = review.act("decide", review.ids(first), decision="no_tag")
+
+    assert result == {"changed": 0, "skipped": 1}
+    assert [a.tags for a in review.approved()] == [(PRAIA,)]
+    assert review.states(key, "approved") == {"a.jpg": "approved"}
+
+
+def test_no_tag_approves_the_media_without_tags(review: Review) -> None:
+    plain = review.photo("a.jpg", status=None)
+    edited = review.photo("b.jpg", status=None)
+    key = review.answer_group([plain, edited], tag=PRAIA)
+    review.edit(review.ids(edited), [SERRA])
+
+    result = review.act("decide", {"group": key}, decision="no_tag")
+
+    assert result == {"changed": 2, "skipped": 0}
+    assert sorted((a.item_id, a.tags) for a in review.approved()) == [(plain, ()), (edited, ())]
+
+
+def test_an_alternative_swaps_the_group_tag_and_approves_in_one_step(review: Review) -> None:
+    item = review.photo("a.jpg", status=None)
+    key = review.answer_group([item], tag=PRAIA, alternatives=[SERRA, NATAL])
+
+    result = review.act("decide", {"group": key}, decision="alternative", tag=SERRA)
+
+    assert result == {"changed": 1, "skipped": 0}
+    assert [(a.item_id, a.tags) for a in review.approved()] == [(item, (SERRA,))]
+
+
+def test_an_alternative_outside_the_groups_alternatives_is_a_400(review: Review) -> None:
+    item = review.photo("a.jpg", status=None)
+    key = review.answer_group([item], tag=PRAIA, alternatives=[SERRA])
+
+    outside = review.decide_response({"group": key}, "alternative", tag=NATAL)
+    missing = review.decide_response({"group": key}, "alternative")
+
+    assert outside.status_code == 400
+    assert missing.status_code == 400
+    assert review.approved() == []
+    assert review.states(key) == {"a.jpg": "to_review"}
 
 
 # --- a tag nova do grupo -----------------------------------------------------------------------
@@ -705,10 +764,10 @@ def new_group(review: Review, count: int = 2, **extra: Any) -> tuple[str, list[i
 def test_approving_a_new_tag_group_writes_the_branch_and_the_name(review: Review) -> None:
     key, items = new_group(review)
 
-    result = review.act("approve", {"group": key}, new_tag_name="Formatura")
+    result = review.approve({"group": key}, new_tag_name="Formatura")
 
     assert result == {"changed": 2, "skipped": 0}
-    assert [(a.item_id, a.tags) for a in review.outcome().approved] == [
+    assert [(a.item_id, a.tags) for a in review.approved()] == [
         (items[0], ("Evento/Formatura",)),
         (items[1], ("Evento/Formatura",)),
     ]
@@ -725,9 +784,9 @@ def test_a_new_tag_group_adds_the_new_tag_after_the_content_tag(review: Review) 
         content_tags={outlier: PRAIA},
     )
 
-    review.act("approve", {"group": key}, new_tag_name="  Páscoa ")
+    review.approve({"group": key}, new_tag_name="  Páscoa ")
 
-    assert {a.item_id: a.tags for a in review.outcome().approved} == {
+    assert {a.item_id: a.tags for a in review.approved()} == {
         plain: ("Evento/Páscoa",),
         outlier: (PRAIA, "Evento/Páscoa"),
     }
@@ -737,44 +796,44 @@ def test_a_new_tag_group_adds_the_new_tag_after_the_content_tag(review: Review) 
 def test_a_new_tag_group_needs_a_valid_name(review: Review, name: str | None) -> None:
     key, _ = new_group(review)
 
-    response = review.post("/approve", {"target": {"group": key}, "new_tag_name": name})
+    response = review.post(
+        "/decide", {"decision": "accept", "target": {"group": key}, "new_tag_name": name}
+    )
 
     assert response.status_code == 400
-    assert review.outcome().approved == []
+    assert review.approved() == []
     assert review.states(key) == {"n0.jpg": "to_review", "n1.jpg": "to_review"}
 
 
 def test_a_name_of_60_characters_is_valid(review: Review) -> None:
     key, _ = new_group(review, count=1)
 
-    response = review.post("/approve", {"target": {"group": key}, "new_tag_name": "x" * 60})
+    response = review.post(
+        "/decide", {"decision": "accept", "target": {"group": key}, "new_tag_name": "x" * 60}
+    )
 
     assert response.status_code == 200
-    assert [a.tags for a in review.outcome().approved] == [(f"Evento/{'x' * 60}",)]
+    assert [a.tags for a in review.approved()] == [(f"Evento/{'x' * 60}",)]
 
 
 def test_approving_selected_photos_of_a_new_tag_group_needs_the_name_too(review: Review) -> None:
     _, items = new_group(review)
 
-    refused = review.post("/approve", {"target": {"item_ids": [items[0]]}})
-    accepted = review.post(
-        "/approve", {"target": {"item_ids": [items[0]]}, "new_tag_name": "Formatura"}
-    )
+    refused = review.post("/decide", {"decision": "accept", "target": {"item_ids": [items[0]]}})
+    accepted = review.decide_response(review.ids(items[0]), "accept", new_tag_name="Formatura")
 
     assert refused.status_code == 400
     assert accepted.status_code == 200
-    assert [(a.item_id, a.tags) for a in review.outcome().approved] == [
-        (items[0], ("Evento/Formatura",))
-    ]
+    assert [(a.item_id, a.tags) for a in review.approved()] == [(items[0], ("Evento/Formatura",))]
 
 
 def test_an_edited_photo_of_a_new_tag_group_keeps_its_own_tags(review: Review) -> None:
     key, items = new_group(review)
-    review.tags("replace", review.ids(items[0]), [PRAIA])
+    review.edit(review.ids(items[0]), [PRAIA])
 
-    review.act("approve", {"group": key}, new_tag_name="Formatura")
+    review.approve({"group": key}, new_tag_name="Formatura")
 
-    assert {a.item_id: a.tags for a in review.outcome().approved} == {
+    assert {a.item_id: a.tags for a in review.approved()} == {
         items[0]: (PRAIA,),
         items[1]: ("Evento/Formatura",),
     }
@@ -782,9 +841,9 @@ def test_an_edited_photo_of_a_new_tag_group_keeps_its_own_tags(review: Review) -
 
 def test_the_name_is_not_needed_when_no_photo_takes_the_new_tag(review: Review) -> None:
     key, items = new_group(review, count=1)
-    review.tags("replace", review.ids(items[0]), [PRAIA])
+    review.edit(review.ids(items[0]), [PRAIA])
 
-    response = review.post("/approve", {"target": {"group": key}})
+    response = review.post("/decide", {"decision": "accept", "target": {"group": key}})
 
     assert response.status_code == 200
 
@@ -792,9 +851,9 @@ def test_the_name_is_not_needed_when_no_photo_takes_the_new_tag(review: Review) 
 def test_a_name_sent_for_a_tag_group_is_ignored(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
 
-    review.act("approve", review.ids(item), new_tag_name="Formatura")
+    review.approve(review.ids(item), new_tag_name="Formatura")
 
-    assert [a.tags for a in review.outcome().approved] == [(PRAIA,)]
+    assert [a.tags for a in review.approved()] == [(PRAIA,)]
 
 
 # --- a revisão vence quando a resposta muda ----------------------------------------------------
@@ -809,12 +868,12 @@ def test_a_new_answer_sends_the_photo_back_to_review(
     review: Review, status: str, tags: list[str]
 ) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.tags("replace", review.ids(item), [NATAL])
-    review.act("approve", review.ids(item))
+    review.edit(review.ids(item), [NATAL])
+    review.approve(review.ids(item))
 
     key = review.answer(item, status, tags, reason="falhou" if status == "failure" else None)
 
-    assert review.outcome().approved == []
+    assert review.approved() == []
     photo = review.photos(key)["items"][0]
     assert photo["state"] == "to_review"
     assert photo["tags"] == tags
@@ -822,52 +881,52 @@ def test_a_new_answer_sends_the_photo_back_to_review(
 
 def test_a_group_that_turns_into_a_new_tag_goes_back_to_review(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     key = review.answer_group([item], outcome="new", tag=None, new_tag=("Evento", "Páscoa"))
 
-    assert review.outcome().approved == []
+    assert review.approved() == []
     assert review.states(key) == {"a.jpg": "to_review"}
 
 
 def test_a_new_content_tag_sends_the_photo_back_to_review(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     review.answer_group([item], tag=PRAIA, content_tags={item: SERRA})
 
-    assert review.outcome().approved == []
+    assert review.approved() == []
 
 
 def test_the_same_answer_again_keeps_the_review(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     review.answer(item, "suggestion", [PRAIA])
 
-    assert [a.item_id for a in review.outcome().approved] == [item]
+    assert [a.item_id for a in review.approved()] == [item]
 
 
 def test_new_content_sends_the_photo_back_to_review(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     with review.database.session() as session:
         item_row = session.get(InventoryItem, item)
         assert item_row is not None
         item_row.content_hash = "conteudo-novo"
         session.commit()
 
-    assert review.outcome().approved == []
+    assert review.approved() == []
     key = review.answer(item, "suggestion", [PRAIA])
     assert review.states(key) == {"a.jpg": "to_review"}
 
 
 def test_a_stale_row_is_replaced_when_the_photo_is_reviewed_again(review: Review) -> None:
     item = review.photo("a.jpg", tags=[PRAIA])
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     review.answer(item, "suggestion", [SERRA])
 
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
 
     with review.database.session() as session:
         rows = session.scalars(select(PhotoReview)).all()
@@ -877,9 +936,8 @@ def test_a_stale_row_is_replaced_when_the_photo_is_reviewed_again(review: Review
 def test_the_summary_counts_each_state(review: Review) -> None:
     ids = [review.photo(f"f{index}.jpg", tags=[PRAIA]) for index in range(4)]
     review.photo("sem-resposta.jpg", status=None)
-    review.tags("add", review.ids(ids[1]), [SERRA])
-    review.act("approve", review.ids(ids[2]))
-    review.act("reject", review.ids(ids[3]))
+    review.edit(review.ids(ids[1]), [PRAIA, SERRA])
+    review.approve(review.ids(ids[2]))
 
     summary = review.client.get(SUMMARY).json()
 
@@ -887,11 +945,9 @@ def test_the_summary_counts_each_state(review: Review) -> None:
         "eligible": 5,
         "waiting": 1,
         "answered": 4,
-        "to_review": 1,
+        "to_review": 2,
         "edited": 1,
         "approved": 1,
-        "rejected": 1,
-        "attention_groups": 0,
     }
 
 
@@ -959,10 +1015,10 @@ def test_approving_a_complement_group_with_a_name_swaps_the_type_for_the_child_t
 ) -> None:
     key, items = complement_group(review)
 
-    result = review.act("approve", {"group": key}, new_tag_name=" Ana ")
+    result = review.approve({"group": key}, new_tag_name=" Ana ")
 
     assert result == {"changed": 2, "skipped": 0}
-    assert [(a.item_id, a.tags) for a in review.outcome().approved] == [
+    assert [(a.item_id, a.tags) for a in review.approved()] == [
         (items[0], ("Evento/Natal/Ana",)),
         (items[1], ("Evento/Natal/Ana",)),
     ]
@@ -971,15 +1027,17 @@ def test_approving_a_complement_group_with_a_name_swaps_the_type_for_the_child_t
 def test_approving_a_complement_group_without_a_name_keeps_the_type(review: Review) -> None:
     key, _ = complement_group(review)
 
-    review.act("approve", {"group": key})
+    review.approve({"group": key})
 
-    assert [a.tags for a in review.outcome().approved] == [(NATAL,), (NATAL,)]
+    assert [a.tags for a in review.approved()] == [(NATAL,), (NATAL,)]
 
 
 def test_a_complement_name_with_a_slash_is_a_400(review: Review) -> None:
     key, _ = complement_group(review)
 
-    response = review.post("/approve", {"target": {"group": key}, "new_tag_name": "a/b"})
+    response = review.post(
+        "/decide", {"decision": "accept", "target": {"group": key}, "new_tag_name": "a/b"}
+    )
 
     assert response.status_code == 400
 
@@ -998,53 +1056,39 @@ def test_picking_an_alternative_swaps_the_group_tag_and_keeps_the_other_tags(
         [first, second], tag=PRAIA, content_tags={second: NATAL}, alternatives=[SERRA]
     )
 
-    result = review.act("group-tag", {"group": key}, tag=SERRA)
+    result = review.act("decide", {"group": key}, decision="alternative", tag=SERRA)
 
     assert result["changed"] == 2
-    photos = {p["item_id"]: (p["tags"], p["state"]) for p in review.photos(key)["items"]}
-    assert photos == {first: ([SERRA], "edited"), second: ([SERRA, NATAL], "edited")}
+    assert {a.item_id: a.tags for a in review.approved()} == {
+        first: (SERRA,),
+        second: (SERRA, NATAL),
+    }
 
 
-def test_the_swap_can_be_undone_with_the_restore_of_the_tags(review: Review) -> None:
+def test_an_edited_photo_swaps_the_alternative_that_replaced_the_group_tag(
+    review: Review,
+) -> None:
     key, items = alternatives_group(review)
-    changed = review.act("group-tag", {"group": key}, tag=SERRA)
+    review.edit(review.ids(items[0]), [SERRA])
 
-    result = restore(review, changed)
+    review.act("decide", {"group": key}, decision="alternative", tag=NATAL)
 
-    assert result == {"changed": 2, "skipped": 0}
+    assert {a.item_id: a.tags for a in review.approved()} == {
+        items[0]: (NATAL,),
+        items[1]: (NATAL,),
+    }
+
+
+def test_an_alternative_decision_can_be_undone_by_reverting_the_group(review: Review) -> None:
+    key, items = alternatives_group(review)
+    review.act("decide", {"group": key}, decision="alternative", tag=SERRA)
+
+    review.act("revert", {"group": key, "filter": "all"})
+
     assert {p["item_id"]: (p["tags"], p["state"]) for p in review.photos(key)["items"]} == {
         items[0]: ([PRAIA], "to_review"),
         items[1]: ([PRAIA], "to_review"),
     }
-
-
-def test_after_a_swap_another_alternative_replaces_the_one_already_taken(review: Review) -> None:
-    key, items = alternatives_group(review)
-    review.act("group-tag", {"group": key}, tag=SERRA)
-
-    review.act("group-tag", {"group": key}, tag=NATAL)
-
-    assert {p["item_id"]: p["tags"] for p in review.photos(key)["items"]} == {
-        items[0]: [NATAL],
-        items[1]: [NATAL],
-    }
-
-
-def test_the_swap_leaves_a_rejected_photo_alone(review: Review) -> None:
-    _, items = alternatives_group(review)
-    review.act("reject", review.ids(items[1]))
-
-    result = review.act("group-tag", review.ids(*items), tag=SERRA)
-
-    assert (result["changed"], result["skipped"]) == (1, 1)
-
-
-def test_an_alternative_outside_the_digikam_tree_is_a_400(review: Review) -> None:
-    key, _ = alternatives_group(review)
-
-    response = review.post("/group-tag", {"target": {"group": key}, "tag": "Lugar/Nao/Existe"})
-
-    assert response.status_code == 400
 
 
 # --- as tags sugeridas -------------------------------------------------------------------------
@@ -1137,12 +1181,12 @@ def test_creating_the_suggested_tag_adds_it_to_every_group_and_approves(review: 
 
     assert response.status_code == 200, response.text
     assert response.json() == {"changed": 3, "skipped": 0}
-    assert {a.item_id: a.tags for a in review.outcome().approved} == {
+    assert {a.item_id: a.tags for a in review.approved()} == {
         first[0]: (PRAIA, MEMES),
         first[1]: (PRAIA, MEMES),
         second[0]: (SERRA, MEMES),
     }
-    assert review.group(first_key, "approved")["approved"] == 2
+    assert review.group(first_key)["approved"] == 2
     assert suggested(review) == {"shared": [], "single": []}
 
 
@@ -1153,7 +1197,7 @@ def test_renaming_the_suggested_tag_adds_the_new_path(review: Review) -> None:
     response = decide(review, "conteudo/memes", "rename", "  Conteúdo / Humor ")
 
     assert response.status_code == 200, response.text
-    assert {a.item_id: a.tags for a in review.outcome().approved}[items[0]] == (
+    assert {a.item_id: a.tags for a in review.approved()}[items[0]] == (
         PRAIA,
         "Conteúdo/Humor",
     )
@@ -1167,7 +1211,7 @@ def test_renaming_needs_a_valid_path(review: Review, name: str | None) -> None:
     response = decide(review, "conteudo/memes", "rename", name)
 
     assert response.status_code == 400
-    assert review.outcome().approved == []
+    assert review.approved() == []
 
 
 def test_renaming_to_a_tag_the_digikam_has_uses_its_path(review: Review) -> None:
@@ -1175,7 +1219,7 @@ def test_renaming_to_a_tag_the_digikam_has_uses_its_path(review: Review) -> None
 
     decide(review, "conteudo/memes", "rename", "lugar/SERRA")
 
-    assert {a.item_id: a.tags for a in review.outcome().approved}[items[0]] == (PRAIA, SERRA)
+    assert {a.item_id: a.tags for a in review.approved()}[items[0]] == (PRAIA, SERRA)
 
 
 def test_refusing_hides_the_suggestion_for_good_and_keeps_the_model_choice(review: Review) -> None:
@@ -1188,7 +1232,7 @@ def test_refusing_hides_the_suggestion_for_good_and_keeps_the_model_choice(revie
     ask_for(review, "CONTEÚDO/memes", 1)
     assert suggested(review) == {"shared": [], "single": []}
     assert review.group(key)["tag"] == PRAIA
-    assert review.outcome().approved == []
+    assert review.approved() == []
 
 
 def test_refusing_a_new_tag_group_leaves_it_without_a_tag(review: Review) -> None:
@@ -1203,8 +1247,8 @@ def test_refusing_a_new_tag_group_leaves_it_without_a_tag(review: Review) -> Non
     group = review.group(key)
     assert group["outcome"] == "none_of_these"
     assert group["new_tag"] is None
-    review.act("approve", {"group": key})
-    assert {a.tags for a in review.outcome().approved} == {()}
+    review.approve({"group": key})
+    assert {a.tags for a in review.approved()} == {()}
 
 
 def test_deciding_on_a_suggestion_that_is_gone_is_a_400(review: Review) -> None:

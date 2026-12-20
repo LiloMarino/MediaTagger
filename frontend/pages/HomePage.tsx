@@ -97,8 +97,8 @@ export function HomePage() {
             count={flow.ready === 0 ? null : flow.ready}
             description={
               flow.ready === 0
-                ? 'Falta revisar: nenhuma foto foi aprovada ou rejeitada ainda.'
-                : `${formatNumber(flow.approved)} aprovadas e ${formatNumber(flow.rejected)} rejeitadas, prontas para o acervo`
+                ? 'Falta revisar: nenhuma foto foi aprovada ainda.'
+                : `${formatNumber(flow.approved)} aprovadas, prontas para o acervo`
             }
             to="/apply"
           />

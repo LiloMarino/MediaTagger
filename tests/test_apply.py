@@ -99,7 +99,7 @@ def set_taken_at(review: Review, item: int, taken_at: datetime) -> None:
 def approved(review: Review, name: str, tags: list[str], taken_at: datetime = TAKEN_AT) -> int:
     item = review.photo(name, tags=tags)
     set_taken_at(review, item, taken_at)
-    review.act("approve", review.ids(item))
+    review.approve(review.ids(item))
     return item
 
 

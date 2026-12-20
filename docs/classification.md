@@ -105,17 +105,16 @@ O raciocínio (thinking) é uma opção do modelo carregado no servidor, não do
 
 ## Quantas tags cada mídia recebe
 
-Cada mídia recebe a tag do grupo e, se destoa dele, mais uma tag de conteúdo. Na Revisão, "Acrescentar tag" dá mais tags às mídias escolhidas.
+Cada mídia recebe a tag do grupo e, se destoa dele, mais uma tag de conteúdo.
 
 ## Na Revisão
 
 | Ação | Sobre o quê | O que faz |
 |---|---|---|
-| Aprovar o grupo | O grupo inteiro | Aprova as mídias a revisar e as editadas, com as tags de agora |
-| Trocar a tag do grupo por | O grupo inteiro | Troca a tag do grupo por uma das alternativas do modelo |
-| Aprovar | As mídias escolhidas | Aprova com as tags de agora |
-| Rejeitar | As mídias escolhidas | No Aplicar, a mídia vai para a Lixeira do app, de onde dá para restaurar |
-| Voltar para a revisar | As mídias escolhidas | Desfaz a aprovação, a rejeição ou a edição |
-| Trocar tags, Acrescentar tag, Tirar tag | As mídias escolhidas | Muda as tags só delas, com desfazer pelo aviso |
+| Aceitar | O grupo inteiro | Aprova as mídias a revisar e as editadas com a tag que o modelo sugeriu |
+| Alternativa | O grupo inteiro | Aprova o grupo com uma das alternativas do modelo no lugar da tag dele |
+| Sem tag | O grupo inteiro | Aprova o grupo sem tag, para o digiKam completar depois |
+| Voltar para a revisar | As mídias escolhidas | Desfaz a aprovação ou a edição |
+| Trocar tags | As mídias escolhidas | Troca as tags só delas, com desfazer pelo aviso |
 
 O que a Revisão aprova entra na hora no índice das fotos parecidas: o próximo grupo parecido já vê essa mídia entre as vizinhas.

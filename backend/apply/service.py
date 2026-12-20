@@ -1,6 +1,6 @@
 """A prévia e a execução de aplicar a revisão: gravar as tags aprovadas nos sidecars e levar cada
-mídia para a Biblioteca (aprovadas) ou para a lixeira (rejeitadas e cópias do que a Biblioteca
-já tem)."""
+mídia aprovada para a Biblioteca (ou, quando a Biblioteca já tem a mesma mídia, para a
+lixeira)."""
 
 import hashlib
 import json
@@ -19,10 +19,10 @@ from ..jobs import JobContext, Work
 from ..journal import SIDECAR_SUFFIX, Journal, JournalOperation, JournalRun, copy_atomically
 from ..mediafiles import relative_to_inbox
 from ..moves import Collision, collision_of, sha256_of
-from ..review.service import review_outcome
+from ..review.service import approved_photos
 from ..similarity.learning import follow_move, forget
 from ..state import StateDatabase
-from ..trash.service import send_to_trash, trash_destination
+from ..trash.service import send_to_trash
 from ..xmp import (
     Runner,
     SidecarContent,
@@ -99,8 +99,6 @@ class LibraryPreview(BaseModel):
     # As que chegam à pasta do ano: aprovadas sem colisão de nome.
     to_library: int
     years: list[YearCount]
-    # As fotos rejeitadas na revisão.
-    rejected: int
     collisions: list[NameCollision]
 
 
@@ -138,8 +136,8 @@ class PlannedMove:
     path: str
     # O caminho relativo à entrada, que a mídia mantém dentro da lixeira.
     relative: str
-    # A pasta do ano na Biblioteca; vazio nas rejeitadas, que vão para a lixeira.
-    destination: str | None
+    # A pasta do ano na Biblioteca.
+    destination: str
     # As tags finais: a mídia só sai da entrada com o sidecar que já as tem.
     tags: tuple[str, ...]
     # A colisão que existia na prévia.
@@ -156,7 +154,6 @@ class ApplyPlan:
 @dataclass(frozen=True)
 class MovePlan:
     approved: list[PlannedMove]
-    rejected: list[PlannedMove]
     # O ano de cada aprovada, na ordem de `approved`.
     years: list[int]
     # Aprovadas sem data de captura: não entram em `approved`.
@@ -183,20 +180,16 @@ def _fingerprint(
 
 
 def _plan_moves(
-    session: Session,
-    config: AppConfig,
-    approved_tags: dict[int, tuple[str, ...]],
-    rejected: list[int],
+    session: Session, config: AppConfig, approved_tags: dict[int, tuple[str, ...]]
 ) -> MovePlan:
-    """As mídias aprovadas (para a pasta do ano) e as rejeitadas (para a lixeira), com o destino
-    de cada aprovada e a colisão de nome que já existe nele."""
+    """As mídias aprovadas, com o destino na pasta do ano e a colisão de nome que já existe nele."""
     inbox = config.paths.inbox
     library = os.path.normpath(config.paths.library)
     rows = {
         item_id: (path, taken_at)
         for item_id, path, taken_at in session.execute(
             select(InventoryItem.id, InventoryItem.path, InventoryItem.taken_at).where(
-                InventoryItem.id.in_([*approved_tags, *rejected])
+                InventoryItem.id.in_(list(approved_tags))
             )
         )
     }
@@ -220,13 +213,7 @@ def _plan_moves(
             )
         )
         years.append(taken_at.year)
-    rejected_moves = [
-        PlannedMove(
-            item_id, rows[item_id][0], relative_to_inbox(rows[item_id][0], inbox), None, (), None
-        )
-        for item_id in rejected
-    ]
-    return MovePlan(approved_moves, rejected_moves, years, without_date)
+    return MovePlan(approved_moves, years, without_date)
 
 
 def _moves_for_real(move: PlannedMove) -> bool:
@@ -245,10 +232,10 @@ def build_plan(
         raise ApplyConfigError("Escolha a pasta de entrada na tela Entrada.")
     if not config.paths.library.strip():
         raise ApplyConfigError("Escolha a Biblioteca na tela Entrada.")
-    outcome = review_outcome(session)
+    approved = approved_photos(session)
     known = set(library_tags)
-    tagged = [photo for photo in outcome.approved if photo.tags]
-    without_tags = [photo.path for photo in outcome.approved if not photo.tags]
+    tagged = [photo for photo in approved if photo.tags]
+    without_tags = [photo.path for photo in approved if not photo.tags]
 
     sidecars = {photo.path: photo.path + SIDECAR_SUFFIX for photo in tagged}
     existing = [sidecar for sidecar in sidecars.values() if os.path.isfile(sidecar)]
@@ -282,7 +269,7 @@ def build_plan(
     ]
     new_tags = [entry.tag for entry in tags if entry.is_new]
     sidecar_preview = SidecarPreview(
-        approved=len(outcome.approved),
+        approved=len(approved),
         to_create=to_create,
         to_update=to_update,
         already_complete=already_complete,
@@ -291,12 +278,9 @@ def build_plan(
     )
 
     move_plan = _plan_moves(
-        session,
-        config,
-        {photo.item_id: tuple(photo.tags) for photo in outcome.approved},
-        outcome.rejected,
+        session, config, {photo.item_id: tuple(photo.tags) for photo in approved}
     )
-    moves = [*move_plan.approved, *move_plan.rejected]
+    moves = move_plan.approved
     year_counts: dict[int, int] = {}
     for move, year in zip(move_plan.approved, move_plan.years, strict=True):
         if move.collision is None:
@@ -309,18 +293,17 @@ def build_plan(
             same_content=move.collision == "same_content",
         )
         for move in moves
-        if move.collision is not None and move.destination is not None
+        if move.collision is not None
     ]
     library_folder = os.path.normpath(config.paths.library)
     library_preview = LibraryPreview(
         library_folder=library_folder,
-        approved=len(outcome.approved),
+        approved=len(approved),
         without_date=move_plan.without_date,
         to_library=sum(year_counts.values()),
         years=[
             YearCount(year=year, media_count=count) for year, count in sorted(year_counts.items())
         ],
-        rejected=len(outcome.rejected),
         collisions=collisions,
     )
     # A mesma foto com escrita e com movimentação conta uma vez.
@@ -391,8 +374,7 @@ def make_apply_work(
 
     def move_one(planned: PlannedMove, contents: dict[str, SidecarContent]) -> None:
         path = planned.path
-        trash = trash_destination(run_id, planned.relative)
-        destination = planned.destination if planned.destination is not None else trash
+        destination = planned.destination
         if not os.path.isfile(path):
             journal.record_skip(
                 run_id, "media", path, destination, "A mídia não está mais no lugar."
@@ -422,11 +404,10 @@ def make_apply_work(
                 "Fica na entrada: já existe um arquivo com esse nome e outro conteúdo.",
             )
             return
-        to_trash = destination == trash
-        if collision == "same_content" and destination != trash:
+        to_trash = collision == "same_content"
+        if to_trash:
             # A mesma mídia já está na Biblioteca: esta cópia sai do fluxo, para a lixeira.
             result = send_to_trash(journal, run_id, path, planned.relative)
-            to_trash = True
         else:
             result = journal.move_with_sidecar(run_id, path, destination)
         if result.status == "done":

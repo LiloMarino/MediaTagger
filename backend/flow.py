@@ -52,10 +52,9 @@ class FlowCounts(BaseModel):
     # Revisão: as fotos a revisar, com ou sem edição, e as fotos com resposta do modelo.
     to_review: int
     review_answered: int
-    # Aplicar: as fotos já decididas na revisão (aprovadas e rejeitadas).
+    # Aplicar: as fotos já aprovadas na revisão.
     ready: int
     approved: int
-    rejected: int
     # Lixeira do app: as mídias que estão nela.
     trash: int
 
@@ -100,8 +99,7 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
         failed=classified.failed,
         to_review=reviewed.to_review + reviewed.edited,
         review_answered=reviewed.answered,
-        ready=reviewed.approved + reviewed.rejected,
+        ready=reviewed.approved,
         approved=reviewed.approved,
-        rejected=reviewed.rejected,
         trash=trashed,
     )

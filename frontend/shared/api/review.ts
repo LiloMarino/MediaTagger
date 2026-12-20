@@ -6,16 +6,17 @@ import type { components } from './schema'
 export type ReviewSummary = components['schemas']['ReviewSummary']
 export type ReviewGroups = components['schemas']['ReviewGroups']
 export type ReviewGroup = ReviewGroups['groups'][number]
+export type ReviewSituation = ReviewGroup['situation']
+export type ReviewSituationCounts = ReviewGroups['counts']
 export type ReviewPhotoPage = components['schemas']['ReviewPhotoPage']
 export type ReviewPhoto = ReviewPhotoPage['items'][number]
 export type ReviewTarget = components['schemas']['ReviewTarget']
 export type ReviewFilter = ReviewTarget['filter']
 export type ReviewActionResult = components['schemas']['ReviewActionResult']
+export type ReviewDecision = components['schemas']['DecideRequest']['decision']
 export type ChangeTagsRequest = components['schemas']['ChangeTagsRequest']
-export type TagMode = ChangeTagsRequest['mode']
 export type ReviewTagsResult = components['schemas']['ReviewTagsResult']
 export type ReviewPhotoDraft = ReviewTagsResult['previous'][number]
-export type PresentTag = components['schemas']['PresentTag']
 export type SuggestedTags = components['schemas']['SuggestedTags']
 export type SuggestedTag = SuggestedTags['shared'][number]
 export type SuggestionDecision = components['schemas']['SuggestedTagDecisionRequest']['decision']
@@ -29,12 +30,11 @@ export function useReviewSummary() {
   })
 }
 
-// Com `attentionOnly`, só os grupos que a classificação marcou como "precisa de atenção".
-export function useReviewGroups(filter: ReviewFilter, attentionOnly: boolean) {
+// Os grupos de uma situação, com a contagem de grupos de cada situação.
+export function useReviewGroups(situation: ReviewSituation) {
   return useQuery({
-    queryKey: ['review', 'groups', filter, attentionOnly],
-    queryFn: () =>
-      apiFetch<ReviewGroups>(`/review/groups?filter=${filter}&attention_only=${attentionOnly}`),
+    queryKey: ['review', 'groups', situation],
+    queryFn: () => apiFetch<ReviewGroups>(`/review/groups?situation=${situation}`),
   })
 }
 
@@ -66,39 +66,46 @@ function useReviewMutation<Variables, Result>(
   })
 }
 
-export type ReviewAction = 'approve' | 'reject' | 'revert'
-
-export function useReviewAction() {
+// Decide por um alvo: aceita as tags de agora, troca a tag do grupo por uma alternativa ou aprova
+// sem tag.
+export function useDecideGroup() {
   return useReviewMutation(
     ({
-      action,
       target,
+      decision,
+      tag,
       newTagName,
     }: {
-      action: ReviewAction
       target: ReviewTarget
-      // O nome da filha da tag nova: a aprovação o exige quando há mídia a revisar num grupo novo.
+      decision: ReviewDecision
+      // A alternativa escolhida, em `alternative`.
+      tag?: string
+      // O nome da filha da tag nova ou o complemento do tipo, em `accept`.
       newTagName?: string
     }) =>
-      apiFetch<ReviewActionResult>(`/review/${action}`, {
+      apiFetch<ReviewActionResult>('/review/decide', {
         method: 'POST',
-        body: JSON.stringify({ target, new_tag_name: newTagName }),
+        body: JSON.stringify({ target, decision, tag, new_tag_name: newTagName }),
       }),
   )
 }
 
-export function useChangeReviewTags() {
-  return useReviewMutation((request: ChangeTagsRequest) =>
-    apiFetch<ReviewTagsResult>('/review/tags', { method: 'POST', body: JSON.stringify(request) }),
+// Devolve as mídias do alvo ao rascunho de antes de qualquer decisão.
+export function useRevertGroup() {
+  return useReviewMutation((target: ReviewTarget) =>
+    apiFetch<ReviewActionResult>('/review/revert', {
+      method: 'POST',
+      body: JSON.stringify({ target }),
+    }),
   )
 }
 
-// Troca a tag que o modelo deu ao grupo por uma das alternativas dele.
-export function useSwapGroupTag() {
-  return useReviewMutation(({ target, tag }: { target: ReviewTarget; tag: string }) =>
-    apiFetch<ReviewTagsResult>('/review/group-tag', {
+// Troca as tags das mídias do alvo pelas escolhidas.
+export function useChangeReviewTags() {
+  return useReviewMutation(({ target, tags }: Pick<ChangeTagsRequest, 'target' | 'tags'>) =>
+    apiFetch<ReviewTagsResult>('/review/tags', {
       method: 'POST',
-      body: JSON.stringify({ target, tag }),
+      body: JSON.stringify({ target, mode: 'replace', tags }),
     }),
   )
 }
@@ -111,21 +118,6 @@ export function useRestoreReviewTags() {
       body: JSON.stringify({ previous }),
     }),
   )
-}
-
-// As tags que as fotos escolhidas levam agora, com quantas fotos têm cada uma.
-export function usePresentReviewTags(target: ReviewTarget, enabled: boolean) {
-  return useQuery({
-    queryKey: ['review', 'present-tags', target],
-    queryFn: () =>
-      apiFetch<PresentTag[]>('/review/tags/present', {
-        method: 'POST',
-        body: JSON.stringify({ target }),
-      }),
-    enabled,
-    // A lista nasce da seleção de agora: cada abertura do diálogo lê de novo.
-    gcTime: 0,
-  })
 }
 
 // As tags ideais que o digiKam não tem: as pedidas por 2 ou mais grupos (`shared`) e por um só.

@@ -27,8 +27,9 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0006"
+HEAD_REVISION = "v1_0007"
 IDEAL_TAG_REVISION = "v1_0005"
+REJECTION_REVISION = "v1_0006"
 LEVEL_REVISION = "v1_0004"
 CLEANUP_REVISION = "v1_0003"
 RANGE_REVISION = "v1_0002"
@@ -108,6 +109,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        REJECTION_REVISION,
         IDEAL_TAG_REVISION,
         LEVEL_REVISION,
         CLEANUP_REVISION,
@@ -233,6 +235,35 @@ def test_the_added_tags_migration_adds_an_empty_column_to_the_answered_groups(
         )
         # O grupo respondido antes da migração segue com a resposta e sem tag acrescentada.
         assert [tuple(row) for row in rows] == [(1, "tag", None)]
+    engine.dispose()
+
+
+def test_the_rejections_migration_drops_the_rejected_decisions_and_keeps_the_others(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, REJECTION_REVISION)
+    with engine.begin() as connection:
+        for item_id in (1, 2, 3):
+            connection.exec_driver_sql(
+                "INSERT INTO inventory_item "
+                "(id, path, kind, size, mtime_ns, has_thumbnail, missing) "
+                f"VALUES ({item_id}, 'f{item_id}.jpg', 'photo', 1, 1, 0, 0)"
+            )
+        connection.exec_driver_sql(
+            "INSERT INTO photo_review (id, item_id, state, tags, content_hash, answer_status, "
+            "answer_tags) VALUES "
+            "(1, 1, 'rejected', '[]', 'h1', 'tag', '[]'), "
+            "(2, 2, 'edited', '[]', 'h2', 'tag', '[]'), "
+            "(3, 3, 'approved', '[]', 'h3', 'tag', '[]')"
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("SELECT item_id, state FROM photo_review ORDER BY id")
+        # A foto rejeitada volta a ser revisada; as outras decisões seguem como estavam.
+        assert [tuple(row) for row in rows] == [(2, "edited"), (3, "approved")]
     engine.dispose()
 
 

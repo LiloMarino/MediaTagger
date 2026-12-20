@@ -8,9 +8,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from ..state import Base
 
 # O estado gravado de uma foto. A foto sem linha (ou com linha vencida) está "a revisar".
-# `edited`: as tags foram trocadas e ainda falta aprovar; `approved`: as tags são as finais;
-# `rejected`: a foto sai do fluxo.
-PhotoReviewState = Literal["edited", "approved", "rejected"]
+# `edited`: as tags foram trocadas e ainda falta aprovar; `approved`: as tags são as finais.
+PhotoReviewState = Literal["edited", "approved"]
 
 
 class PhotoReview(Base):

@@ -7,7 +7,7 @@ App local para Windows, com backend em Python (FastAPI) e frontend em React numa
 Todo código que toca a mídia segue estas regras (D2, D3, D12):
 
 - A mídia original é só lida: o conteúdo e o nome ficam como chegaram.
-- Todo arquivo continua existindo até quem usa esvaziar a lixeira do app. O que sai do fluxo (duplicata tirada, mídia descartada ou rejeitada) vai para essa lixeira, e mover entre discos é copiar, conferir o hash e só então remover a origem.
+- Todo arquivo continua existindo até quem usa esvaziar a lixeira do app. O que sai do fluxo (duplicata tirada ou mídia descartada) vai para essa lixeira, e mover entre discos é copiar, conferir o hash e só então remover a origem.
 - Cada operação em arquivo entra no diário antes de acontecer, e desfazer uma execução inteira parte só do diário.
 - Ao mover, o sidecar chega ao destino antes da mídia: um scan do digiKam no meio da mudança encontra a mídia já com as tags.
 - A mídia nova recebe o sidecar enquanto ainda está fora da coleção, porque o digiKam importa as tags de um sidecar só no primeiro scan daquela mídia.

@@ -5,12 +5,11 @@ import { Checkbox } from '@/shared/components/ui/checkbox'
 
 const STATE_BADGE: Record<
   ReviewPhoto['state'],
-  { label: string; variant: 'outline' | 'warning' | 'success' | 'destructive' }
+  { label: string; variant: 'outline' | 'warning' | 'success' }
 > = {
   to_review: { label: 'A revisar', variant: 'outline' },
   edited: { label: 'Editada', variant: 'warning' },
   approved: { label: 'Aprovada', variant: 'success' },
-  rejected: { label: 'Rejeitada', variant: 'destructive' },
 }
 
 // O nome da tag sem o ramo: `Evento/Natal` vira `Natal`.

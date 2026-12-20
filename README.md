@@ -23,7 +23,7 @@ flowchart LR
     cls --> rev["Revisão<br/>você aprova na grade"]
     rev --> apl["Aplicar<br/>grava o sidecar XMP e move"]
     apl --> bib[("Biblioteca, uma pasta por ano")]
-    apl -->|rejeitadas e duplicatas| out["Lixeira do app, fora da coleção"]
+    apl -->|duplicatas| out["Lixeira do app, fora da coleção"]
     bib --> dk["digiKam importa as tags<br/>e cuida dos rostos e do acervo"]
     dk --> ver["Conferir"]
 ```
@@ -32,7 +32,7 @@ Tudo acontece nas telas do app:
 
 1. **Entrada** registra a mídia da pasta de entrada: data, hash, miniatura e duplicatas, inclusive as que já estão na Biblioteca.
 2. **Classificação** pergunta ao modelo, mídia por mídia, quais tags da árvore do digiKam se aplicam, sempre com a saída "nenhuma destas", e depois agrupa as fotos em eventos pelo horário. O lote roda em segundo plano, aceita um horário para parar e retoma de onde parou.
-3. **Revisão** mostra uma grade por evento e por tag, para aprovar em lote, trocar tag ou rejeitar.
+3. **Revisão** mostra uma grade por evento e por tag, para aceitar a sugestão do modelo, trocar pela alternativa ou deixar sem tag, uma decisão por grupo.
 4. **Aplicar** mostra a prévia do que vai mudar e, com a sua confirmação, grava o sidecar XMP de cada mídia aprovada, ainda na pasta de entrada, e depois move o sidecar e a mídia para a Biblioteca, na pasta do ano. Quando o digiKam acha a mídia, importa as tags do sidecar.
 5. **Conferir** olha no banco do digiKam se cada mídia chegou com as tags.
 
@@ -55,7 +55,7 @@ O digiKam precisa estar configurado para ler os sidecars no formato `nome.ext.xm
 ## Regras
 
 - A mídia original nunca é editada nem renomeada.
-- Nenhum arquivo é apagado até você esvaziar a lixeira do app: rejeitadas e duplicatas vão para ela, e dá para restaurar.
+- Nenhum arquivo é apagado até você esvaziar a lixeira do app: as duplicatas e as mídias descartadas vão para ela, e dá para restaurar.
 - Toda ação que muda arquivo mostra a prévia e só roda com a sua confirmação.
 - Toda mudança entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira.
 - O modelo só escolhe de uma lista fechada: a árvore de tags do digiKam, menos as pessoas, que ficam com o reconhecimento facial dele. Tag nova só nasce depois que você aprova.
