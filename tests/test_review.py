@@ -84,7 +84,7 @@ class Review:
         self,
         item_ids: list[int],
         *,
-        outcome: str = "tag",
+        outcome: str | None = "tag",
         tag: str | None = NATAL,
         new_tag: tuple[str, str] | None = None,
         content_tags: dict[int, str] | None = None,

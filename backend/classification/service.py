@@ -25,7 +25,7 @@ from ..media import MediaError
 from ..mediafiles import relative_to_inbox
 from ..review.service import approved_media, sync_index
 from ..similarity.embedder import EmbedderLoader
-from ..similarity.index import Votes
+from ..similarity.index import SimilarIndex, Votes
 from ..similarity.learning import current_vector_marks, load_current_vectors
 from ..similarity.level_zero import FALLBACK_CUTOFF, ranked_shares, resolved_tag, vote_all
 from ..similarity.signal import SimilarSignal, prepare_signal
@@ -623,6 +623,37 @@ def make_work(
 PHASE_SIMILAR = "Classificando pelas fotos parecidas"
 
 
+class GroupVote(NamedTuple):
+    """O voto das fotos parecidas sobre um grupo: as mídias dele, o voto, quantas mídias foram
+    consulta e a tag que ganha no corte (nula quando nenhuma ganha)."""
+
+    item_ids: list[int]
+    votes: Votes
+    queries: int
+    tag: str | None
+
+
+def vote_group(
+    database: StateDatabase, group_id: int, index: SimilarIndex, cutoff: float
+) -> GroupVote | None:
+    """O voto do índice sobre as mídias do grupo e a tag que o corte resolve; nulo quando
+    nenhuma mídia do grupo tem vetor gravado."""
+    with database.session() as session:
+        item_ids = list(
+            session.scalars(
+                select(GroupMember.item_id)
+                .where(GroupMember.group_id == group_id)
+                .order_by(GroupMember.item_id)
+            )
+        )
+        vectors = load_current_vectors(session, InventoryItem.id.in_(item_ids))
+    queries = [vectors[item_id] for item_id in item_ids if item_id in vectors]
+    if not queries:
+        return None
+    votes = vote_all(index, queries)
+    return GroupVote(item_ids, votes, len(queries), resolved_tag(ranked_shares(votes), cutoff))
+
+
 def _resolve_by_similar_photos(
     database: StateDatabase, queued: QueuedGroup, signal: SimilarSignal, cutoff: float
 ) -> bool:
@@ -631,41 +662,37 @@ def _resolve_by_similar_photos(
     index = signal.current_index()
     if index is None:
         return False
-    with database.session() as session:
-        item_ids = list(
-            session.scalars(
-                select(GroupMember.item_id)
-                .where(GroupMember.group_id == queued.id)
-                .order_by(GroupMember.item_id)
-            )
-        )
-        vectors = load_current_vectors(session, InventoryItem.id.in_(item_ids))
-    queries = [vectors[item_id] for item_id in item_ids if item_id in vectors]
-    if not queries:
+    vote = vote_group(database, queued.id, index, cutoff)
+    if vote is None or vote.tag is None:
         return False
-    votes = vote_all(index, queries)
-    tag = resolved_tag(ranked_shares(votes), cutoff)
-    if tag is None:
-        return False
-    candidates = level_zero_candidates(votes, tag, len(queries))
     with database.session() as session:
         group = session.get(ClassificationGroup, queued.id)
         if group is None:
             return False
-        group.level = SIMILAR_LEVEL
-        group.outcome = "tag"
-        group.tag = tag
-        group.kind = "existing"
-        group.confidence = "high"
-        group.candidates = [candidate.model_dump() for candidate in candidates]
-        group.answered_at = utc_now()
-        for member in session.scalars(select(GroupMember).where(GroupMember.group_id == queued.id)):
-            member.content_tag = None
-            member.suggested_tags = [tag]
-        session.commit()
+        answer_by_similar_photos(session, group, vote.tag, vote.votes, vote.queries)
         # A resposta nova pode ter vencido uma aprovação antiga das mesmas mídias.
-        sync_index(session, item_ids)
+        sync_index(session, vote.item_ids)
     return True
+
+
+def answer_by_similar_photos(
+    session: Session, group: ClassificationGroup, tag: str, votes: Votes, queries: int
+) -> None:
+    """Grava no grupo a resposta do nível 0: a tag que o voto resolveu, com os candidatos e o
+    motivo, e a mesma tag como sugestão de cada mídia."""
+    group.level = SIMILAR_LEVEL
+    group.outcome = "tag"
+    group.tag = tag
+    group.kind = "existing"
+    group.confidence = "high"
+    group.candidates = [
+        candidate.model_dump() for candidate in level_zero_candidates(votes, tag, queries)
+    ]
+    group.answered_at = utc_now()
+    for member in session.scalars(select(GroupMember).where(GroupMember.group_id == group.id)):
+        member.content_tag = None
+        member.suggested_tags = [tag]
+    session.commit()
 
 
 def _apply_level_zero(

@@ -31,6 +31,14 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
     stopping: 'Parando: o lote termina o grupo em curso e pode ser retomado depois.',
     route: '/classification',
   },
+  level_zero_tag: {
+    title: 'Fotos parecidas depois de uma tag nova',
+    shortName: 'Tag nova',
+    unit: 'grupo',
+    running: 'Os grupos a revisar são conferidos em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: a conferência termina o grupo em curso.',
+    route: '/review',
+  },
   evaluation: {
     title: 'Avaliando',
     shortName: 'Avaliando',

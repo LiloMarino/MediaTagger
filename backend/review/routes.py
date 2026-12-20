@@ -5,13 +5,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from ..api import get_database, load_config_or_400, read_library_or_400
+from ..api import get_database, get_jobs, load_config_or_400, read_library_or_400
+from ..classification.new_tag import level_zero_for_tag
 from ..config import AppConfig
 from ..digikam.db import Tag
+from ..jobs import JobRunner
 from ..state import StateDatabase
+from ..tagpaths import normalize_tag_path
 from . import service
 from .service import (
     PHOTOS_PAGE_SIZE,
+    LevelZeroResult,
     PresentTag,
     ReviewActionResult,
     ReviewError,
@@ -30,6 +34,7 @@ from .service import (
 router = APIRouter(prefix="/api/review", generate_unique_id_function=lambda route: route.name)
 
 Database = Annotated[StateDatabase, Depends(get_database)]
+Jobs = Annotated[JobRunner, Depends(get_jobs)]
 
 
 class ChangeTagsRequest(BaseModel):
@@ -73,6 +78,17 @@ def _bad_request(error: ReviewError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(error))
 
 
+def _hand_to_queue(jobs: JobRunner, database: StateDatabase, result: LevelZeroResult) -> None:
+    """Entrega à fila o nível 0 de cada tag que a ação trouxe ou retirou, com a sessão já fechada:
+    a tarefa lê o banco do estado de quando chega a vez dela."""
+    for tag in result.level_zero_tags:
+        jobs.submit(
+            "level_zero_tag",
+            level_zero_for_tag(database, tag),
+            dedupe_key=normalize_tag_path(tag),
+        )
+
+
 def _suggestible_tags(config: AppConfig) -> tuple[Tag, ...]:
     if not config.digikam.database.strip():
         raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
@@ -114,18 +130,20 @@ def list_suggested_tags(database: Database) -> SuggestedTags:
 
 @router.post("/suggested-tags/decide")
 def decide_suggested_tag(
-    body: SuggestedTagDecisionRequest, database: Database
+    body: SuggestedTagDecisionRequest, database: Database, jobs: Jobs
 ) -> ReviewActionResult:
     """Aprova (`create`, ou `rename` com outro caminho) a tag sugerida para todos os grupos que a
     pediram, ou a recusa. A tag só nasce no digiKam na Aplicação."""
     config = load_config_or_400()
     try:
         with database.session() as session:
-            return service.decide_suggested_tag(
+            result = service.decide_suggested_tag(
                 session, _library_tag_paths(config), body.key, body.decision, body.new_name
             )
     except ReviewError as error:
         raise _bad_request(error) from error
+    _hand_to_queue(jobs, database, result)
+    return result
 
 
 @router.get("/photos")
@@ -146,13 +164,16 @@ def list_review_photos(
 
 
 @router.post("/approve")
-def approve_photos(body: ApproveRequest, database: Database) -> ReviewActionResult:
-    """Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora."""
+def approve_photos(body: ApproveRequest, database: Database, jobs: Jobs) -> ReviewActionResult:
+    """Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora. A tag
+    nova aprovada vai para a fila do nível 0 nos grupos dela."""
     try:
         with database.session() as session:
-            return service.approve(session, body.target, new_tag_name=body.new_tag_name)
+            result = service.approve(session, body.target, new_tag_name=body.new_tag_name)
     except ReviewError as error:
         raise _bad_request(error) from error
+    _hand_to_queue(jobs, database, result)
+    return result
 
 
 @router.post("/reject")
@@ -167,13 +188,16 @@ def reject_photos(body: ActionRequest, database: Database) -> ReviewActionResult
 
 
 @router.post("/revert")
-def revert_photos(body: ActionRequest, database: Database) -> ReviewActionResult:
-    """Desfaz a revisão das fotos: elas voltam a "a revisar" com a sugestão do modelo."""
+def revert_photos(body: ActionRequest, database: Database, jobs: Jobs) -> ReviewActionResult:
+    """Desfaz a revisão das fotos: elas voltam a "a revisar" com a sugestão do modelo. A tag nova
+    que elas sustentavam em outros grupos vai para a fila do nível 0 para ser conferida."""
     try:
         with database.session() as session:
-            return service.revert(session, body.target)
+            result = service.revert(session, body.target)
     except ReviewError as error:
         raise _bad_request(error) from error
+    _hand_to_queue(jobs, database, result)
+    return result
 
 
 @router.post("/tags")

@@ -32,7 +32,7 @@ import {
 } from '@/shared/lib/format'
 import { UNDO_TOAST_MS } from '@/shared/lib/undoToast'
 
-import { AlternativeButtons, CandidateList, ComplementField } from './GroupEvidence'
+import { AddedTagList, AlternativeButtons, CandidateList, ComplementField } from './GroupEvidence'
 import { GroupSuggestedTag } from './GroupSuggestedTag'
 import { NewTagNameDialog } from './NewTagNameDialog'
 import { PhotoGrid } from './PhotoGrid'
@@ -316,6 +316,7 @@ export function ReviewGroupCard({ group, filter, defaultOpen }: ReviewGroupCardP
               Tag ideal do modelo: {group.ideal_tag}
             </span>
           )}
+          <AddedTagList addedTags={group.added_tags} />
           {filter === 'pending' && <GroupSuggestedTag group={group} />}
 
           {/* Candidatos, complemento e alternativas */}

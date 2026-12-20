@@ -40,6 +40,9 @@ class ClassificationGroup(Base):
     # A tag que o modelo daria sem lista nenhuma, com o caminho real quando a árvore a tem; nula no
     # grupo do nível 0 e quando o modelo não deu um caminho válido.
     ideal_tag: Mapped[str | None]
+    # As tags novas que as fotos parecidas acrescentaram ao grupo depois da resposta, cada uma com
+    # o motivo (`AddedTag`); nula quando nenhuma entrou.
+    added_tags: Mapped[list[dict[str, str]] | None] = mapped_column(JSON)
     description: Mapped[str | None]
     failure_reason: Mapped[str | None]
     # O que o servidor devolveu, quando houve resposta que não valeu.

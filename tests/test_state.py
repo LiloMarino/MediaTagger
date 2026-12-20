@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0005"
+HEAD_REVISION = "v1_0006"
+IDEAL_TAG_REVISION = "v1_0005"
 LEVEL_REVISION = "v1_0004"
 CLEANUP_REVISION = "v1_0003"
 RANGE_REVISION = "v1_0002"
@@ -107,6 +108,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        IDEAL_TAG_REVISION,
         LEVEL_REVISION,
         CLEANUP_REVISION,
         RANGE_REVISION,
@@ -205,6 +207,31 @@ def test_the_ideal_tag_migration_adds_the_columns_and_keeps_the_answered_groups(
     with engine.connect() as connection:
         rows = connection.exec_driver_sql("SELECT id, outcome, ideal_tag FROM classification_group")
         # O grupo respondido antes da migração segue com a resposta e sem tag ideal.
+        assert [tuple(row) for row in rows] == [(1, "tag", None)]
+    engine.dispose()
+
+
+def test_the_added_tags_migration_adds_an_empty_column_to_the_answered_groups(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, IDEAL_TAG_REVISION)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO classification_group (id, signature, media_count, outcome, level) "
+            "VALUES (1, 'answered', 3, 'tag', 1)"
+        )
+
+    upgrade_to_head(engine)
+
+    assert "added_tags" in {
+        column["name"] for column in inspect(engine).get_columns("classification_group")
+    }
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql(
+            "SELECT id, outcome, added_tags FROM classification_group"
+        )
+        # O grupo respondido antes da migração segue com a resposta e sem tag acrescentada.
         assert [tuple(row) for row in rows] == [(1, "tag", None)]
     engine.dispose()
 

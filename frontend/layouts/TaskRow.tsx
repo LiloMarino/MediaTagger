@@ -114,7 +114,7 @@ export function TaskRow({ job, canResume, onNavigate }: TaskRowProps) {
     job.kind === 'level_zero' ||
     job.kind === 'evaluation'
   const unfinished = job.status === 'stopped' || job.status === 'interrupted'
-  const message = job.error ?? job.stop_reason
+  const message = job.error ?? job.stop_reason ?? job.notice
 
   return (
     <li className="flex flex-col gap-2 rounded-lg border p-3">

@@ -25,6 +25,23 @@ export function CandidateList({ candidates }: { candidates: ReviewGroup['candida
   )
 }
 
+// As tags novas que as fotos parecidas acrescentaram ao grupo depois da resposta, cada uma com o motivo.
+export function AddedTagList({ addedTags }: { addedTags: ReviewGroup['added_tags'] }) {
+  if (addedTags.length === 0) return null
+
+  return (
+    <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+      {addedTags.map((added) => (
+        <li key={added.tag} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+          <span>Fotos parecidas, depois de</span>
+          <Badge variant="secondary">{added.tag}</Badge>
+          <span>: {added.reason}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 type ComplementFieldProps = {
   group: ReviewGroup
   value: string

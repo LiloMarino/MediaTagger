@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, NamedTuple, Self, cast
 
-from pydantic import BaseModel, computed_field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 from sqlalchemy import ColumnElement, Label, Select, and_, case, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..classification.batch import eligible_photos
-from ..classification.evidence import AnswerKind, Candidate, Confidence
+from ..classification.evidence import AddedTag, AnswerKind, Candidate, Confidence
 from ..classification.group_call import KIND_COMPLEMENT, MAX_NEW_TAG_NAME_LENGTH
 from ..classification.models import (
     ClassificationGroup,
@@ -62,9 +62,12 @@ def _photo_state() -> ColumnElement[str]:
     return case((_review_is_valid(), PhotoReview.state), else_="to_review")
 
 
-def _reviewable[*Columns](statement: Select[*Columns]) -> Select[*Columns]:
+def _reviewable[*Columns](
+    statement: Select[*Columns], *, answered_only: bool = True
+) -> Select[*Columns]:
     """As fotos da revisão: as elegíveis da classificação, em grupo respondido sobre o conteúdo de
-    agora."""
+    agora. Com `answered_only` falso, o grupo que ainda espera resposta também entra."""
+    answered = [ClassificationGroup.answered_at.is_not(None)] if answered_only else []
     return (
         statement.select_from(InventoryItem)
         .join(
@@ -78,7 +81,7 @@ def _reviewable[*Columns](statement: Select[*Columns]) -> Select[*Columns]:
             ClassificationGroup,
             and_(
                 ClassificationGroup.id == GroupMember.group_id,
-                ClassificationGroup.answered_at.is_not(None),
+                *answered,
             ),
         )
         .outerjoin(PhotoReview, PhotoReview.item_id == InventoryItem.id)
@@ -192,6 +195,8 @@ class ReviewGroup(BaseModel):
     attention: str | None
     # Os candidatos que foram no pedido ao modelo, cada um com o motivo.
     candidates: list[Candidate]
+    # As tags novas que as fotos parecidas acrescentaram depois da resposta, cada uma com o motivo.
+    added_tags: list[AddedTag]
     # As fotos do grupo em cada estado.
     to_review: int
     edited: int
@@ -285,6 +290,7 @@ def list_groups(
             confidence=cast(Confidence | None, group.confidence),
             attention=group.attention,
             candidates=[Candidate.model_validate(entry) for entry in group.candidates or []],
+            added_tags=[AddedTag.model_validate(entry) for entry in group.added_tags or []],
             to_review=to_review,
             edited=edited,
             approved=approved,
@@ -418,6 +424,13 @@ class ReviewActionResult(BaseModel):
     skipped: int
 
 
+class LevelZeroResult(ReviewActionResult):
+    """O resultado de uma ação que mexe no índice das fotos parecidas, com as tags cujo nível 0 a
+    rota entrega à fila depois de fechar a sessão. Essas tags não vão para a resposta da API."""
+
+    level_zero_tags: list[str] = Field(default_factory=list, exclude=True)
+
+
 class ReviewPhotoDraft(BaseModel):
     """O rascunho de uma foto: as tags que ela levava e o estado em que estava. A foto rejeitada
     não aparece: as ações de tag a deixam como está."""
@@ -532,6 +545,23 @@ def sync_index(session: Session, item_ids: Sequence[int]) -> None:
     session.commit()
 
 
+def unreviewed_group_ids(session: Session) -> list[int]:
+    """Os grupos em que nenhuma mídia elegível tem decisão valendo, respondidos ou não: a decisão
+    vencida não conta."""
+    rows = session.execute(
+        _reviewable(
+            select(ClassificationGroup.id, _photo_state().label("state")), answered_only=False
+        )
+    )
+    decided: set[int] = set()
+    seen: set[int] = set()
+    for group_id, state in rows:
+        seen.add(group_id)
+        if state != "to_review":
+            decided.add(group_id)
+    return sorted(seen - decided)
+
+
 def sync_index_at(database: StateDatabase, path: str) -> None:
     """A mídia que voltou para a entrada em `path` volta ao índice quando continua aprovada."""
     with database.session() as session:
@@ -568,18 +598,39 @@ def reject(session: Session, target: ReviewTarget) -> ReviewActionResult:
     return ReviewActionResult(changed=changed, skipped=0)
 
 
-def revert(session: Session, target: ReviewTarget) -> ReviewActionResult:
-    """A foto volta a "a revisar": a decisão sai e a sugestão do modelo vale de novo."""
+def _tags_added_by_similar_photos(session: Session) -> dict[str, str]:
+    """As tags que algum grupo recebeu das fotos parecidas, pelo caminho normalizado."""
+    added = session.scalars(
+        select(ClassificationGroup.added_tags).where(ClassificationGroup.added_tags.is_not(None))
+    )
+    return {
+        normalize_tag_path(entry["tag"]): entry["tag"]
+        for entries in added
+        for entry in entries or []
+    }
+
+
+def revert(session: Session, target: ReviewTarget) -> LevelZeroResult:
+    """A foto volta a "a revisar": a decisão sai e a sugestão do modelo vale de novo. As tags que a
+    foto tinha aprovadas e que algum grupo recebeu das fotos parecidas pedem o nível 0 de novo."""
     changed = 0
     photos = _load_photos(session, target)
+    approved_tags: set[str] = set()
     for photo in photos:
         if photo.review is None:
             continue
+        if photo.state == "approved":
+            approved_tags.update(normalize_tag_path(tag) for tag in photo.review.tags)
         changed += photo.state != "to_review"
         session.delete(photo.review)
+    added = _tags_added_by_similar_photos(session)
     session.commit()
     sync_index(session, [photo.item_id for photo in photos])
-    return ReviewActionResult(changed=changed, skipped=0)
+    return LevelZeroResult(
+        changed=changed,
+        skipped=0,
+        level_zero_tags=[added[key] for key in sorted(approved_tags & added.keys())],
+    )
 
 
 def revert_rejected_at(database: StateDatabase, path: str) -> None:
@@ -784,11 +835,11 @@ def decide_suggested_tag(
     key: str,
     decision: SuggestionDecision,
     new_name: str | None = None,
-) -> ReviewActionResult:
+) -> LevelZeroResult:
     """Decide por todos os grupos que pediram a tag sugerida `key`. `create` e `rename` acrescentam
     o caminho (o sugerido, ou `new_name`) às fotos a revisar e editadas desses grupos, junto das
     tags que cada uma já leva, e as aprovam; `refuse` guarda o nome e deixa cada grupo com a
-    escolha do modelo."""
+    escolha do modelo. A tag que o digiKam não tem pede o nível 0 de novo nos grupos dela."""
     suggestions = suggested_tags(session, known_tags)
     found = next(
         (item for item in [*suggestions.shared, *suggestions.single] if item.key == key), None
@@ -798,7 +849,7 @@ def decide_suggested_tag(
     if decision == "refuse":
         session.add(RefusedTag(key=key))
         session.commit()
-        return ReviewActionResult(changed=found.media, skipped=0)
+        return LevelZeroResult(changed=found.media, skipped=0)
 
     path = found.name
     if decision == "rename":
@@ -809,7 +860,8 @@ def decide_suggested_tag(
                 f"cada um de 1 a {MAX_NEW_TAG_NAME_LENGTH} caracteres."
             )
     # A tag que o digiKam já tem entra com o caminho real dele.
-    path = find_tag(path, known_tags) or path
+    existing = find_tag(path, known_tags)
+    path = existing or path
     changed = 0
     photos: list[_Photo] = []
     for group_id in found.group_ids:
@@ -820,7 +872,9 @@ def decide_suggested_tag(
             changed += 1
     session.commit()
     sync_index(session, [photo.item_id for photo in photos])
-    return ReviewActionResult(changed=changed, skipped=0)
+    return LevelZeroResult(
+        changed=changed, skipped=0, level_zero_tags=[] if existing or not changed else [path]
+    )
 
 
 # --- a aprovação -------------------------------------------------------------------------------
@@ -838,12 +892,13 @@ def _new_tag_name(name: str | None) -> str:
 
 def approve(
     session: Session, target: ReviewTarget, *, new_tag_name: str | None = None
-) -> ReviewActionResult:
+) -> LevelZeroResult:
     """Aprova as fotos a revisar e as editadas, cada uma com as tags que tem agora; a rejeitada
     segue rejeitada. A foto a revisar de um grupo com tag nova recebe também essa tag, com o ramo
     do modelo e o nome `new_tag_name`, que a ação então exige. A foto a revisar de um grupo que
     pede complemento troca o tipo pelo filho de nome `new_tag_name`, quando o nome vem; sem nome,
-    leva o tipo. A editada leva as tags que tem."""
+    leva o tipo. A editada leva as tags que tem. A tag nova aprovada pede o nível 0 de novo nos
+    grupos dela."""
     photos = _load_photos(session, target)
 
     def takes_new_tag(photo: _Photo) -> bool:
@@ -863,13 +918,16 @@ def approve(
         else None
     )
     changed = skipped = 0
+    new_tags: dict[str, str] = {}
     for photo in photos:
         if photo.state == "rejected":
             skipped += 1
         elif photo.state != "approved":
             tags = photo.tags
             if takes_new_tag(photo):
-                tags = list(dict.fromkeys([*tags, f"{photo.new_branch}/{name}"]))
+                new_tag = f"{photo.new_branch}/{name}"
+                new_tags.setdefault(normalize_tag_path(new_tag), new_tag)
+                tags = list(dict.fromkeys([*tags, new_tag]))
             elif complement is not None and takes_complement(photo):
                 child = f"{photo.group_tag}/{complement}"
                 tags = list(
@@ -879,7 +937,9 @@ def approve(
             changed += 1
     session.commit()
     sync_index(session, [photo.item_id for photo in photos])
-    return ReviewActionResult(changed=changed, skipped=skipped)
+    return LevelZeroResult(
+        changed=changed, skipped=skipped, level_zero_tags=list(new_tags.values())
+    )
 
 
 # --- as tags finais, para a gravação dos sidecars ----------------------------------------------

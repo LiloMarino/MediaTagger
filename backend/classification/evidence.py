@@ -46,6 +46,14 @@ class Candidate(BaseModel):
     share: float | None = None
 
 
+class AddedTag(BaseModel):
+    """Uma tag nova que as fotos parecidas acrescentaram a um grupo já respondido e por quê."""
+
+    tag: str
+    # O motivo do voto (`level_zero_reason`), sem o nome da tag nova.
+    reason: str
+
+
 def query_vectors(
     embedder: ImageEmbedder,
     sources: Sequence[CellSource],

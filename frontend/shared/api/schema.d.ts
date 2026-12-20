@@ -623,7 +623,8 @@ export interface paths {
         put?: never;
         /**
          * Approve Photos
-         * @description Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora.
+         * @description Aprova as fotos escolhidas, ou o grupo inteiro, cada uma com as tags que tem agora. A tag
+         *     nova aprovada vai para a fila do nível 0 nos grupos dela.
          */
         post: operations["approve_photos"];
         delete?: never;
@@ -664,7 +665,8 @@ export interface paths {
         put?: never;
         /**
          * Revert Photos
-         * @description Desfaz a revisão das fotos: elas voltam a "a revisar" com a sugestão do modelo.
+         * @description Desfaz a revisão das fotos: elas voltam a "a revisar" com a sugestão do modelo. A tag nova
+         *     que elas sustentavam em outros grupos vai para a fila do nível 0 para ser conferida.
          */
         post: operations["revert_photos"];
         delete?: never;
@@ -1513,6 +1515,16 @@ export interface components {
         ActionRequest: {
             target: components["schemas"]["ReviewTarget"];
         };
+        /**
+         * AddedTag
+         * @description Uma tag nova que as fotos parecidas acrescentaram a um grupo já respondido e por quê.
+         */
+        AddedTag: {
+            /** Tag */
+            tag: string;
+            /** Reason */
+            reason: string;
+        };
         /** AppConfig */
         AppConfig: {
             digikam: components["schemas"]["DigikamConfig"];
@@ -2359,7 +2371,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "level_zero" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "level_zero" | "level_zero_tag" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -2775,6 +2787,8 @@ export interface components {
             attention: string | null;
             /** Candidates */
             candidates: components["schemas"]["Candidate"][];
+            /** Added Tags */
+            added_tags: components["schemas"]["AddedTag"][];
             /** To Review */
             to_review: number;
             /** Edited */
