@@ -18,9 +18,10 @@ from ..api import (
     read_library_or_400,
     resolve_model_or_400,
 )
-from ..config import STOP_AT_PATTERN
+from ..config import STOP_AT_PATTERN, AppConfig
+from ..digikam.db import DigikamLibrary
 from ..evaluation.level_zero import automatic_cutoff
-from ..jobs import JobInfo, JobRunner, NothingToDo, Prepared
+from ..jobs import JobInfo, JobKind, JobRunner, NothingToDo, Prepared
 from ..similarity.embedder import EmbedderLoader
 from ..state import StateDatabase
 from .batch import BatchLimits
@@ -35,8 +36,11 @@ from .service import (
     FailureInfo,
     SimilarSource,
     drop_failures,
+    heavy_model_set,
+    heavy_queue,
     image_groups_enabled,
     list_failures,
+    make_heavy_work,
     make_similar_work,
     make_work,
     measure_plan,
@@ -63,12 +67,13 @@ def get_clock(request: Request) -> Callable[[], datetime]:
 Clock = Annotated[Callable[[], datetime], Depends(get_clock)]
 
 
-ClassificationMode = Literal["level_zero", "model"]
+ClassificationMode = Literal["level_zero", "model", "level_two"]
 
 
 class StartClassificationRequest(BaseModel):
     # `level_zero` classifica pelas fotos parecidas, sem o modelo de visão; `model` pergunta ao
-    # modelo os grupos que o nível 0 não resolveu.
+    # modelo os grupos que o nível 0 não resolveu; `level_two` pergunta ao modelo maior os grupos
+    # que o modelo de visão deixou sem resolução.
     mode: ClassificationMode = "model"
     # Quantas mídias o lote classifica, e o horário local ("HH:MM") em que ele para; vazios, sem
     # limite.
@@ -89,6 +94,71 @@ def start_classification(
 ) -> JobInfo:
     """Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez."""
 
+    def prepare_level_two(
+        config: AppConfig, library: DigikamLibrary, tag_paths: list[str]
+    ) -> Prepared:
+        """O nível 2: o modelo maior, com o tempo próprio, sobre os grupos sem resolução."""
+        heavy = config.classification.heavy_model.strip()
+        if not heavy:
+            raise HTTPException(
+                status_code=400,
+                detail="Escolha o modelo maior na Configuração para pedir o nível 2.",
+            )
+        with database.session() as session:
+            queue = heavy_queue(session)
+        if not queue:
+            raise NothingToDo("Nenhum grupo espera o modelo maior.")
+        model = resolve_model_or_400(config, transport, name=heavy)
+        config.classification = config.classification.model_copy(
+            update={"max_items": body.max_items, "stop_at": body.stop_at}
+        )
+        config_store.save_config(config)
+        limits = BatchLimits(
+            max_items=body.max_items,
+            stop_at=None if body.stop_at is None else next_stop_time(body.stop_at, clock()),
+        )
+        settings = batch_settings(config, library, tag_paths, model.name, heavy=True)
+        similar = (
+            SimilarSource(embedder, library.items, set(tag_paths), library.excluded_tags)
+            if config.classification.similar_photos
+            else None
+        )
+        return Prepared(
+            total=sum(queued.size for queued in queue),
+            work=make_heavy_work(
+                database, settings, limits, clock=clock, transport=transport, similar=similar
+            ),
+        )
+
+    def batch_settings(
+        config: AppConfig,
+        library: DigikamLibrary,
+        tag_paths: list[str],
+        model_name: str,
+        *,
+        heavy: bool = False,
+    ) -> BatchSettings:
+        branch = deduce_events_branch(config.classification.events_branch, library).effective
+        return BatchSettings(
+            base_url=config.model.base_url,
+            model=model_name,
+            max_side=config.model.max_side,
+            timeout=(
+                config.classification.heavy_timeout_seconds
+                if heavy
+                else config.model.timeout_seconds
+            ),
+            choices=TagChoices(
+                tag_paths,
+                [tag.path for tag in library.branch_tags],
+                [tag.path for tag in library.tags],
+            ),
+            calendar_index=CalendarIndex.build(library.items, branch),
+            usage={tag.path: tag.usage for tag in library.suggestible_tags},
+            events_branch=branch,
+            options=CallOptions(),
+        )
+
     # A fila de grupos, o modelo e o horário de parar são os de quando o lote começa: um lote que
     # espera um inventário classifica o que o inventário registrou.
     def prepare() -> Prepared:
@@ -101,6 +171,8 @@ def start_classification(
             )
 
         by_image = config.classification.similar_photos
+        if body.mode == "level_two":
+            return prepare_level_two(config, library, tag_paths)
         if body.mode == "level_zero" and not by_image:
             raise HTTPException(
                 status_code=400,
@@ -140,22 +212,7 @@ def start_classification(
             max_items=body.max_items,
             stop_at=None if body.stop_at is None else next_stop_time(body.stop_at, clock()),
         )
-        branch = deduce_events_branch(config.classification.events_branch, library).effective
-        settings = BatchSettings(
-            base_url=config.model.base_url,
-            model=model.name,
-            max_side=config.model.max_side,
-            timeout=config.model.timeout_seconds,
-            choices=TagChoices(
-                tag_paths,
-                [tag.path for tag in library.branch_tags],
-                [tag.path for tag in library.tags],
-            ),
-            calendar_index=CalendarIndex.build(library.items, branch),
-            usage={tag.path: tag.usage for tag in library.suggestible_tags},
-            events_branch=branch,
-            options=CallOptions(),
-        )
+        settings = batch_settings(config, library, tag_paths, model.name)
         similar = (
             SimilarSource(embedder, library.items, set(tag_paths), library.excluded_tags)
             if by_image
@@ -176,13 +233,20 @@ def start_classification(
             ),
         )
 
-    return jobs.submit("level_zero" if body.mode == "level_zero" else "classification", prepare)
+    kinds: dict[ClassificationMode, JobKind] = {
+        "level_zero": "level_zero",
+        "model": "classification",
+        "level_two": "level_two",
+    }
+    return jobs.submit(kinds[body.mode], prepare)
 
 
 @router.get("/summary")
 def get_classification_summary(database: Database) -> ClassificationSummary:
     with database.session() as session:
-        return summarize(session, by_image=image_groups_enabled())
+        return summarize(
+            session, by_image=image_groups_enabled(), has_heavy_model=heavy_model_set()
+        )
 
 
 @router.get("/failures")

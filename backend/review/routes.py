@@ -30,6 +30,7 @@ from .service import (
     SuggestedTags,
     SuggestionDecision,
     TagMode,
+    UntaggedResult,
 )
 
 router = APIRouter(prefix="/api/review", generate_unique_id_function=lambda route: route.name)
@@ -180,6 +181,13 @@ def decide_group(body: DecideRequest, database: Database, jobs: Jobs) -> ReviewA
         raise _bad_request(error) from error
     _hand_to_queue(jobs, database, result)
     return result
+
+
+@router.post("/leave-untagged")
+def leave_untagged(database: Database) -> UntaggedResult:
+    """Aprova sem tag as fotos a revisar dos grupos que o modelo não resolveu."""
+    with database.session() as session:
+        return service.leave_unresolved_untagged(session)
 
 
 @router.post("/revert")

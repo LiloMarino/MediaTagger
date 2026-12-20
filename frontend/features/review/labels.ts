@@ -16,7 +16,7 @@ export const SITUATIONS = Object.keys(SITUATION_LABELS) as ReviewSituation[]
 export const SITUATION_NOTES: Record<ReviewSituation, string> = {
   similar:
     'Grupos sem resposta do modelo: a tag vem das fotos parecidas da Biblioteca. Contam grupos, não fotos.',
-  model: 'Grupos em que o modelo de visão escolheu a tag.',
+  model: 'Grupos em que o modelo de visão, ou o modelo maior, escolheu a tag.',
   attention:
     'Grupos em que o modelo tem pouca confiança ou em que as fotos parecidas do acervo apontam para outra tag.',
   suggested:

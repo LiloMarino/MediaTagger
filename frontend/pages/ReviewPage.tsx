@@ -4,6 +4,7 @@ import { parseSituation, parseView, SITUATION_NOTES } from '@/features/review/la
 import { ReviewGrid } from '@/features/review/ReviewGrid'
 import { ReviewTabs } from '@/features/review/ReviewTabs'
 import { SuggestedTagsCard } from '@/features/review/SuggestedTagsCard'
+import { UnresolvedGroupsAlert } from '@/features/review/UnresolvedGroupsAlert'
 import { useReviewGroups, useReviewSummary } from '@/shared/api/review'
 import { CountRow } from '@/shared/components/CountRow'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -108,6 +109,9 @@ export function ReviewPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Grupos que o modelo não resolveu */}
+      {summary && <UnresolvedGroupsAlert summary={summary} />}
 
       {/* Abas por situação e visão da grade */}
       <ReviewTabs

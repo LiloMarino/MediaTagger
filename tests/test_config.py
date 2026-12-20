@@ -140,6 +140,23 @@ def test_the_classification_limits_default_to_empty_and_survive_a_round_trip() -
     assert config.load_config().classification == ClassificationConfig()
 
 
+def test_the_larger_model_defaults_to_none_and_survives_a_round_trip() -> None:
+    defaults = config.load_config().classification
+    assert (defaults.heavy_model, defaults.heavy_timeout_seconds) == ("", 1800)
+
+    saved = AppConfig(
+        classification=ClassificationConfig(heavy_model="modelo-grande", heavy_timeout_seconds=3600)
+    )
+    config.save_config(saved)
+    loaded = config.load_config().classification
+    assert (loaded.heavy_model, loaded.heavy_timeout_seconds) == ("modelo-grande", 3600)
+
+
+def test_the_larger_model_timeout_must_be_positive() -> None:
+    with pytest.raises(ValueError, match="heavy_timeout_seconds"):
+        ClassificationConfig(heavy_timeout_seconds=0)
+
+
 @pytest.mark.parametrize("stop_at", ["6:00", "24:00", "06:60", "amanhã", ""])
 def test_the_stop_time_must_be_hh_mm(stop_at: str) -> None:
     with pytest.raises(ValueError, match="stop_at"):

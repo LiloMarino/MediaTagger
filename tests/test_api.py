@@ -401,6 +401,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "list_review_groups",
         "list_review_photos",
         "decide_group",
+        "leave_untagged",
         "revert_photos",
         "change_photo_tags",
         "restore_photo_tags",
@@ -450,3 +451,12 @@ def test_without_the_build_the_root_explains_how_to_generate_it(
     response = make_client(static_dir=tmp_path / "vazio").get("/")
     assert response.status_code == 200
     assert "pnpm build:frontend" in response.text
+
+
+def test_the_larger_model_fields_are_saved_through_the_config_route(client) -> None:
+    assert patch(client, "classification.heavy_model", "modelo-grande").status_code == 200
+    assert patch(client, "classification.heavy_timeout_seconds", 600).status_code == 200
+
+    body = client.get("/api/config").json()["config"]["classification"]
+    assert (body["heavy_model"], body["heavy_timeout_seconds"]) == ("modelo-grande", 600)
+    assert patch(client, "classification.heavy_timeout_seconds", 0).status_code == 422

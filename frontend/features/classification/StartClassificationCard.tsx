@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from '@/shared/components/ui/card'
 import { Spinner } from '@/shared/components/ui/spinner'
+import { formatCount } from '@/shared/lib/format'
 import { QUEUE_NOTE, QUEUED_NOTICE } from '@/shared/lib/jobCopy'
 
 type StartClassificationCardProps = {
@@ -51,16 +52,19 @@ export function StartClassificationCard({
 
   // Os limites que o lote do modelo leva são os dos campos, gravados antes de iniciar; o botão das
   // falhas as manda de volta à fila.
-  async function runWithModel(retryFailures: boolean) {
+  async function runWithModel(mode: 'model' | 'level_two', retryFailures = false) {
     const saved = await Promise.all([maxItems.flush(), stopAt.flush()])
     if (saved.includes(false)) return
     start.mutate({
-      mode: 'model',
+      mode,
       max_items: maxItems.draft,
       stop_at: stopAt.draft === '' ? null : stopAt.draft,
       retry_failures: retryFailures,
     })
   }
+
+  // O nível 2 existe com um modelo maior na configuração.
+  const hasHeavyModel = limits.heavy_model.trim() !== ''
 
   return (
     <Card>
@@ -70,9 +74,10 @@ export function StartClassificationCard({
           "Classificar sem o modelo" dá a tag aos grupos em que as fotos parecidas da Biblioteca
           concordam, sem precisar do servidor do modelo. "Pedir ao modelo" aplica as fotos parecidas
           primeiro e roda o modelo de visão só nos grupos que ficaram sem resposta, um por vez,
-          guardando cada resposta assim que ela chega. Parar e rodar de novo continua de onde parou.
-          Os dois limites são opcionais, valem para o modelo e entre um grupo e outro: o grupo em
-          curso termina.
+          guardando cada resposta assim que ela chega. "Pedir ao modelo maior" refaz com o segundo
+          modelo os grupos que o principal respondeu com confiança baixa ou "nenhuma destas" e que
+          ninguém decidiu na Revisão. Parar e rodar de novo continua de onde parou. Os dois limites
+          são opcionais, valem para o modelo e entre um grupo e outro: o grupo em curso termina.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -80,7 +85,7 @@ export function StartClassificationCard({
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void runWithModel(false)
+            void runWithModel('model')
           }}
         >
           <div className="flex flex-wrap gap-4">
@@ -139,12 +144,28 @@ export function StartClassificationCard({
                 {start.isPending && <Spinner />}
                 Pedir ao modelo
               </Button>
+              {hasHeavyModel && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    blockedReason !== null ||
+                    summary.heavy_candidate_groups === 0 ||
+                    start.isPending
+                  }
+                  onClick={() => void runWithModel('level_two')}
+                >
+                  {start.isPending && <Spinner />}
+                  Pedir ao modelo maior (
+                  {formatCount(summary.heavy_candidate_groups, 'grupo', 'grupos')})
+                </Button>
+              )}
               {summary.failed > 0 && (
                 <Button
                   type="button"
                   variant="outline"
                   disabled={blockedReason !== null || start.isPending}
-                  onClick={() => void runWithModel(true)}
+                  onClick={() => void runWithModel('model', true)}
                 >
                   Tentar de novo as falhas
                 </Button>
@@ -157,6 +178,12 @@ export function StartClassificationCard({
             {!blockedReason && job && <p className="text-sm text-muted-foreground">{QUEUE_NOTE}</p>}
             {start.data?.status === 'queued' && (
               <p className="text-sm text-muted-foreground">{QUEUED_NOTICE}</p>
+            )}
+            {!hasHeavyModel && (
+              <p className="text-sm text-muted-foreground">
+                O segundo modelo se escolhe na Configuração, em Avançado: com ele, o botão "Pedir ao
+                modelo maior" responde os grupos que o principal não resolveu.
+              </p>
             )}
             {!blockedReason && summary.waiting === 0 && (
               <p className="text-sm text-muted-foreground">Nenhuma mídia espera resposta.</p>

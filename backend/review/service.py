@@ -8,13 +8,15 @@ from datetime import datetime
 from typing import Literal, NamedTuple, Self, cast
 
 from pydantic import BaseModel, Field, computed_field, model_validator
-from sqlalchemy import ColumnElement, Label, Select, and_, case, func, select, true
+from sqlalchemy import ColumnElement, Label, Select, and_, case, func, or_, select, true
 from sqlalchemy.orm import Session
 
 from ..classification.batch import eligible_photos
 from ..classification.evidence import AddedTag, AnswerKind, Candidate, Confidence
 from ..classification.group_call import KIND_COMPLEMENT, MAX_NEW_TAG_NAME_LENGTH
 from ..classification.models import (
+    HEAVY_LEVEL,
+    MODEL_LEVEL,
     ClassificationGroup,
     ClassificationLevel,
     GroupMember,
@@ -34,7 +36,8 @@ PhotoState = Literal["to_review", "edited", "approved"]
 PhotoFilter = Literal["pending", "approved", "all"]
 # A situação de um grupo na tela, uma só por grupo: `decided` quando nenhuma foto espera decisão;
 # `suggested` quando a tag ideal dele é uma das tags sugeridas; `attention` quando o modelo pede
-# atenção ou a resposta falhou; `similar` e `model` separam quem respondeu (nível 0 e nível 1).
+# atenção ou a resposta falhou; `similar` e `model` separam quem respondeu (nível 0, ou os níveis 1
+# e 2, que são modelos).
 ReviewSituation = Literal["similar", "model", "attention", "suggested", "decided"]
 TagMode = Literal["replace"]
 # A decisão sobre um grupo: aceitar a sugestão, trocar a tag pela alternativa `tag` ou aprovar sem
@@ -133,6 +136,9 @@ class ReviewSummary(BaseModel):
     to_review: int
     edited: int
     approved: int
+    # Os grupos que o modelo não resolveu e as fotos deles, todas ainda a revisar.
+    unresolved_groups: int
+    unresolved_media: int
 
 
 def summarize(session: Session) -> ReviewSummary:
@@ -145,6 +151,7 @@ def summarize(session: Session) -> ReviewSummary:
     )
     counts = {state: count for state, count in rows}
     answered = sum(counts.values())
+    unresolved = unresolved_groups(session)
     return ReviewSummary(
         eligible=eligible,
         waiting=eligible - answered,
@@ -152,7 +159,55 @@ def summarize(session: Session) -> ReviewSummary:
         to_review=counts.get("to_review", 0),
         edited=counts.get("edited", 0),
         approved=counts.get("approved", 0),
+        unresolved_groups=len(unresolved),
+        unresolved_media=sum(group.media for group in unresolved),
     )
+
+
+class UnresolvedGroup(NamedTuple):
+    """Um grupo que o modelo não resolveu: o nível que o respondeu e as fotos dele."""
+
+    id: int
+    level: ClassificationLevel
+    media: int
+
+
+def unresolved_groups(session: Session) -> list[UnresolvedGroup]:
+    """Os grupos que o modelo (nível 1 ou 2) respondeu com confiança baixa ou com "nenhuma destas"
+    e em que nenhuma foto tem decisão valendo, na ordem dos ids. É o alvo de "Deixar sem tag"."""
+    level = func.coalesce(ClassificationGroup.level, MODEL_LEVEL)
+    rows = session.execute(
+        _reviewable(
+            select(ClassificationGroup.id, level, _photo_state().label("state")),
+        ).where(
+            level.in_((MODEL_LEVEL, HEAVY_LEVEL)),
+            ClassificationGroup.outcome.in_(("tag", "new", "none_of_these")),
+            or_(
+                ClassificationGroup.outcome == "none_of_these",
+                ClassificationGroup.confidence == "low",
+            ),
+        )
+    )
+    media: Counter[int] = Counter()
+    levels: dict[int, ClassificationLevel] = {}
+    decided: set[int] = set()
+    for group_id, group_level, state in rows:
+        media[group_id] += 1
+        levels[group_id] = cast(ClassificationLevel, group_level)
+        if state != "to_review":
+            decided.add(group_id)
+    # Uma foto com decisão valendo tira o grupo inteiro: o que ficou decidido não volta a ser
+    # perguntado nem aprovado sem tag.
+    return [
+        UnresolvedGroup(group_id, levels[group_id], media[group_id])
+        for group_id in sorted(media.keys() - decided)
+    ]
+
+
+def heavy_model_candidates(session: Session) -> list[UnresolvedGroup]:
+    """Os grupos sem resolução que só o modelo de visão respondeu: os que o modelo maior ainda
+    pode responder."""
+    return [group for group in unresolved_groups(session) if group.level == MODEL_LEVEL]
 
 
 class ReviewNewTag(BaseModel):
@@ -258,7 +313,8 @@ def _outcome_after_refusal(
 
 
 def _situation(group: ReviewGroup, suggested_ids: set[int]) -> ReviewSituation:
-    """A situação do grupo, na ordem: decidido, com tag sugerida, com atenção, e então o nível."""
+    """A situação do grupo, na ordem: decidido, com tag sugerida, com atenção, e então o nível; o
+    modelo maior (nível 2) fica com o de visão em `model`."""
     if group.to_review + group.edited == 0:
         return "decided"
     if group.id in suggested_ids:
@@ -959,6 +1015,28 @@ def decide(
         skipped=len(photos) - len(open_photos),
         level_zero_tags=list(new_tags.values()),
     )
+
+
+class UntaggedResult(ReviewActionResult):
+    """O que "Deixar sem tag" fez: os grupos que mudaram, com a chave de cada um para desfazer."""
+
+    groups: int
+    group_keys: list[str]
+
+
+def leave_unresolved_untagged(session: Session) -> UntaggedResult:
+    """Aprova sem tag as fotos a revisar dos grupos que o modelo não resolveu. Cada grupo é uma
+    decisão `no_tag`, e desfazer é reverter as mesmas chaves."""
+    changed = skipped = 0
+    keys: list[str] = []
+    for group in unresolved_groups(session):
+        key = group_key(group.id)
+        result = decide(session, ReviewTarget(group=key), "no_tag")
+        changed += result.changed
+        skipped += result.skipped
+        if result.changed:
+            keys.append(key)
+    return UntaggedResult(changed=changed, skipped=skipped, groups=len(keys), group_keys=keys)
 
 
 # --- as tags finais, para a gravação dos sidecars ----------------------------------------------

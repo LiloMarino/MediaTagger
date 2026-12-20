@@ -34,13 +34,16 @@ export function AdvancedSettings({ config }: AdvancedSettingsProps) {
             <ChevronDownIcon className="ml-auto size-4 text-muted-foreground transition-transform group-data-panel-open/collapsible-trigger:rotate-180" />
           </CollapsibleTrigger>
           <CardDescription>
-            O servidor e o modelo, o ramo dos eventos e as fotos parecidas.
+            O servidor e os modelos, o ramo dos eventos e as fotos parecidas.
           </CardDescription>
         </CardHeader>
         <CollapsiblePanel>
           <CardContent className="flex flex-col gap-6">
-            {/* Modelo de visão */}
-            <ModelFields model={config.config.model} />
+            {/* Modelos */}
+            <ModelFields
+              model={config.config.model}
+              classification={config.config.classification}
+            />
             {/* Fotos parecidas */}
             <SimilarPhotosField similarPhotos={config.config.classification.similar_photos} />
             {/* Ramo dos eventos */}

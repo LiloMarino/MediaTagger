@@ -21,7 +21,7 @@ export function ClassificationPage() {
   return (
     <>
       {/* Progresso do trabalho em curso */}
-      <StageJobCard kinds={['classification', 'level_zero']} />
+      <StageJobCard kinds={['classification', 'level_zero', 'level_two']} />
 
       {/* O que ficou de fora do último lote */}
       {summary?.last_job && <JobNoticeAlert job={summary.last_job} />}

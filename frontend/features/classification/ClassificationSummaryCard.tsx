@@ -68,6 +68,19 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
           }
         />
         <CountRow
+          label={`Respondidas pelo modelo maior (${formatCount(summary.heavy_answered_groups, 'grupo', 'grupos')})`}
+          count={summary.heavy_answered}
+          of={summary.model_answered}
+          hint={
+            <p>
+              Parte das respondidas pelo modelo: mídias de grupos que o modelo principal deixou sem
+              resolução (confiança baixa ou "nenhuma destas") e que o modelo maior respondeu de
+              novo. Exemplo: 20 de 300 (7%) quer dizer que 20 mídias tiveram a resposta refeita pelo
+              modelo maior.
+            </p>
+          }
+        />
+        <CountRow
           label="Com tag da lista"
           count={summary.suggestion}
           of={summary.model_answered}

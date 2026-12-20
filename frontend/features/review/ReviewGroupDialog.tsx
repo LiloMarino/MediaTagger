@@ -139,6 +139,7 @@ export function ReviewGroupDialog({
               <GroupSuggestion group={group} />
               {group.level === 0 && <Badge variant="outline">Fotos parecidas</Badge>}
               {group.level === 1 && <Badge variant="outline">Modelo</Badge>}
+              {group.level === 2 && <Badge variant="outline">Modelo maior</Badge>}
               {group.attention && <Badge variant="warning">Precisa de atenção</Badge>}
             </DialogTitle>
             <DialogDescription>{formatCounts(group)}</DialogDescription>

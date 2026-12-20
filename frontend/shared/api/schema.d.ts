@@ -635,6 +635,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/leave-untagged": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave Untagged
+         * @description Aprova sem tag as fotos a revisar dos grupos que o modelo não resolveu.
+         */
+        post: operations["leave_untagged"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/revert": {
         parameters: {
             query?: never;
@@ -1616,6 +1636,16 @@ export interface components {
              * @default true
              */
             similar_photos: boolean;
+            /**
+             * Heavy Model
+             * @default
+             */
+            heavy_model: string;
+            /**
+             * Heavy Timeout Seconds
+             * @default 1800
+             */
+            heavy_timeout_seconds: number;
         };
         /**
          * ClassificationSummary
@@ -1637,6 +1667,16 @@ export interface components {
             model_answered: number;
             /** Model Answered Groups */
             model_answered_groups: number;
+            /** Heavy Answered */
+            heavy_answered: number;
+            /** Heavy Answered Groups */
+            heavy_answered_groups: number;
+            /** Has Heavy Model */
+            has_heavy_model: boolean;
+            /** Heavy Candidate Groups */
+            heavy_candidate_groups: number;
+            /** Heavy Candidates */
+            heavy_candidates: number;
             /** Suggestion */
             suggestion: number;
             /** New Tag */
@@ -2315,7 +2355,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "level_zero" | "level_zero_tag" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "level_zero" | "level_two" | "level_zero_tag" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -2708,7 +2748,7 @@ export interface components {
              */
             outcome: "tag" | "new" | "none_of_these" | "failure";
             /** Level */
-            level: (0 | 1) | null;
+            level: (0 | 1 | 2) | null;
             /**
              * Situation
              * @enum {string}
@@ -2853,6 +2893,10 @@ export interface components {
             edited: number;
             /** Approved */
             approved: number;
+            /** Unresolved Groups */
+            unresolved_groups: number;
+            /** Unresolved Media */
+            unresolved_media: number;
         };
         /** ReviewTagsResult */
         ReviewTagsResult: {
@@ -3019,7 +3063,7 @@ export interface components {
              * @default model
              * @enum {string}
              */
-            mode: "level_zero" | "model";
+            mode: "level_zero" | "model" | "level_two";
             /** Max Items */
             max_items?: number | null;
             /** Stop At */
@@ -3220,6 +3264,20 @@ export interface components {
             none_of_these: number;
             branch: components["schemas"]["Rate"];
             type: components["schemas"]["Rate"];
+        };
+        /**
+         * UntaggedResult
+         * @description O que "Deixar sem tag" fez: os grupos que mudaram, com a chave de cada um para desfazer.
+         */
+        UntaggedResult: {
+            /** Changed */
+            changed: number;
+            /** Skipped */
+            skipped: number;
+            /** Groups */
+            groups: number;
+            /** Group Keys */
+            group_keys: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -4104,6 +4162,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_untagged: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UntaggedResult"];
                 };
             };
         };

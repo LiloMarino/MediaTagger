@@ -66,7 +66,9 @@ def get_flow(jobs: Jobs, database: Database) -> FlowCounts:
         entry = inventory.summarize(session, running=job is not None and job.kind == "inventory")
         cleaned = summarize_cleanup(session)
         classified = classification.summarize(
-            session, by_image=classification.image_groups_enabled()
+            session,
+            by_image=classification.image_groups_enabled(),
+            has_heavy_model=classification.heavy_model_set(),
         )
         reviewed = review.summarize(session)
         trashed = len(list_trash(session))

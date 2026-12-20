@@ -16,6 +16,8 @@ DEFAULT_MAX_SIDE = 1024
 LEGACY_MAX_SIDE = 768
 # Um modelo grande rodando de madrugada pode levar minutos por foto.
 DEFAULT_TIMEOUT_SECONDS = 300
+# O modelo maior responde só os grupos que o principal não resolveu e demora mais por imagem.
+DEFAULT_HEAVY_TIMEOUT_SECONDS = 1800
 # Quantos dos 64 bits do pHash podem diferir para duas fotos contarem como a mesma imagem.
 DEFAULT_PHASH_LIMIT = 4
 # Sem corte: toda cópia, até a idêntica (100%), entra no grupo.
@@ -106,6 +108,11 @@ class ClassificationConfig(ConfigModel):
     # O pedido leva as tags das fotos parecidas do acervo como candidatas (D13): o modelo de
     # embedding de imagem é baixado uma vez e o índice se atualiza a cada lote.
     similar_photos: bool = True
+    # O modelo maior (nível 2) que responde os grupos que o principal não resolveu, no mesmo
+    # servidor do modelo principal; vazio, sem nível 2.
+    heavy_model: str = ""
+    # Quanto o servidor tem para responder um grupo ao modelo maior, em segundos.
+    heavy_timeout_seconds: int = Field(default=DEFAULT_HEAVY_TIMEOUT_SECONDS, ge=1)
 
 
 class AppConfig(ConfigModel):

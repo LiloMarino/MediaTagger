@@ -99,6 +99,7 @@ class Review:
         ideal_tag: str | None = None,
         level: int | None = None,
         answered: bool = True,
+        confidence: str = "high",
     ) -> str:
         """Grava (ou regrava) o grupo das fotos com a resposta do modelo e devolve a chave dele."""
         content_tags = content_tags or {}
@@ -136,7 +137,7 @@ class Review:
             group.alternatives = alternatives or []
             group.ideal_tag = ideal_tag
             group.level = level
-            group.confidence = "high"
+            group.confidence = confidence
             group.model = "um-modelo"
             group.calls = 1
             group.answered_at = utc_now() if answered else None
@@ -225,6 +226,11 @@ class Review:
     def approved(self) -> list[ApprovedPhoto]:
         with self.database.session() as session:
             return approved_photos(session)
+
+    def photo_state(self, item_id: int) -> str:
+        """O estado da foto na revisão: `to_review`, `edited` ou `approved`."""
+        page = self.photos(self.key(item_id), "all")
+        return next(photo["state"] for photo in page["items"] if photo["item_id"] == item_id)
 
 
 @pytest.fixture
@@ -948,6 +954,8 @@ def test_the_summary_counts_each_state(review: Review) -> None:
         "to_review": 2,
         "edited": 1,
         "approved": 1,
+        "unresolved_groups": 0,
+        "unresolved_media": 0,
     }
 
 
@@ -1255,3 +1263,79 @@ def test_deciding_on_a_suggestion_that_is_gone_is_a_400(review: Review) -> None:
     response = decide(review, "conteudo/memes", "create")
 
     assert response.status_code == 400
+
+
+# --- os grupos sem resolução e "Deixar sem tag" ------------------------------------------------
+
+LEAVE_UNTAGGED = "/api/review/leave-untagged"
+
+
+def unresolved_photo(
+    review: Review, name: str, *, level: int | None, confidence: str = "low", outcome: str = "tag"
+) -> int:
+    item = review.photo(name, status=None)
+    review.answer_group(
+        [item],
+        outcome=outcome,
+        tag=PRAIA if outcome == "tag" else None,
+        level=level,
+        confidence=confidence,
+    )
+    return item
+
+
+def leave_untagged(review: Review) -> dict[str, Any]:
+    response = review.client.post(LEAVE_UNTAGGED, headers=ORIGIN)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_the_summary_counts_the_groups_the_model_did_not_resolve(review: Review) -> None:
+    unresolved_photo(review, "baixa1.jpg", level=1)
+    unresolved_photo(review, "baixa2.jpg", level=2)
+    unresolved_photo(review, "nenhuma.jpg", level=1, confidence="high", outcome="none_of_these")
+    unresolved_photo(review, "alta.jpg", level=1, confidence="high")
+    unresolved_photo(review, "parecida.jpg", level=0)
+
+    summary = review.client.get(SUMMARY).json()
+
+    assert (summary["unresolved_groups"], summary["unresolved_media"]) == (3, 3)
+
+
+def test_leaving_without_a_tag_approves_only_the_media_to_review_of_unresolved_groups(
+    review: Review,
+) -> None:
+    low = unresolved_photo(review, "baixa.jpg", level=1)
+    heavy = unresolved_photo(review, "maior.jpg", level=2)
+    none = unresolved_photo(
+        review, "nenhuma.jpg", level=1, confidence="high", outcome="none_of_these"
+    )
+    high = unresolved_photo(review, "alta.jpg", level=1, confidence="high")
+    similar = unresolved_photo(review, "parecida.jpg", level=0)
+    # O grupo com uma foto já decidida sai da conta inteiro, as fotos a revisar dele também.
+    decided = review.photo("decidida.jpg", status=None)
+    pending = review.photo("a_revisar.jpg", status=None, taken_at=DAY_ONE)
+    review.answer_group([decided, pending], outcome="tag", tag=PRAIA, level=1, confidence="low")
+    review.approve(review.ids(decided))
+
+    result = leave_untagged(review)
+
+    assert (result["changed"], result["groups"]) == (3, 3)
+    assert {a.item_id for a in review.approved() if a.tags == ()} == {low, heavy, none}
+    state = {item: review.photo_state(item) for item in (high, similar, pending)}
+    assert set(state.values()) == {"to_review"}
+    assert review.client.get(SUMMARY).json()["unresolved_groups"] == 0
+
+
+def test_undoing_leave_untagged_returns_the_groups_to_review(review: Review) -> None:
+    first = unresolved_photo(review, "a.jpg", level=1)
+    second = unresolved_photo(review, "b.jpg", level=2)
+    result = leave_untagged(review)
+
+    for key in result["group_keys"]:
+        review.act("revert", {"group": key, "filter": "all"})
+
+    assert review.approved() == []
+    summary = review.client.get(SUMMARY).json()
+    assert (summary["unresolved_groups"], summary["unresolved_media"]) == (2, 2)
+    assert {review.photo_state(item) for item in (first, second)} == {"to_review"}

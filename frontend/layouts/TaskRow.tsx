@@ -68,6 +68,30 @@ function ResumeClassificationButton() {
   )
 }
 
+// O nível 2 retoma com os últimos limites guardados na configuração.
+function ResumeLevelTwoButton() {
+  const { data: config } = useConfig()
+  const start = useStartClassification()
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={!config || start.isPending}
+      onClick={() =>
+        config &&
+        start.mutate({
+          mode: 'level_two',
+          max_items: config.config.classification.max_items,
+          stop_at: config.config.classification.stop_at,
+          retry_failures: false,
+        })
+      }
+    >
+      Retomar
+    </Button>
+  )
+}
+
 function ResumeEvaluationButton({ runId }: { runId: number }) {
   const resume = useResumeRun()
   return (
@@ -88,6 +112,7 @@ function ResumeButton({ job }: { job: JobInfo }) {
   if (job.kind === 'inventory') return <ResumeInventoryButton />
   if (job.kind === 'classification') return <ResumeClassificationButton />
   if (job.kind === 'level_zero') return <ResumeLevelZeroButton />
+  if (job.kind === 'level_two') return <ResumeLevelTwoButton />
   if (job.kind === 'evaluation' && job.subject_id !== null) {
     return <ResumeEvaluationButton runId={job.subject_id} />
   }
@@ -112,6 +137,7 @@ export function TaskRow({ job, canResume, onNavigate }: TaskRowProps) {
     job.kind === 'inventory' ||
     job.kind === 'classification' ||
     job.kind === 'level_zero' ||
+    job.kind === 'level_two' ||
     job.kind === 'evaluation'
   const unfinished = job.status === 'stopped' || job.status === 'interrupted'
   const message = job.error ?? job.stop_reason ?? job.notice

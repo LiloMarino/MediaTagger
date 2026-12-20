@@ -14,8 +14,13 @@ from ..state import Base, UtcDateTime
 GroupOutcome = Literal["tag", "new", "none_of_these", "failure"]
 
 # Quem respondeu o grupo (D14): 0 são as fotos parecidas, sem o modelo de visão; 1 é o modelo de
-# visão. Nulo enquanto o grupo não foi respondido.
-ClassificationLevel = Literal[0, 1]
+# visão; 2 é o modelo maior, que responde de novo o grupo que o de visão não resolveu. Nulo enquanto
+# o grupo não foi respondido.
+ClassificationLevel = Literal[0, 1, 2]
+
+SIMILAR_LEVEL: ClassificationLevel = 0
+MODEL_LEVEL: ClassificationLevel = 1
+HEAVY_LEVEL: ClassificationLevel = 2
 
 
 class ClassificationGroup(Base):

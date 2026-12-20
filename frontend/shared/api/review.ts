@@ -100,6 +100,13 @@ export function useRevertGroup() {
   )
 }
 
+// Aprova sem tag as mídias a revisar dos grupos que o modelo não resolveu.
+export function useLeaveUntagged() {
+  return useReviewMutation(() =>
+    apiFetch<components['schemas']['UntaggedResult']>('/review/leave-untagged', { method: 'POST' }),
+  )
+}
+
 // Troca as tags das mídias do alvo pelas escolhidas.
 export function useChangeReviewTags() {
   return useReviewMutation(({ target, tags }: Pick<ChangeTagsRequest, 'target' | 'tags'>) =>

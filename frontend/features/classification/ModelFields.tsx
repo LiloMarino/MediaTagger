@@ -18,6 +18,8 @@ import { Spinner } from '@/shared/components/ui/spinner'
 
 // O valor vazio de model.name é "o modelo que o servidor tem carregado".
 const USE_LOADED_MODEL_LABEL = 'Usar o modelo carregado no servidor'
+// O valor vazio de classification.heavy_model é "sem nível 2".
+const NO_HEAVY_MODEL_LABEL = 'Sem segundo modelo'
 
 const addressCodec: ConfigCodec<string, string> = {
   ...textCodec,
@@ -29,20 +31,32 @@ const addressCodec: ConfigCodec<string, string> = {
 
 type ModelFieldsProps = {
   model: ConfigResponse['config']['model']
+  classification: ConfigResponse['config']['classification']
 }
 
-// O servidor do modelo de visão; vale para o lote, a foto avulsa e a medição.
-export function ModelFields({ model }: ModelFieldsProps) {
+// O servidor do modelo de visão, que vale para o lote, a foto avulsa e a medição, e o modelo maior
+// do mesmo servidor.
+export function ModelFields({ model, classification }: ModelFieldsProps) {
   const baseUrl = useConfigField('model.base_url', model.base_url, addressCodec)
   const name = useConfigField('model.name', model.name)
   const maxSide = useConfigField('model.max_side', model.max_side, numberCodec)
   const timeout = useConfigField('model.timeout_seconds', model.timeout_seconds, numberCodec)
+  const heavyModel = useConfigField('classification.heavy_model', classification.heavy_model)
+  const heavyTimeout = useConfigField(
+    'classification.heavy_timeout_seconds',
+    classification.heavy_timeout_seconds,
+    numberCodec,
+  )
 
   // A lista vem do endereço já salvo: é o que o backend consulta.
   const models = useModels(model.base_url)
   const modelNames = models.data?.models ?? []
   const modelOptions = [
     { value: '', label: USE_LOADED_MODEL_LABEL },
+    ...modelNames.map((option) => ({ value: option, label: option })),
+  ]
+  const heavyOptions = [
+    { value: '', label: NO_HEAVY_MODEL_LABEL },
     ...modelNames.map((option) => ({ value: option, label: option })),
   ]
   const modelsError = models.data?.error ?? models.error?.message
@@ -107,6 +121,42 @@ export function ModelFields({ model }: ModelFieldsProps) {
         label="Tempo limite de cada resposta (segundos)"
         description="Passado esse tempo sem resposta do servidor, o grupo (ou a foto avulsa) conta como falha."
         field={timeout}
+      />
+
+      {/* Modelo maior */}
+      <Field>
+        <ConfigFieldHeader label="Modelo maior" status={heavyModel.status} />
+        <Select
+          items={heavyOptions}
+          value={
+            heavyModel.draft === '' || modelNames.includes(heavyModel.draft)
+              ? heavyModel.draft
+              : null
+          }
+          onValueChange={(chosen) => heavyModel.change(chosen ?? '')}
+        >
+          <SelectTrigger aria-label="Modelo maior">
+            <SelectValue placeholder="Escolha um modelo" />
+          </SelectTrigger>
+          <SelectContent>
+            {heavyOptions.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldDescription>
+          O modelo maior que responde os grupos que o principal não resolveu; demora mais. Fica no
+          mesmo servidor do modelo principal.
+        </FieldDescription>
+      </Field>
+
+      <ConfigNumberField
+        id="heavy-model-timeout"
+        label="Tempo limite de cada resposta do modelo maior (segundos)"
+        description="Passado esse tempo sem resposta do servidor, o grupo fica com a resposta do modelo principal."
+        field={heavyTimeout}
       />
     </FieldGroup>
   )

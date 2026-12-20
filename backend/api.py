@@ -128,11 +128,16 @@ def load_runnable_config() -> AppConfig:
 
 
 def resolve_model_or_400(
-    config: AppConfig, transport: httpx.BaseTransport | None
+    config: AppConfig, transport: httpx.BaseTransport | None, *, name: str | None = None
 ) -> llm.ResolvedModel:
-    """O modelo da chamada, fixado ou carregado no servidor; 400 com o que fazer quando não há."""
+    """O modelo da chamada, fixado ou carregado no servidor; 400 com o que fazer quando não há. O
+    `name` fixa outro modelo do mesmo servidor no lugar do principal."""
     try:
-        return llm.resolve_model(config.model.base_url, config.model.name, transport=transport)
+        return llm.resolve_model(
+            config.model.base_url,
+            config.model.name if name is None else name,
+            transport=transport,
+        )
     except llm.LlmError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

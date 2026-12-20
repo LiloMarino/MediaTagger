@@ -71,6 +71,7 @@ export function ReviewGroupCell({
           </span>
         )}
         {group.level === 1 && <Badge variant="outline">Modelo</Badge>}
+        {group.level === 2 && <Badge variant="outline">Modelo maior</Badge>}
         {group.attention && (
           <span className="flex items-center gap-0.5">
             <Badge variant="warning">Atenção</Badge>

@@ -1,5 +1,6 @@
 """A fila, o trabalho em segundo plano e o resumo da classificação em lote, por grupo."""
 
+import logging
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -9,7 +10,7 @@ from typing import NamedTuple, cast
 import httpx
 import numpy as np
 from pydantic import BaseModel
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, delete, func, null, select
 from sqlalchemy.orm import Session
 
 from .. import config as config_store
@@ -23,7 +24,7 @@ from ..inventory.video import middle_frame, spread_frames
 from ..jobs import Job, JobContext, JobInfo, JobKind, Work, info_of
 from ..media import MediaError
 from ..mediafiles import relative_to_inbox
-from ..review.service import approved_media, sync_index
+from ..review.service import approved_media, heavy_model_candidates, sync_index
 from ..similarity.embedder import EmbedderLoader
 from ..similarity.index import SimilarIndex, Votes
 from ..similarity.learning import current_vector_marks, load_current_vectors
@@ -58,18 +59,24 @@ from .grouping import (
     group_signature,
     split_by_gap,
 )
-from .models import ClassificationGroup, ClassificationLevel, GroupMember
+from .models import (
+    HEAVY_LEVEL,
+    MODEL_LEVEL,
+    SIMILAR_LEVEL,
+    ClassificationGroup,
+    ClassificationLevel,
+    GroupMember,
+)
 from .mosaic import CellSource
 from .vectors import compute_vectors
+
+logger = logging.getLogger(__name__)
 
 # O tanto de ids que uma cláusula `IN` leva por vez.
 CHUNK = 500
 
-# Os níveis da cascata (D14).
-SIMILAR_LEVEL: ClassificationLevel = 0
-MODEL_LEVEL: ClassificationLevel = 1
-# Os dois trabalhos que classificam grupos: o lote com o modelo e o nível 0 sozinho.
-CLASSIFICATION_KINDS: tuple[JobKind, ...] = ("classification", "level_zero")
+# Os trabalhos que classificam grupos: o lote com o modelo, o nível 0 sozinho e o nível 2.
+CLASSIFICATION_KINDS: tuple[JobKind, ...] = ("classification", "level_zero", "level_two")
 
 
 def local_now() -> datetime:
@@ -88,8 +95,17 @@ class ClassificationSummary(BaseModel):
     level_zero_groups: int
     waiting: int
     groups_waiting: int
+    # As respondidas pelos modelos (o de visão e o maior); o que o modelo maior respondeu é parte
+    # delas.
     model_answered: int
     model_answered_groups: int
+    heavy_answered: int
+    heavy_answered_groups: int
+    # O nível 2: se há modelo maior na configuração e os grupos (e as mídias) que ele ainda pode
+    # responder, os que o modelo de visão deixou sem resolução.
+    has_heavy_model: bool
+    heavy_candidate_groups: int
+    heavy_candidates: int
     # As mídias que o modelo respondeu, por desfecho: com tag da lista, com tag nova, "nenhuma
     # destas" e com falha.
     suggestion: int
@@ -385,6 +401,25 @@ class BatchSettings:
     options: CallOptions = DEFAULT_OPTIONS
 
 
+# As colunas que só a resposta do modelo preenche e que a resposta seguinte do mesmo grupo refaz.
+_ANSWER_COLUMNS = (
+    "tag",
+    "new_branch",
+    "new_name",
+    "ideal_tag",
+    "added_tags",
+    "description",
+    "failure_reason",
+    "raw_text",
+    "kind",
+    "missing",
+    "guesses",
+    "alternatives",
+    "confidence",
+    "attention",
+)
+
+
 def _store_answer(
     session: Session,
     group_id: int,
@@ -392,11 +427,15 @@ def _store_answer(
     result: GroupResult,
     settings: BatchSettings,
     candidates: Sequence[Candidate],
+    level: ClassificationLevel = MODEL_LEVEL,
 ) -> None:
     group = session.get(ClassificationGroup, group_id)
     if group is None:
         return
-    group.level = MODEL_LEVEL
+    # A resposta nova vale sozinha: o que a anterior deixou no grupo sai com ela.
+    for column in _ANSWER_COLUMNS:
+        setattr(group, column, null())
+    group.level = level
     group.model = settings.model
     group.calls = result.calls
     group.candidates = [candidate.model_dump() for candidate in candidates]
@@ -462,15 +501,24 @@ def _stored_vectors(database: StateDatabase, item_ids: Sequence[int]) -> dict[in
     }
 
 
+class GroupDecidedMeanwhile(Exception):
+    """O grupo ganhou uma decisão na Revisão enquanto o modelo maior respondia: a resposta nova não
+    é gravada e o grupo fica como está."""
+
+
 def _classify_group(
     database: StateDatabase,
     queued: QueuedGroup,
     settings: BatchSettings,
     signal: SimilarSignal,
     transport: httpx.BaseTransport | None,
+    level: ClassificationLevel = MODEL_LEVEL,
 ) -> llm.Failure | None:
-    """Pergunta o grupo e grava a resposta. Devolve a falha do modelo quando houve; com o servidor
-    fora do ar (`connection`) nada é gravado e o grupo segue na fila."""
+    """Pergunta o grupo e grava a resposta no `level`. Devolve a falha do modelo quando houve; com o
+    servidor fora do ar (`connection`) nada é gravado e o grupo segue na fila. Do modelo maior, a
+    falha também não grava: o grupo fica com a resposta do nível 1. A resposta do modelo maior só
+    entra com o grupo ainda sem resolução; um grupo decidido na Revisão no meio da chamada levanta
+    `GroupDecidedMeanwhile`."""
     # A sessão fica fechada durante a chamada ao modelo, que pode levar minutos.
     with database.session() as session:
         group = session.get(ClassificationGroup, queued.id)
@@ -530,13 +578,17 @@ def _classify_group(
         transport,
     )
     failure = result.failure
-    if failure is not None and failure.error_kind == "connection":
+    if failure is not None and (failure.error_kind == "connection" or level == HEAVY_LEVEL):
         return failure
 
     # A resposta vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
     # em curso.
     with database.session() as session:
-        _store_answer(session, queued.id, item_ids, result, settings, candidates)
+        if level == HEAVY_LEVEL and all(
+            group.id != queued.id for group in heavy_model_candidates(session)
+        ):
+            raise GroupDecidedMeanwhile
+        _store_answer(session, queued.id, item_ids, result, settings, candidates, level)
         session.commit()
         # A resposta nova pode ter vencido uma aprovação antiga das mesmas mídias.
         sync_index(session, item_ids)
@@ -618,6 +670,94 @@ def make_work(
                 return
 
     return work
+
+
+def heavy_queue(session: Session) -> list[QueuedGroup]:
+    """Os grupos que o modelo maior ainda pode responder: os sem resolução que só o modelo de
+    visão respondeu. O grupo que o modelo maior respondeu não volta para ele."""
+    return [QueuedGroup(group.id, group.media) for group in heavy_model_candidates(session)]
+
+
+def make_heavy_work(
+    database: StateDatabase,
+    settings: BatchSettings,
+    limits: BatchLimits,
+    *,
+    clock: Clock,
+    transport: httpx.BaseTransport | None,
+    similar: SimilarSource | None = None,
+) -> Work:
+    """O trabalho do nível 2: o modelo maior responde, um de cada vez, os grupos sem resolução do
+    modelo de visão, com a parada conferida entre eles. A resposta nova substitui a do nível 1; o
+    grupo que o modelo maior não respondeu, ou que a Revisão decidiu durante o lote, fica com a
+    resposta anterior, e o aviso da tarefa diz quantos foram."""
+
+    def work(context: JobContext) -> None:
+        signal = SimilarSignal()
+        if similar is not None:
+            signal = prepare_signal(
+                context,
+                database,
+                similar.loader,
+                similar.items,
+                similar.suggestible,
+                similar.excluded,
+            )
+            if signal.stopped:
+                return
+        with database.session() as session:
+            queue = heavy_queue(session)
+        guard = BatchGuard(context, limits, clock)
+        done = 0
+        failed: list[str] = []
+        decided = 0
+        for queued in queue:
+            if guard.must_stop():
+                break
+            try:
+                failure = _classify_group(
+                    database, queued, settings, signal, transport, level=HEAVY_LEVEL
+                )
+            except GroupDecidedMeanwhile:
+                decided += 1
+                done += queued.size
+                context.advance(done)
+                continue
+            if guard.server_unreachable(failure, GROUPS):
+                break
+            if failure is not None:
+                logger.warning(
+                    "O modelo maior não respondeu o grupo %s: %s", queued.id, failure.reason
+                )
+                failed.append(failure.reason)
+            done += queued.size
+            context.advance(done)
+            if guard.server_in_trouble(failure, GROUPS, media=queued.size):
+                break
+        notices: list[str] = []
+        if failed:
+            notices.append(
+                f"O modelo maior não respondeu {_groups_text(len(failed))}, que ficaram com a "
+                f"resposta do modelo de visão. Último motivo: {failed[-1]}."
+            )
+        if decided:
+            notices.append(
+                f"{_groups_text(decided).capitalize()} "
+                + (
+                    "foi decidido na Revisão durante o lote e ficou como estava."
+                    if decided == 1
+                    else "foram decididos na Revisão durante o lote e ficaram como estavam."
+                )
+            )
+        if notices:
+            # O aviso do sinal das fotos parecidas segue junto: a tarefa guarda um só.
+            context.note(" ".join(([] if signal.note is None else [signal.note]) + notices))
+
+    return work
+
+
+def _groups_text(count: int) -> str:
+    return f"{count} grupo" if count == 1 else f"{count} grupos"
 
 
 PHASE_SIMILAR = "Classificando pelas fotos parecidas"
@@ -751,12 +891,21 @@ def _last_job(session: Session) -> JobInfo | None:
     return None if job is None else info_of(job)
 
 
-def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
+def heavy_model_set() -> bool:
+    """Há modelo maior na configuração: o nível 2 só existe com ele."""
+    try:
+        return bool(config_store.load_config().classification.heavy_model.strip())
+    except ConfigError:
+        return False
+
+
+def summarize(session: Session, *, by_image: bool, has_heavy_model: bool) -> ClassificationSummary:
     groups = time_groups(session, by_image=by_image)
     answered = _answered_signatures(session)
     media_by_outcome: dict[str | None, int] = {}
     waiting_groups = waiting_media = 0
     level_zero_groups = level_zero_media = model_groups = model_media = 0
+    heavy_groups = heavy_media = 0
     for group in groups:
         signature = group.signature
         size = len(group.entries)
@@ -771,6 +920,9 @@ def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
             media_by_outcome[outcome] = media_by_outcome.get(outcome, 0) + size
             model_groups += 1
             model_media += size
+            if answered[signature].level == HEAVY_LEVEL:
+                heavy_groups += 1
+                heavy_media += size
 
     pending_duplicates = (
         session.scalar(
@@ -784,6 +936,7 @@ def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
         )
         or 0
     )
+    candidates = heavy_queue(session)
     return ClassificationSummary(
         eligible=sum(len(group.entries) for group in groups),
         level_zero=level_zero_media,
@@ -792,6 +945,11 @@ def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
         groups_waiting=waiting_groups,
         model_answered=model_media,
         model_answered_groups=model_groups,
+        heavy_answered=heavy_media,
+        heavy_answered_groups=heavy_groups,
+        has_heavy_model=has_heavy_model,
+        heavy_candidate_groups=len(candidates),
+        heavy_candidates=sum(queued.size for queued in candidates),
         suggestion=media_by_outcome.get("tag", 0),
         new_tag=media_by_outcome.get("new", 0),
         none_of_these=media_by_outcome.get("none_of_these", 0),

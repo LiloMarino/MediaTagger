@@ -16,7 +16,7 @@ from ..similarity.signal import IndexCache
 from ..state import StateDatabase
 from ..tagpaths import normalize_tag_path
 from .evidence import AddedTag, level_zero_reason
-from .models import ClassificationGroup, GroupMember
+from .models import HEAVY_LEVEL, MODEL_LEVEL, ClassificationGroup, GroupMember
 from .service import GroupVote, answer_by_similar_photos, vote_group
 
 PHASE = "Revendo os grupos pelas fotos parecidas"
@@ -33,7 +33,7 @@ def _holds(tag: str, group: ClassificationGroup) -> bool:
 
 
 def _answered_by_model(group: ClassificationGroup) -> bool:
-    return group.level == 1 and group.outcome in MODEL_OUTCOMES
+    return group.level in (MODEL_LEVEL, HEAVY_LEVEL) and group.outcome in MODEL_OUTCOMES
 
 
 def _add(session: Session, group: ClassificationGroup, tag: str, vote: GroupVote) -> bool:

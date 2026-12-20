@@ -373,3 +373,19 @@ def test_the_added_tags_stay_out_of_the_action_response(review: Review) -> None:
     response: dict[str, Any] = review.approve(review.ids(approved), new_tag_name="Memes")
 
     assert response == {"changed": 1, "skipped": 0}
+
+
+@pytest.mark.parametrize("level", [1, 2])
+def test_the_groups_of_both_models_keep_their_tag_and_receive_the_new_one(
+    review: Review, level: int
+) -> None:
+    seed_beach_library(review)
+    approved = new_tag_photo(review)
+    answered = waiting_photo(review, "b.jpg", level=level)
+
+    approve_new_tag(review, approved)
+
+    assert suggested_of(review.database, answered) == [PRAIA, MEMES]
+    group = group_of(review.database, answered)
+    assert (group.level, group.tag) == (level, PRAIA)
+    assert [entry["tag"] for entry in group.added_tags or []] == [MEMES]
