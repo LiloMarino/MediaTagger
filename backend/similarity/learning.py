@@ -7,11 +7,12 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, delete, select
 from sqlalchemy.orm import Session
 
 from ..inventory.models import InventoryItem
 from ..state import StateDatabase
+from .embedder import EMBEDDING_MODEL
 from .index import CHUNK, ORIGIN_REVIEW, excluded_tags
 from .models import ItemVector, PhotoVector
 
@@ -41,14 +42,52 @@ def save_item_vectors(session: Session, model: str, embeddings: Iterable[ItemEmb
         row.vector = np.asarray(embedding.vector, dtype=np.float32).tobytes()
 
 
+def _current_vectors(*conditions: ColumnElement[bool]) -> tuple[ColumnElement[bool], ...]:
+    """O vetor vale quando é do modelo de agora e o arquivo continua o de quando ele saiu."""
+    return (
+        ItemVector.model == EMBEDDING_MODEL,
+        ItemVector.size == InventoryItem.size,
+        ItemVector.mtime_ns == InventoryItem.mtime_ns,
+        *conditions,
+    )
+
+
+def current_vector_marks(
+    session: Session, *conditions: ColumnElement[bool]
+) -> list[tuple[int, int, int]]:
+    """O item, o tamanho e o mtime de cada vetor válido das mídias que passam em `conditions`: a
+    marca barata (sem o vetor) de quando o conjunto mudou."""
+    rows = session.execute(
+        select(ItemVector.item_id, ItemVector.size, ItemVector.mtime_ns)
+        .join(InventoryItem, InventoryItem.id == ItemVector.item_id)
+        .where(*_current_vectors(*conditions))
+        .order_by(ItemVector.item_id)
+    )
+    return [(item_id, size, mtime_ns) for item_id, size, mtime_ns in rows]
+
+
+def load_current_vectors(
+    session: Session, *conditions: ColumnElement[bool]
+) -> dict[int, np.ndarray]:
+    """O vetor válido de cada mídia que passa em `conditions`; a mídia sem vetor válido não
+    aparece."""
+    rows = session.execute(
+        select(ItemVector.item_id, ItemVector.vector)
+        .join(InventoryItem, InventoryItem.id == ItemVector.item_id)
+        .where(*_current_vectors(*conditions))
+    )
+    return {item_id: np.frombuffer(blob, dtype=np.float32) for item_id, blob in rows}
+
+
 def learn(
     session: Session, approved: Mapping[int, Sequence[str]], forgotten: Collection[int]
 ) -> None:
     """Deixa o índice como a Revisão está: cada mídia de `approved` (item -> tags aprovadas) tem a
     linha `review` com essas tags, e as de `forgotten` não têm linha nenhuma. A linha leva toda tag
     aprovada, a nova inclusive, menos as que a árvore do digiKam conhece e o modelo não sugere
-    (pessoa, ramo interno); a mídia aprovada sem nenhuma tag restante, sem vetor guardado ou cujo
-    arquivo mudou depois do vetor fica de fora. Quem chama confirma a sessão."""
+    (pessoa, ramo interno); fica de fora a mídia aprovada que não é foto (o vídeo tem vetor, mas o
+    índice é de fotos), sem nenhuma tag restante, sem vetor guardado, com o vetor de outro modelo
+    ou cujo arquivo mudou depois do vetor. Quem chama confirma a sessão."""
     revision = time.time_ns()
     excluded = excluded_tags(session)
     for chunk in _chunks(list(forgotten)):
@@ -81,8 +120,10 @@ def learn(
             tags = [tag for tag in approved[item_id] if tag not in excluded]
             valid = (
                 item is not None
+                and item.kind == "photo"
                 and bool(tags)
                 and stored is not None
+                and stored.model == EMBEDDING_MODEL
                 and stored.size == item.size
                 and stored.mtime_ns == item.mtime_ns
             )

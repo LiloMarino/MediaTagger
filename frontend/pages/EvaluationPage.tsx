@@ -1,4 +1,5 @@
 import { useRuns } from '@/features/evaluation/api'
+import { GroupingCutoffsCard } from '@/features/evaluation/GroupingCutoffsCard'
 import { RunsTable } from '@/features/evaluation/RunsTable'
 import { StartRunCard } from '@/features/evaluation/StartRunCard'
 import { useCurrentJob } from '@/shared/api/jobs'
@@ -33,6 +34,9 @@ export function EvaluationPage() {
       )}
       {!runs && !error && <Skeleton className="h-40 w-full" />}
       {runs && runs.length > 0 && <RunsTable runs={runs} />}
+
+      {/* Corte do agrupamento pela imagem */}
+      <GroupingCutoffsCard />
     </div>
   )
 }

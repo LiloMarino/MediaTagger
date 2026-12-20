@@ -37,3 +37,12 @@ export function useStartRun() {
     onSuccess,
   })
 }
+
+export type GroupingCutoffs = components['schemas']['GroupingCutoffs']
+
+export function useGroupingCutoffs() {
+  return useQuery({
+    queryKey: ['evaluation', 'grouping-cutoffs'],
+    queryFn: () => apiFetch<GroupingCutoffs>('/evaluation/grouping-cutoffs'),
+  })
+}

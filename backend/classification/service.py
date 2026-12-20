@@ -4,14 +4,17 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 import httpx
+import numpy as np
 from pydantic import BaseModel
 from sqlalchemy import ColumnElement, delete, func, select
 from sqlalchemy.orm import Session
 
+from .. import config as config_store
 from .. import llm
+from ..config import ConfigError
 from ..digikam.db import MediaItem
 from ..inventory.cleanup import candidate_photos, marked_for_cleanup
 from ..inventory.duplicates import marked_items
@@ -23,12 +26,12 @@ from ..mediafiles import relative_to_inbox
 from ..review.service import approved_media, sync_index
 from ..similarity.embedder import EmbedderLoader
 from ..similarity.index import Votes
-from ..similarity.learning import ItemEmbedding, save_item_vectors
+from ..similarity.learning import current_vector_marks, load_current_vectors
 from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .batch import GROUPS, BatchGuard, BatchLimits, Clock, eligible_photos
 from .calendar import CalendarEntry, CalendarIndex
-from .evidence import Candidate, build_candidates, file_origin, query_vectors
+from .evidence import Candidate, build_candidates, file_origin, origin_of_name, query_vectors
 from .group_call import (
     DEFAULT_OPTIONS,
     VIDEO_MOSAIC_FRAMES,
@@ -40,9 +43,16 @@ from .group_call import (
     answer_attention,
     ask_group,
 )
-from .grouping import group_signature, split_by_gap
+from .grouping import (
+    GROUP_GAP,
+    GROUP_IMAGE_CUTOFF,
+    group_by_time_and_image,
+    group_signature,
+    split_by_gap,
+)
 from .models import ClassificationGroup, GroupMember
 from .mosaic import CellSource
+from .vectors import compute_vectors
 
 # O tanto de ids que uma cláusula `IN` leva por vez.
 CHUNK = 500
@@ -125,20 +135,75 @@ class TimeGroup:
         return self.entries[-1].taken_at
 
 
-def time_groups(session: Session) -> list[TimeGroup]:
-    """Os grupos pelo tempo das fotos elegíveis (D5), do mais antigo ao mais novo; a foto sem data
-    forma um grupo de uma, depois dos datados."""
+class _Media(NamedTuple):
+    """O que o agrupamento lê de cada mídia elegível."""
+
+    item_id: int
+    content_hash: str
+    taken_at: datetime | None
+    path: str
+    kind: str
+    has_camera_data: bool | None
+
+
+def _is_downloaded(media: _Media) -> bool:
+    """Print ou mensagem pelo nome, ou foto sem os dados de câmera no EXIF (`None` é "não lido" e
+    não conta): o horário dela diz quando chegou, e não do que se trata."""
+    return origin_of_name(media.path) is not None or (
+        media.kind == "photo" and media.has_camera_data is False
+    )
+
+
+# O último agrupamento, pela entrada que o produziu: o resumo o pede a cada consulta, e a mesma
+# entrada dá o mesmo resultado.
+_groups_cache: dict[str, tuple[object, tuple[TimeGroup, ...]]] = {}
+
+
+def time_groups(session: Session, *, by_image: bool) -> list[TimeGroup]:
+    """Os grupos das mídias elegíveis, do mais antigo ao mais novo: os grupos pelo tempo (D5) e,
+    com `by_image`, cada um dividido pelo que as imagens mostram, e a mídia baixada ou sem data
+    agrupada pela imagem com as parecidas de qualquer data (D14); a baixada sem vetor segue no
+    grupo pelo tempo dela. Sem `by_image` a mídia sem data
+    forma um grupo de uma, depois das datadas."""
     rows = session.execute(
-        select(InventoryItem.id, InventoryItem.content_hash, InventoryItem.taken_at)
+        select(
+            InventoryItem.id,
+            InventoryItem.content_hash,
+            InventoryItem.taken_at,
+            InventoryItem.path,
+            InventoryItem.kind,
+            InventoryItem.has_camera_data,
+        )
         .where(*eligible_photos())
         .order_by(InventoryItem.id)
     )
-    entries = [
-        _Entry(item_id, cast(str, content_hash), taken) for item_id, content_hash, taken in rows
+    media = [_Media(*row) for row in rows]
+    marks = current_vector_marks(session, *eligible_photos()) if by_image else []
+    key = (by_image, GROUP_GAP, GROUP_IMAGE_CUTOFF, tuple(media), tuple(marks))
+    cached = _groups_cache.get("last")
+    if cached is not None and cached[0] == key:
+        return list(cached[1])
+
+    if by_image:
+        vectors = load_current_vectors(session, *eligible_photos())
+        pieces = group_by_time_and_image(
+            media,
+            taken_at=lambda item: item.taken_at,
+            vector_of=lambda item: vectors.get(item.item_id),
+            pooled=lambda item: item.item_id in vectors and _is_downloaded(item),
+        )
+    else:
+        pieces = split_by_gap(media, lambda item: item.taken_at)
+    groups = [
+        TimeGroup(
+            tuple(
+                _Entry(item.item_id, cast(str, item.content_hash), item.taken_at) for item in piece
+            )
+        )
+        for piece in pieces
     ]
-    return [
-        TimeGroup(tuple(group)) for group in split_by_gap(entries, lambda entry: entry.taken_at)
-    ]
+    _groups_cache["last"] = (key, tuple(groups))
+    return groups
 
 
 def _chunks(ids: list[int]) -> list[list[int]]:
@@ -219,8 +284,27 @@ class ClassificationPlan:
     done: int
 
 
-def plan_classification(session: Session) -> ClassificationPlan:
-    groups = time_groups(session)
+@dataclass(frozen=True)
+class PlanSize:
+    """O tamanho da fila de agora, sem gravar nada: grupos que esperam e contagem do trabalho."""
+
+    waiting_groups: int
+    total: int
+    done: int
+
+
+def measure_plan(session: Session, *, by_image: bool) -> PlanSize:
+    groups = time_groups(session, by_image=by_image)
+    answered = _answered_signatures(session)
+    waiting = sum(len(group.entries) for group in groups if group.signature not in answered)
+    total = sum(len(group.entries) for group in groups)
+    return PlanSize(
+        sum(1 for group in groups if group.signature not in answered), total, total - waiting
+    )
+
+
+def plan_classification(session: Session, *, by_image: bool) -> ClassificationPlan:
+    groups = time_groups(session, by_image=by_image)
     ids = sync_groups(session, groups)
     answered = _answered_signatures(session)
     queue = [
@@ -230,6 +314,14 @@ def plan_classification(session: Session) -> ClassificationPlan:
     ]
     total = sum(len(group.entries) for group in groups)
     return ClassificationPlan(queue, total, total - sum(group.size for group in queue))
+
+
+def image_groups_enabled() -> bool:
+    """Os grupos pela imagem valem enquanto o sinal das fotos parecidas está ligado."""
+    try:
+        return config_store.load_config().classification.similar_photos
+    except ConfigError:
+        return False
 
 
 def drop_failures(session: Session) -> None:
@@ -328,6 +420,17 @@ def _cell_source(path: str, kind: str, duration_seconds: float | None) -> CellSo
         return None
 
 
+def _stored_vectors(database: StateDatabase, item_ids: Sequence[int]) -> dict[int, np.ndarray]:
+    """Os vetores válidos já gravados das mídias do grupo, pela posição delas em `item_ids`."""
+    with database.session() as session:
+        vectors = load_current_vectors(session, InventoryItem.id.in_(item_ids))
+    return {
+        position: vectors[item_id]
+        for position, item_id in enumerate(item_ids)
+        if item_id in vectors
+    }
+
+
 def _classify_group(
     database: StateDatabase,
     queued: QueuedGroup,
@@ -349,8 +452,6 @@ def _classify_group(
                 InventoryItem.path,
                 InventoryItem.kind,
                 InventoryItem.duration_seconds,
-                InventoryItem.size,
-                InventoryItem.mtime_ns,
             )
             .join(GroupMember, GroupMember.item_id == InventoryItem.id)
             .where(GroupMember.group_id == queued.id)
@@ -375,20 +476,13 @@ def _classify_group(
             approved = CalendarIndex.build(approved_media(session), settings.events_branch)
         calendar = settings.calendar_index.for_span(starts_at, ends_at, also=approved)
     votes = Votes()
-    embeddings: list[ItemEmbedding] = []
     index = signal.current_index()
     if signal.embedder is not None and index is not None:
-        queries = query_vectors(signal.embedder, sources, single_video=single_video)
+        # O vetor gravado na fase dos vetores vale para a mídia inteira; o vídeo sozinho vai em
+        # quadros, que o embedder calcula.
+        stored = {} if single_video else _stored_vectors(database, item_ids)
+        queries = query_vectors(signal.embedder, sources, single_video=single_video, known=stored)
         votes = index.vote([vector for _, vector in queries])
-        # Os quadros do vídeo sozinho não são mídias do grupo: só a foto guarda o vetor dela.
-        if not single_video:
-            embeddings = [
-                ItemEmbedding(
-                    rows[position].id, rows[position].size, rows[position].mtime_ns, vector
-                )
-                for position, vector in queries
-                if rows[position].kind == "photo"
-            ]
     candidates = build_candidates(votes, calendar, settings.usage)
     result = ask_group(
         GroupRequest(
@@ -412,8 +506,6 @@ def _classify_group(
     # em curso.
     with database.session() as session:
         _store_answer(session, queued.id, item_ids, result, settings, candidates)
-        if signal.embedder is not None:
-            save_item_vectors(session, signal.embedder.model_name, embeddings)
         session.commit()
         # A resposta nova pode ter vencido uma aprovação antiga das mesmas mídias.
         sync_index(session, item_ids)
@@ -437,7 +529,6 @@ PHASE_CLASSIFY = "Classificando os grupos"
 
 def make_work(
     database: StateDatabase,
-    plan: ClassificationPlan,
     settings: BatchSettings,
     limits: BatchLimits,
     *,
@@ -445,11 +536,12 @@ def make_work(
     transport: httpx.BaseTransport | None,
     similar: SimilarSource | None = None,
 ) -> Work:
-    """O trabalho do lote: o sinal das fotos parecidas (quando ligado) e depois os grupos da fila,
-    um por vez, com a parada conferida entre eles."""
+    """O trabalho do lote: o sinal das fotos parecidas e o vetor de cada mídia da entrada (quando
+    ligado) e depois os grupos da fila, um por vez, com a parada conferida entre eles."""
 
     def work(context: JobContext) -> None:
         signal = SimilarSignal()
+        by_image = similar is not None
         if similar is not None:
             signal = prepare_signal(
                 context,
@@ -461,6 +553,15 @@ def make_work(
             )
             if signal.stopped:
                 return
+            if signal.embedder is not None and not compute_vectors(
+                context, database, signal.embedder
+            ):
+                return
+        # Os grupos se formam com todos os vetores da execução já gravados: a assinatura de um
+        # grupo não muda no meio do lote.
+        with database.session() as session:
+            plan = plan_classification(session, by_image=by_image)
+        if similar is not None:
             context.begin_phase(PHASE_CLASSIFY, done=plan.done, total=plan.total)
         guard = BatchGuard(context, limits, clock)
         done = plan.done
@@ -488,8 +589,8 @@ def _last_job(session: Session) -> JobInfo | None:
     return None if job is None else info_of(job)
 
 
-def summarize(session: Session) -> ClassificationSummary:
-    groups = time_groups(session)
+def summarize(session: Session, *, by_image: bool) -> ClassificationSummary:
+    groups = time_groups(session, by_image=by_image)
     answered = _answered_signatures(session)
     media_by_outcome: dict[str | None, int] = {}
     waiting_groups = waiting_media = 0

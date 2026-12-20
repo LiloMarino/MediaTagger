@@ -33,10 +33,11 @@ from .service import (
     FailureInfo,
     SimilarSource,
     drop_failures,
+    image_groups_enabled,
     list_failures,
     make_work,
+    measure_plan,
     next_stop_time,
-    plan_classification,
     summarize,
 )
 
@@ -90,11 +91,12 @@ def start_classification(
                 status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
             )
 
+        by_image = config.classification.similar_photos
         with database.session() as session:
             if body.retry_failures:
                 drop_failures(session)
-            plan = plan_classification(session)
-        if not plan.queue:
+            size = measure_plan(session, by_image=by_image)
+        if size.waiting_groups == 0:
             raise NothingToDo("Nenhum grupo espera resposta.")
 
         # O modelo vale para o lote inteiro: resolvido uma vez, antes de qualquer escrita.
@@ -124,16 +126,15 @@ def start_classification(
         )
         similar = (
             SimilarSource(embedder, library.items, set(tag_paths), library.excluded_tags)
-            if config.classification.similar_photos
+            if by_image
             else None
         )
         return Prepared(
-            total=plan.total,
-            done=plan.done,
+            total=size.total,
+            done=size.done,
             phase=PHASE_CLASSIFY if similar is not None else None,
             work=make_work(
                 database,
-                plan,
                 settings,
                 limits,
                 clock=clock,
@@ -148,7 +149,7 @@ def start_classification(
 @router.get("/summary")
 def get_classification_summary(database: Database) -> ClassificationSummary:
     with database.session() as session:
-        return summarize(session)
+        return summarize(session, by_image=image_groups_enabled())
 
 
 @router.get("/failures")

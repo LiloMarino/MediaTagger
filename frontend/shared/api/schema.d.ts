@@ -257,6 +257,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evaluation/grouping-cutoffs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Grouping Cutoffs
+         * @description O teto de cada corte do agrupamento pela imagem, nas mídias da última rodada; só lê.
+         */
+        get: operations["get_grouping_cutoffs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/evaluation/runs/{run_id}": {
         parameters: {
             query?: never;
@@ -1834,6 +1854,19 @@ export interface components {
             /** Library Options */
             library_options: string[];
         };
+        /**
+         * CutoffRow
+         * @description O resultado de um corte; `cutoff` nulo é o agrupamento só pelo tempo.
+         */
+        CutoffRow: {
+            /** Cutoff */
+            cutoff: number | null;
+            /** Is Default */
+            is_default: boolean;
+            ceiling: components["schemas"]["Rate"];
+            /** Groups */
+            groups: number;
+        };
         /** DiagnosticCheck */
         DiagnosticCheck: {
             /** Id */
@@ -2170,6 +2203,19 @@ export interface components {
             new_tag: number;
             /** None Of These */
             none_of_these: number;
+        };
+        /** GroupingCutoffs */
+        GroupingCutoffs: {
+            /** Run Id */
+            run_id: number | null;
+            /** Media */
+            media: number;
+            /** With Vector */
+            with_vector: number;
+            /** Rows */
+            rows: components["schemas"]["CutoffRow"][];
+            /** Reason */
+            reason?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -3475,6 +3521,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_grouping_cutoffs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupingCutoffs"];
                 };
             };
         };

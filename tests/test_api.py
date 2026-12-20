@@ -349,6 +349,7 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "classify_test_photo",
         "start_evaluation_run",
         "list_evaluation_runs",
+        "get_grouping_cutoffs",
         "get_evaluation_report",
         "resume_evaluation_run",
         "start_inventory",

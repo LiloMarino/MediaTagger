@@ -47,11 +47,17 @@ class Candidate(BaseModel):
 
 
 def query_vectors(
-    embedder: ImageEmbedder, sources: Sequence[CellSource], *, single_video: bool
+    embedder: ImageEmbedder,
+    sources: Sequence[CellSource],
+    *,
+    single_video: bool,
+    known: Mapping[int, np.ndarray] | None = None,
 ) -> list[tuple[int, np.ndarray]]:
     """Os vetores que representam o grupo na busca, cada um com a posição da mídia em `sources`:
     o quadro do meio do vídeo sozinho, ou até `QUERY_LIMIT` mídias espaçadas pelo grupo. A mídia
-    que não abre fica de fora, e o modelo de embedding que falha encerra a lista."""
+    que não abre fica de fora, e o modelo de embedding que falha encerra a lista. Em `known`
+    (posição em `sources` -> vetor já gravado) a mídia usa o vetor guardado e só as outras passam
+    pelo embedder."""
     if single_video:
         chosen = [len(sources) // 2]
     elif len(sources) <= QUERY_LIMIT:
@@ -60,6 +66,9 @@ def query_vectors(
         chosen = [position * len(sources) // QUERY_LIMIT for position in range(QUERY_LIMIT)]
     vectors: list[tuple[int, np.ndarray]] = []
     for position in chosen:
+        if known is not None and position in known:
+            vectors.append((position, known[position]))
+            continue
         source = sources[position]
         if source is None:
             continue
@@ -114,7 +123,7 @@ def build_candidates(
     return list(by_tag.values())
 
 
-def _origin_of_name(path: str) -> Origin | None:
+def origin_of_name(path: str) -> Origin | None:
     if is_screenshot_by_name(path):
         return "screenshot"
     if is_messaging_by_name(path):
@@ -130,7 +139,7 @@ def file_origin(paths: Sequence[Path]) -> Origin | None:
     counts: dict[Origin, int] = {"camera": 0, "screenshot": 0, "messaging": 0}
     checked = 0
     for path in paths:
-        origin = _origin_of_name(str(path))
+        origin = origin_of_name(str(path))
         if origin is None and checked < ORIGIN_SAMPLE and media_kind(path.name) == "photo":
             checked += 1
             if read_camera_data(path):

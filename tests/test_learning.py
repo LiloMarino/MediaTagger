@@ -23,7 +23,7 @@ from backend.llm import NONE_OF_THESE
 from backend.review.service import ReviewTarget, approve, change_tags
 from backend.similarity.index import excluded_tags, save_excluded_tags, update_index
 from backend.similarity.learning import ItemEmbedding, save_item_vectors
-from backend.similarity.models import PhotoVector
+from backend.similarity.models import ItemVector, PhotoVector
 from backend.state import StateDatabase
 from helpers import FakeEmbedder, FakeEmbedderLoader, image_bytes, start_job
 from test_apply import TAKEN_AT, last_run, library_of, make_review, set_taken_at, undo
@@ -262,6 +262,31 @@ def test_a_vector_of_a_file_that_changed_afterwards_does_not_enter(review: Revie
         row = session.get(InventoryItem, item)
         assert row is not None
         row.mtime_ns = 99
+        session.commit()
+
+    review.act("approve", review.ids(item))
+
+    assert rows_of(review.database) == {}
+
+
+def test_a_vector_of_another_model_does_not_enter(review: Review) -> None:
+    item = photo_with_vector(review, "a.jpg")
+    with review.database.session() as session:
+        stored = session.query(ItemVector).filter(ItemVector.item_id == item).one()
+        stored.model = "outro-modelo"
+        session.commit()
+
+    review.act("approve", review.ids(item))
+
+    assert rows_of(review.database) == {}
+
+
+def test_an_approved_video_with_a_vector_does_not_enter(review: Review) -> None:
+    item = photo_with_vector(review, "a.jpg")
+    with review.database.session() as session:
+        row = session.get(InventoryItem, item)
+        assert row is not None
+        row.kind = "video"
         session.commit()
 
     review.act("approve", review.ids(item))

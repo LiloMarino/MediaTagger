@@ -54,6 +54,9 @@ CLIP_VISION = ModelSpec(
     sha256="c68d3d9a200ddd2a8c8a5510b576d4c94d1ae383bf8b36dd8c084f94e1fb4d63",
 )
 
+# O modelo dos vetores que o app lê: o vetor guardado de outro modelo conta como ausente.
+EMBEDDING_MODEL = CLIP_VISION.name
+
 
 class EmbeddingError(Exception):
     """O embedding de imagem não está disponível; a mensagem é o motivo que a tela mostra."""

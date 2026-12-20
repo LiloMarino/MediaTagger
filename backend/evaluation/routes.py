@@ -23,6 +23,7 @@ from ..config import ConfigError
 from ..jobs import JobRunner, NothingToDo, Prepared
 from ..similarity.embedder import EmbedderLoader
 from ..state import StateDatabase
+from .cutoffs import GroupingCutoffs, measure_cutoffs
 from .inbox import count_inbox_photos
 from .models import EvalRun
 from .service import (
@@ -120,6 +121,13 @@ def list_evaluation_runs(jobs: Jobs, database: Database) -> list[RunInfo]:
         return [
             summarize(session, run, queued=jobs.is_queued("evaluation", run.id)).run for run in runs
         ]
+
+
+@router.get("/grouping-cutoffs")
+def get_grouping_cutoffs(database: Database) -> GroupingCutoffs:
+    """O teto de cada corte do agrupamento pela imagem, nas mídias da última rodada; só lê."""
+    with database.session() as session:
+        return measure_cutoffs(session, database)
 
 
 @router.get("/runs/{run_id}")

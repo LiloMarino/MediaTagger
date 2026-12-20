@@ -196,7 +196,7 @@ def _matches_any(
     return received is not None and any(match(received, true) for true in true_tags)
 
 
-def _ceiling_hits(items: Sequence[EvalItem]) -> int:
+def ceiling_hits(items: Sequence[EvalItem]) -> int:
     """As mídias que acertam se o grupo recebesse a tag mais comum entre elas."""
     counts = Counter(tag for item in items for tag in set(item.true_tags))
     return max(counts.values(), default=0)
@@ -281,7 +281,7 @@ def compute_report(
     given: Counter[str] = Counter()
     tag_hits: Counter[str] = Counter()
     for row in known:
-        ceiling += _ceiling_hits(row.items)
+        ceiling += ceiling_hits(row.items)
         group_exact = 0
         for item in row.items:
             media += 1

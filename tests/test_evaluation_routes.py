@@ -6,6 +6,7 @@ from typing import Any, cast
 from urllib.parse import quote
 
 import httpx
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
@@ -29,6 +30,8 @@ from backend.evaluation.sampling import (
 from backend.evaluation.service import create_run, make_work
 from backend.jobs import Job
 from backend.llm import NONE_OF_THESE
+from backend.similarity.embedder import EMBEDDING_MODEL as IMAGE_EMBEDDING_MODEL
+from backend.similarity.models import PhotoVector
 from backend.state import StateDatabase, utc_now
 from helpers import (
     ORIGIN,
@@ -1315,3 +1318,114 @@ def test_the_group_that_asks_for_attention_is_stored_with_the_reason_and_counted
     report = client.get(f"{RUNS}/{info['id']}").json()["report"]
     assert report["attention"]["groups"] == {"hits": len(groups), "total": len(groups)}
     assert report["attention"]["unflagged_exact"]["total"] == 0
+
+
+# --- o corte do agrupamento pela imagem -----------------------------------------------------
+
+CUTOFFS = "/api/evaluation/grouping-cutoffs"
+
+
+def seed_cutoff_run(
+    database: StateDatabase, scenes: list[tuple[str, str, np.ndarray | None]]
+) -> None:
+    """Uma rodada com um grupo pelo tempo; cada cena é (caminho, tag verdadeira, vetor da
+    Biblioteca)."""
+    with database.session() as session:
+        run = EvalRun(
+            created_at=utc_now(),
+            base_url="http://modelo.test/v1",
+            model="um-modelo",
+            max_side=64,
+            tag_paths=[NATAL_PATH, COMIDA_PATH],
+            branches=["Evento"],
+            requested_size=1,
+            seed=1,
+            mosaic_size=9,
+            use_calendar=True,
+            events_branch=None,
+            embedding_model=None,
+            similar_photos=True,
+            index_photos=None,
+            similar_note=None,
+        )
+        session.add(run)
+        session.flush()
+        group = EvalGroup(
+            run_id=run.id,
+            starts_at=FIRST_DAY,
+            ends_at=FIRST_DAY,
+            calendar=[],
+            status="done",
+        )
+        session.add(group)
+        session.flush()
+        for number, (path, tag, vector) in enumerate(scenes):
+            session.add(
+                EvalItem(
+                    group_id=group.id,
+                    digikam_image_id=number,
+                    path=path,
+                    true_tags=[tag],
+                )
+            )
+            if vector is not None:
+                session.add(
+                    PhotoVector(
+                        path=path,
+                        size=1,
+                        mtime_ns=1,
+                        model=IMAGE_EMBEDDING_MODEL,
+                        vector=vector.astype(np.float32).tobytes(),
+                        tags=[tag],
+                    )
+                )
+        group.group_tag = NATAL_PATH
+        session.commit()
+
+
+def test_the_cutoff_measure_says_when_there_is_no_run(make_client, collection: Collection) -> None:
+    client = make_client()
+
+    body = client.get(CUTOFFS).json()
+
+    assert body["rows"] == [] and body["run_id"] is None
+    assert "rode uma" in body["reason"]
+
+
+def test_the_cutoff_measure_says_when_the_library_has_no_vectors(
+    make_client, collection: Collection
+) -> None:
+    client = make_client()
+    seed_cutoff_run(
+        database_of(client), [("a.jpg", NATAL_PATH, None), ("b.jpg", COMIDA_PATH, None)]
+    )
+
+    body = client.get(CUTOFFS).json()
+
+    assert body["rows"] == [] and body["media"] == 2 and body["with_vector"] == 0
+    assert "vetores" in body["reason"]
+
+
+def test_the_cutoff_measure_splits_the_time_groups_with_the_same_rule_as_the_input(
+    make_client, collection: Collection
+) -> None:
+    client = make_client()
+    red, blue = np.array([1.0, 0.0]), np.array([0.0, 1.0])
+    seed_cutoff_run(
+        database_of(client),
+        [
+            ("a.jpg", NATAL_PATH, red),
+            ("b.jpg", COMIDA_PATH, blue),
+            ("c.jpg", NATAL_PATH, red),
+            ("d.jpg", COMIDA_PATH, blue),
+        ],
+    )
+
+    body = client.get(CUTOFFS).json()
+
+    assert body["reason"] is None and (body["media"], body["with_vector"]) == (4, 4)
+    rows = {row["cutoff"]: row for row in body["rows"]}
+    # Só pelo tempo o grupo tem de escolher uma tag: 2 de 4 mídias; com o corte, cada cena acerta.
+    assert (rows[None]["ceiling"], rows[None]["groups"]) == ({"hits": 2, "total": 4}, 1)
+    assert (rows[0.25]["ceiling"], rows[0.25]["groups"]) == ({"hits": 4, "total": 4}, 2)
+    assert [row["cutoff"] for row in body["rows"] if row["is_default"]] == [0.25]

@@ -290,7 +290,7 @@ def test_a_search_asked_while_another_job_runs_is_one_queued_task(make_client, e
 
 def _queued_items(session) -> list[int]:
     """Os itens dos grupos que esperam resposta."""
-    queued = [group.id for group in plan_classification(session).queue]
+    queued = [group.id for group in plan_classification(session, by_image=False).queue]
     return sorted(
         session.scalars(select(GroupMember.item_id).where(GroupMember.group_id.in_(queued)))
     )

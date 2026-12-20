@@ -9,14 +9,15 @@ from typing import Any, NamedTuple, cast
 from urllib.parse import quote
 
 import httpx
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from backend.classification.group_call import NO_THUMBNAIL_REASON
 from backend.classification.models import ClassificationGroup, GroupMember
-from backend.classification.service import next_stop_time, plan_classification
+from backend.classification.service import next_stop_time, plan_classification, time_groups
 from backend.config import (
     AppConfig,
     ClassificationConfig,
@@ -29,6 +30,7 @@ from backend.config import (
 from backend.inventory.models import InventoryItem, KeptDuplicate
 from backend.jobs import Job, JobRunner
 from backend.llm import NONE_OF_THESE
+from backend.similarity.models import ItemVector
 from backend.state import StateDatabase
 from helpers import (
     ORIGIN,
@@ -235,7 +237,7 @@ def test_the_queue_has_photos_and_readable_videos_and_skips_the_rest(
         session.add(KeptDuplicate(item_id=kept, content_hash="hash-7"))
         session.commit()
 
-        plan = plan_classification(session)
+        plan = plan_classification(session, by_image=False)
 
     assert len(plan.queue) == 3
     with database.session() as session:
@@ -1159,7 +1161,8 @@ def test_the_group_goes_to_the_model_with_the_candidates_of_the_similar_photos(
     assert group.candidates[0]["tag"] == NATAL
     assert group.attention is None
     assert last_job(client).notice is None
-    # As 3 fotos da Biblioteca entram no índice e a mídia do grupo vira a consulta.
+    # As 3 fotos da Biblioteca entram no índice e a mídia do grupo é calculada uma vez só, na fase
+    # dos vetores: a consulta usa o vetor gravado.
     assert len(embedder.embedded) == 4
 
 
@@ -1215,3 +1218,220 @@ def test_with_the_similar_photos_off_the_embedding_model_is_not_loaded(
     assert embedder.embedded == []
     assert last_job(client).notice is None
     assert not results(client)["a.jpg"].group.candidates
+
+
+# --- os grupos pela imagem e pelo tempo -----------------------------------------------------
+
+RED, BLUE = (220, 20, 20), (20, 20, 220)
+
+
+def paint(inbox: Inbox, name: str, color: tuple[int, int, int]) -> None:
+    """Troca o arquivo da mídia por uma imagem de cor única: o FakeEmbedder dá a mesma cena às de
+    mesma cor e cenas distantes às de cores diferentes."""
+    buffer = BytesIO()
+    Image.new("RGB", (80, 60), color).save(buffer, format="JPEG")
+    (inbox.folder / name).write_bytes(buffer.getvalue())
+
+
+def add_painted(
+    inbox: Inbox, database: StateDatabase, name: str, color: tuple[int, int, int], **options: Any
+) -> int:
+    item_id = inbox.add(database, name, **options)
+    paint(inbox, name, color)
+    return item_id
+
+
+def groups_of(client: TestClient) -> list[set[str]]:
+    """Os nomes das mídias de cada grupo do estado, do mais antigo ao mais novo."""
+    with database_of(client).session() as session:
+        rows = session.execute(
+            select(GroupMember.group_id, InventoryItem.path)
+            .join(InventoryItem, InventoryItem.id == GroupMember.item_id)
+            .order_by(GroupMember.group_id, GroupMember.id)
+        )
+        by_group: dict[int, set[str]] = {}
+        for group_id, path in rows:
+            by_group.setdefault(group_id, set()).add(Path(path).name)
+        return list(by_group.values())
+
+
+def vector_count(client: TestClient) -> int:
+    with database_of(client).session() as session:
+        return session.query(ItemVector).count()
+
+
+def test_a_time_group_with_two_scenes_is_split_by_the_image(make_client, inbox: Inbox) -> None:
+    library_photos(inbox, 3)
+    client = make_client(lambda request: reply(NATAL), embedder_loader=FakeEmbedderLoader())
+    database = database_of(client)
+    for number, color in enumerate([RED, BLUE, RED, BLUE]):
+        add_painted(
+            inbox,
+            database,
+            f"foto{number}.jpg",
+            color,
+            taken_at=DAY + timedelta(minutes=number),
+        )
+
+    start(client)
+    wait_for_job(client)
+
+    assert sorted(map(sorted, groups_of(client))) == [
+        ["foto0.jpg", "foto2.jpg"],
+        ["foto1.jpg", "foto3.jpg"],
+    ]
+    assert vector_count(client) == 4
+
+
+def test_without_vectors_the_groups_are_by_time_only(make_client, inbox: Inbox) -> None:
+    client = make_client(lambda request: reply(NATAL))
+    database = database_of(client)
+    for number, color in enumerate([RED, BLUE]):
+        add_painted(
+            inbox, database, f"foto{number}.jpg", color, taken_at=DAY + timedelta(minutes=number)
+        )
+
+    start(client)
+    wait_for_job(client)
+
+    assert groups_of(client) == [{"foto0.jpg", "foto1.jpg"}]
+    assert vector_count(client) == 0
+
+
+def test_with_the_similar_photos_off_the_groups_are_by_time_only(make_client, inbox: Inbox) -> None:
+    library_photos(inbox, 3)
+    config = load_config()
+    config.classification = ClassificationConfig(similar_photos=False)
+    save_config(config)
+    client = make_client(lambda request: reply(NATAL), embedder_loader=FakeEmbedderLoader())
+    database = database_of(client)
+    for number, color in enumerate([RED, BLUE]):
+        add_painted(
+            inbox, database, f"foto{number}.jpg", color, taken_at=DAY + timedelta(minutes=number)
+        )
+
+    start(client)
+    wait_for_job(client)
+
+    assert groups_of(client) == [{"foto0.jpg", "foto1.jpg"}]
+    assert vector_count(client) == 0
+
+
+def test_downloaded_media_from_different_days_joins_by_the_image(make_client, inbox: Inbox) -> None:
+    library_photos(inbox, 3)
+    client = make_client(lambda request: reply(NATAL), embedder_loader=FakeEmbedderLoader())
+    database = database_of(client)
+    add_painted(inbox, database, "Screenshot_1.jpg", RED, taken_at=DAY)
+    add_painted(inbox, database, "Screenshot_2.jpg", RED, taken_at=DAY + timedelta(days=30))
+    # A foto sem dado de câmera também é mídia baixada; a com dado de câmera segue o tempo.
+    downloaded = add_painted(inbox, database, "baixada.jpg", RED, taken_at=DAY + timedelta(days=60))
+    camera = add_painted(inbox, database, "camera.jpg", RED, taken_at=DAY + timedelta(days=90))
+    undated = add_painted(inbox, database, "sem_data.jpg", RED, undated=True)
+    with database.session() as session:
+        session.execute(
+            update(InventoryItem)
+            .where(InventoryItem.id == downloaded)
+            .values(has_camera_data=False)
+        )
+        session.execute(
+            update(InventoryItem).where(InventoryItem.id == camera).values(has_camera_data=True)
+        )
+        session.commit()
+    assert undated
+
+    start(client)
+    wait_for_job(client)
+
+    assert sorted(map(sorted, groups_of(client))) == [
+        ["Screenshot_1.jpg", "Screenshot_2.jpg", "baixada.jpg", "sem_data.jpg"],
+        ["camera.jpg"],
+    ]
+
+
+def test_downloaded_media_without_a_vector_stays_in_its_time_group(
+    make_client, inbox: Inbox
+) -> None:
+    # Com as fotos parecidas ligadas e nenhum vetor, os grupos são os de só pelo tempo.
+    client = make_client(lambda request: reply(NATAL))
+    database = database_of(client)
+    next_day = DAY + timedelta(days=1)
+    add_painted(inbox, database, "camera_1.jpg", RED, taken_at=DAY)
+    add_painted(inbox, database, "Screenshot_1.jpg", RED, taken_at=DAY + timedelta(minutes=10))
+    add_painted(inbox, database, "Screenshot_2.jpg", RED, taken_at=next_day)
+    add_painted(inbox, database, "camera_2.jpg", RED, taken_at=next_day + timedelta(minutes=5))
+
+    start(client)
+    wait_for_job(client)
+
+    assert groups_of(client) == [
+        {"camera_1.jpg", "Screenshot_1.jpg"},
+        {"Screenshot_2.jpg", "camera_2.jpg"},
+    ]
+    with database.session() as session:
+        by_time = [
+            [entry.item_id for entry in group.entries]
+            for group in time_groups(session, by_image=False)
+        ]
+        by_image = [
+            [entry.item_id for entry in group.entries]
+            for group in time_groups(session, by_image=True)
+        ]
+    assert by_image == by_time
+
+
+def test_the_vector_phase_computes_only_the_missing_ones_and_the_groups_come_after_it(
+    make_client, inbox: Inbox
+) -> None:
+    library_photos(inbox, 3)
+    embedder = FakeEmbedder()
+    answered_during_vectors: list[int] = []
+    client_box: list[TestClient] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        # Toda resposta chega com os vetores das 4 mídias já gravados.
+        answered_during_vectors.append(vector_count(client_box[0]))
+        return reply(NATAL)
+
+    client = make_client(handler, embedder_loader=FakeEmbedderLoader(embedder))
+    client_box.append(client)
+    database = database_of(client)
+    for number, color in enumerate([RED, BLUE, RED, BLUE]):
+        add_painted(
+            inbox, database, f"foto{number}.jpg", color, taken_at=DAY + timedelta(minutes=number)
+        )
+    # Um vetor de outro modelo conta como ausente; o da foto 0 é válido e não se recalcula.
+    start(client)
+    wait_for_job(client)
+    assert set(answered_during_vectors) == {4}
+    with database.session() as session:
+        item = session.query(InventoryItem).filter(InventoryItem.path.like("%foto1.jpg")).one()
+        stored = session.query(ItemVector).filter(ItemVector.item_id == item.id).one()
+        stored.model = "outro-modelo"
+        session.commit()
+    embedder.embedded.clear()
+
+    start(client)
+    wait_for_job(client)
+
+    assert [Path(str(source)).name for source in embedder.embedded] == ["foto1.jpg"]
+    assert vector_count(client) == 4
+
+
+def test_a_video_has_the_mean_vector_of_its_frames(make_client, inbox: Inbox) -> None:
+    library_photos(inbox, 3)
+    embedder = FakeEmbedder()
+    client = make_client(lambda request: reply(NATAL), embedder_loader=FakeEmbedderLoader(embedder))
+    database = database_of(client)
+    video = inbox.add(database, "filme.mp4", kind="video", taken_at=DAY, duration=2)
+
+    start(client)
+    wait_for_job(client)
+
+    # Os 3 primeiros quadros que chegam ao embedder são os da fase dos vetores.
+    frames = [source for source in embedder.embedded if isinstance(source, bytes)][:3]
+    assert len(frames) == 3
+    mean = np.mean([FakeEmbedder().embed(frame) for frame in frames], axis=0)
+    with database.session() as session:
+        stored = session.query(ItemVector).filter(ItemVector.item_id == video).one()
+        vector = np.frombuffer(stored.vector, dtype=np.float32)
+    assert vector == pytest.approx(mean / np.linalg.norm(mean), abs=1e-5)

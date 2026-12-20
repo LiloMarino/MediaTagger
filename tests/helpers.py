@@ -20,7 +20,7 @@ from PIL import ExifTags, Image, ImageDraw, ImageFilter
 from backend.inventory.models import DuplicateGroup, DuplicateMember
 from backend.jobs import JobContext, JobInfo, JobKind, JobRunner, Prepared, Work
 from backend.media import MediaError
-from backend.similarity.embedder import EmbeddingError, ImageEmbedder
+from backend.similarity.embedder import EMBEDDING_MODEL, EmbeddingError, ImageEmbedder
 
 PORT = 8765
 BASE_URL = f"http://127.0.0.1:{PORT}"
@@ -352,7 +352,7 @@ class FakeEmbedder:
     """O embedder dos testes: o vetor é a cor média da imagem, normalizada; fotos da mesma cor são
     vizinhas. Conta as chamadas para o teste conferir o que foi recalculado."""
 
-    model_name = "fake-embedder"
+    model_name = EMBEDDING_MODEL
 
     def __init__(self) -> None:
         self.embedded: list[Path | bytes] = []
