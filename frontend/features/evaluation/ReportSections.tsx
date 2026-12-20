@@ -439,6 +439,96 @@ function NameQualitySection({ runs }: ReportSectionsProps) {
   )
 }
 
+function IdealTagSection({ runs }: ReportSectionsProps) {
+  return (
+    <SectionCard
+      title="Tag ideal"
+      description="Antes de escolher na lista, o modelo diz a tag que daria à mídia se pudesse escrever qualquer uma. Aqui a tag ideal é comparada com as tags que a mídia já tem no acervo, nos grupos com a lista inteira."
+      runs={runs}
+    >
+      <MetricRow
+        runs={runs}
+        label="Ideal exata"
+        description="Das mídias, em quantas a tag ideal é uma das que o acervo já tem."
+        hint={
+          <>
+            <p>
+              A cada 100 mídias, em quantas a tag que o modelo achou ideal é exatamente uma das tags
+              da mídia. Exemplo: "164 de 200 mídias (82%)" quer dizer que, em 164 das 200 mídias
+              contadas, a ideal do modelo bate com o acervo.
+            </p>
+            <p>
+              Quanto maior, melhor. Grupo sem tag ideal (do nível das fotos parecidas ou respondido
+              antes da tag ideal existir) conta como não acertado.
+            </p>
+          </>
+        }
+        cell={({ ideal }) => (
+          <>
+            <p>{rateText(ideal.exact, 'mídias')}</p>
+            {ideal.without_ideal > 0 && (
+              <p className="text-muted-foreground">
+                {formatCount(ideal.without_ideal, 'grupo', 'grupos')} sem tag ideal
+              </p>
+            )}
+          </>
+        )}
+      />
+      <MetricRow
+        runs={runs}
+        label="Ideal no ramo"
+        description="Como a exata, e também vale a ideal que cai no mesmo ramo de uma tag da mídia."
+        hint={
+          <>
+            <p>
+              Conta como acerto a ideal que fica no mesmo ramo da árvore de uma tag da mídia, mesmo
+              com outro nome. Exemplo: a ideal "Evento/Festa" e a tag da mídia "Evento/Natal" estão
+              no ramo "Evento".
+            </p>
+            <p>
+              Fica sempre igual ou acima da ideal exata. Se a exata é baixa e a do ramo é alta, o
+              modelo entende o tipo do assunto, mas erra o nome.
+            </p>
+          </>
+        }
+        cell={({ ideal }) => rateText(ideal.branch, 'mídias')}
+      />
+      <MetricRow
+        runs={runs}
+        label="Nome da ideal no inédito"
+        description="De 0 (nada a ver) a 1 (mesmo sentido), a média da parecença do nome da ideal com o da tag escondida."
+        hint={
+          <>
+            <p>
+              Nos grupos de evento inédito simulado, a tag certa saiu da lista e o modelo só tem a
+              ideal para chegar perto dela. A parecença usa o mesmo cálculo do nome novo: cada nome
+              vira uma lista de números (o embedding) e se mede o ângulo entre as listas.
+            </p>
+            <p>
+              Quanto mais perto de 1, melhor; acima de 0,7 costuma ser o mesmo assunto. Amostra
+              pequena engana: "0,90 em 2 nomes" pesa pouco.
+            </p>
+          </>
+        }
+        cell={({ ideal }) => {
+          const quality = ideal.unseen_name
+          if (quality.proposed === 0) return NO_UNSEEN_GROUPS
+          const measured =
+            quality.mean_similarity === null
+              ? 'não medido'
+              : `${formatSimilarity(quality.mean_similarity)} (média de ${formatCount(quality.measured, 'nome', 'nomes')} de ${formatNumber(quality.proposed)} ideais${quality.embedding_model ? `, modelo ${quality.embedding_model}` : ''})`
+          return (
+            <>
+              <p>{measured}</p>
+              {quality.reason && <p className="text-muted-foreground">{quality.reason}</p>}
+            </>
+          )
+        }}
+      />
+    </SectionCard>
+  )
+}
+
 function EffortSection({ runs }: ReportSectionsProps) {
   return (
     <SectionCard
@@ -906,6 +996,7 @@ export function ReportSections({ runs }: ReportSectionsProps) {
       <SimulationSection runs={runs} />
       <UnseenSection runs={runs} />
       <NameQualitySection runs={runs} />
+      <IdealTagSection runs={runs} />
       <EffortSection runs={runs} />
       <SimilarPhotosSection runs={runs} />
       <GroupsSection runs={runs} />

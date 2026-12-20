@@ -39,6 +39,8 @@ def group(
     raw_text: str | None = None,
     hidden: str | None = None,
     similarity: float | None = None,
+    ideal: str | None = None,
+    ideal_similarity: float | None = None,
     attention: str | None = None,
     candidates: list[dict[str, object]] | None = None,
 ) -> GroupRows:
@@ -55,6 +57,8 @@ def group(
             raw_text=raw_text,
             hidden_tag=hidden,
             name_similarity=similarity,
+            ideal_tag=ideal,
+            ideal_similarity=ideal_similarity,
             attention=attention,
             candidates=candidates,
         ),
@@ -441,3 +445,55 @@ def test_the_default_cutoff_of_the_table_is_the_one_the_classification_applies()
 
     assert [row.cutoff for row in report.level_zero if row.is_default] == [0.65]
     assert [row.cutoff for row in compute_report(sure[:5]).level_zero if row.is_default] == [0.8]
+
+
+# --- a tag ideal ------------------------------------------------------------------------------
+
+
+def test_the_ideal_tag_counts_exact_and_branch_hits_per_media() -> None:
+    rows = [
+        # A ideal é uma tag verdadeira das 2 mídias.
+        group([media([NATAL]), media([NATAL])], tag=NATAL, ideal=NATAL),
+        # A ideal erra a tag e acerta o ramo (`Evento`) da mídia.
+        group([media([NATAL])], tag=NATAL, ideal=PASCOA),
+        # Ramo diferente: erra os dois.
+        group([media([NATAL])], tag=NATAL, ideal=COMIDA),
+        # Sem ideal (grupo do nível 0 ou respondido antes): conta como erro e aparece à parte.
+        group([media([NATAL])], tag=NATAL),
+    ]
+
+    ideal = compute_report(rows).ideal
+
+    assert (ideal.exact.hits, ideal.exact.total) == (2, 5)
+    assert (ideal.branch.hits, ideal.branch.total) == (3, 5)
+    assert ideal.without_ideal == 1
+
+
+def test_the_ideal_tag_name_is_measured_only_on_the_unseen_events() -> None:
+    rows = [
+        group(
+            [media([MARIA])],
+            tag=NATAL,
+            hidden=MARIA,
+            ideal=MARIA,
+            ideal_similarity=1.0,
+        ),
+        group(
+            [media([MARIA])],
+            tag=NATAL,
+            hidden=MARIA,
+            ideal="Evento/Festa",
+            ideal_similarity=0.5,
+        ),
+        # Sem ideal: fica fora da conta do nome.
+        group([media([MARIA])], tag=NATAL, hidden=MARIA),
+        # Evento conhecido: a similaridade não entra.
+        group([media([NATAL])], tag=NATAL, ideal=NATAL, ideal_similarity=0.1),
+    ]
+
+    ideal = compute_report(rows, embedding_model="embed-1").ideal
+
+    quality = ideal.unseen_name
+    assert (quality.proposed, quality.measured) == (2, 2)
+    assert quality.mean_similarity == 0.75
+    assert (ideal.exact.hits, ideal.exact.total) == (1, 1)

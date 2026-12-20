@@ -922,6 +922,17 @@ def test_a_group_with_a_new_tag_stores_the_branch_and_the_name(make_client, inbo
     assert client.get(SUMMARY).json()["new_tag"] == 1
 
 
+def test_a_group_stores_the_ideal_tag_the_model_gave(make_client, inbox: Inbox) -> None:
+    client = make_client(lambda request: reply(NATAL, ideal_tag="  conteudo /  Memes "))
+    inbox.add(database_of(client), "a.jpg")
+
+    start(client)
+    wait_for_job(client)
+
+    group = results(client)["a.jpg"].group
+    assert (group.outcome, group.tag, group.ideal_tag) == ("tag", NATAL, "conteudo/Memes")
+
+
 def test_a_group_with_more_media_than_the_mosaic_holds_splits_it_evenly_and_the_tag_is_voted(
     make_client, inbox: Inbox
 ) -> None:

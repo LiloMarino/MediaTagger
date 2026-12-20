@@ -146,7 +146,11 @@ def start_classification(
             model=model.name,
             max_side=config.model.max_side,
             timeout=config.model.timeout_seconds,
-            choices=TagChoices(tag_paths, [tag.path for tag in library.branch_tags]),
+            choices=TagChoices(
+                tag_paths,
+                [tag.path for tag in library.branch_tags],
+                [tag.path for tag in library.tags],
+            ),
             calendar_index=CalendarIndex.build(library.items, branch),
             usage={tag.path: tag.usage for tag in library.suggestible_tags},
             events_branch=branch,

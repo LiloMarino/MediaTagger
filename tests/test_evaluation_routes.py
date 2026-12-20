@@ -501,7 +501,7 @@ def test_the_run_freezes_the_tag_list_and_resume_uses_the_stored_model_and_list(
     for request in seen:
         properties = schema_of(request)["properties"]
         assert "Evento/Páscoa" not in properties["tag"]["enum"]
-        assert "Evento/Páscoa" not in properties["new_tag"]["properties"]["branch"]["enum"]
+        assert "Evento/Páscoa" not in properties["alternatives"]["items"]["enum"]
 
 
 def test_stopping_ends_after_the_group_in_progress_and_resuming_does_only_what_is_missing(
@@ -1107,6 +1107,49 @@ def test_a_new_tag_in_the_right_branch_is_a_hit_and_its_name_is_measured_by_embe
     # A rodada guarda o modelo que mediu; o tempo por mídia não inclui o pedido de embedding.
     with database_of(client).session() as session:
         assert session.get(EvalRun, run_id).embedding_model == EMBEDDING_MODEL  # type: ignore[union-attr]
+
+
+def test_the_ideal_tag_is_stored_with_the_real_path_and_counted_in_the_report(
+    make_client, collection: Collection
+) -> None:
+    for number in range(2):
+        collection.add(f"natal{number}.jpg", NATAL)
+    client = make_client(lambda request: reply(NATAL_PATH, ideal_tag="evento / NATAL"))
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    assert {group.ideal_tag for group in groups_of(client, run_id)} == {NATAL_PATH}
+    ideal = run_report(client, run_id)["ideal"]
+    assert ideal["exact"] == {"hits": 2, "total": 2}
+    assert ideal["branch"] == {"hits": 2, "total": 2}
+    assert ideal["without_ideal"] == 0
+
+
+def test_the_ideal_tag_of_an_unseen_event_is_measured_against_the_hidden_name(
+    make_client, collection: Collection
+) -> None:
+    add_unseen_collection(collection)
+    handler = fake_model_server(
+        lm_studio=[
+            lm_studio_model("um-modelo", "loaded"),
+            lm_studio_model(EMBEDDING_MODEL, "not-loaded", "embeddings"),
+        ],
+        chat=unseen_chat,
+        embeddings=embeddings_of({"Festa de Maria": [1.0, 0.0], "Aniversário": [1.0, 1.0]}),
+    )
+    client = make_client(handler)
+
+    start(client, size=50)
+    wait_for_job(client)
+
+    run_id = client.get(RUNS).json()[0]["id"]
+    ideals = {group.hidden_tag: group.ideal_tag for group in groups_of(client, run_id)}
+    assert ideals[ANIVERSARIO_PATH] == "Evento/Festa de Maria"
+    quality = run_report(client, run_id)["ideal"]["unseen_name"]
+    assert (quality["proposed"], quality["measured"]) == (1, 1)
+    assert quality["mean_similarity"] == pytest.approx(0.7071, abs=1e-4)
 
 
 def test_without_an_embedding_model_the_name_is_not_measured_and_the_report_says_why(

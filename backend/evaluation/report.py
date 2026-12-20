@@ -79,6 +79,20 @@ class NameQuality(BaseModel):
     reason: str | None
 
 
+class IdealTagReport(BaseModel):
+    """A tag que o modelo daria sem lista nenhuma, contra as tags da mídia, nos grupos com a lista
+    inteira; o grupo sem tag ideal conta como erro."""
+
+    # A tag ideal é uma das tags da mídia (o caminho inteiro).
+    exact: Rate
+    # A tag ideal está no mesmo ramo (o primeiro segmento) de uma das tags da mídia.
+    branch: Rate
+    # Os grupos com a lista inteira respondidos sem tag ideal.
+    without_ideal: int
+    # No evento inédito simulado: a parecença entre o nome da tag ideal e o da tag escondida.
+    unseen_name: NameQuality
+
+
 class AttentionReport(BaseModel):
     """Os grupos que a Revisão marcaria como "precisa de atenção" e se a marca separa o que o modelo
     erra do que ele acerta."""
@@ -168,6 +182,7 @@ class Report(BaseModel):
     ceiling: Rate
     unseen: UnseenEvents
     name_quality: NameQuality
+    ideal: IdealTagReport
     # Grupos com a lista inteira em que toda mídia recebeu uma das tags dela: os que a Revisão
     # aprova com um clique.
     one_click: Rate
@@ -285,14 +300,13 @@ def _unseen_events(done: Sequence[GroupRows], branches: Sequence[str]) -> Unseen
     )
 
 
-def _name_quality(done: Sequence[GroupRows], embedding_model: str | None) -> NameQuality:
-    proposed = [
-        row.group
-        for row in done
-        if row.group.hidden_tag is not None and row.group.new_tag is not None
-    ]
+def _name_quality(
+    proposed: Sequence[EvalGroup],
+    similarity_of: Callable[[EvalGroup], float | None],
+    embedding_model: str | None,
+) -> NameQuality:
     similarities = [
-        group.name_similarity for group in proposed if group.name_similarity is not None
+        similarity for group in proposed if (similarity := similarity_of(group)) is not None
     ]
     reason = None
     if len(similarities) < len(proposed):
@@ -309,6 +323,28 @@ def _name_quality(done: Sequence[GroupRows], embedding_model: str | None) -> Nam
         mean_similarity=sum(similarities) / len(similarities) if similarities else None,
         embedding_model=embedding_model,
         reason=reason,
+    )
+
+
+def _ideal_tag_report(done: Sequence[GroupRows], embedding_model: str | None) -> IdealTagReport:
+    known = [row for row in done if row.group.hidden_tag is None]
+    exact = branch = media = 0
+    for row in known:
+        ideal = row.group.ideal_tag
+        for item in row.items:
+            media += 1
+            exact += ideal is not None and ideal in item.true_tags
+            branch += _matches_any(ideal, item.true_tags, is_same_branch)
+    unseen = [
+        row.group
+        for row in done
+        if row.group.hidden_tag is not None and row.group.ideal_tag is not None
+    ]
+    return IdealTagReport(
+        exact=Rate(hits=exact, total=media),
+        branch=Rate(hits=branch, total=media),
+        without_ideal=sum(1 for row in known if row.group.ideal_tag is None),
+        unseen_name=_name_quality(unseen, lambda group: group.ideal_similarity, embedding_model),
     )
 
 
@@ -405,7 +441,16 @@ def compute_report(
         ),
         ceiling=Rate(hits=ceiling, total=media),
         unseen=_unseen_events(done, branches),
-        name_quality=_name_quality(done, embedding_model),
+        name_quality=_name_quality(
+            [
+                row.group
+                for row in done
+                if row.group.hidden_tag is not None and row.group.new_tag is not None
+            ],
+            lambda group: group.name_similarity,
+            embedding_model,
+        ),
+        ideal=_ideal_tag_report(done, embedding_model),
         one_click=Rate(hits=one_click, total=len(known)),
         attention=AttentionReport(
             groups=Rate(

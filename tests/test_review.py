@@ -1,3 +1,4 @@
+import itertools
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -95,6 +96,8 @@ class Review:
         missing: str = "",
         guesses: list[str] | None = None,
         alternatives: list[str] | None = None,
+        ideal_tag: str | None = None,
+        level: int | None = None,
         answered: bool = True,
     ) -> str:
         """Grava (ou regrava) o grupo das fotos com a resposta do modelo e devolve a chave dele."""
@@ -131,6 +134,8 @@ class Review:
             group.missing = missing
             group.guesses = guesses or []
             group.alternatives = alternatives or []
+            group.ideal_tag = ideal_tag
+            group.level = level
             group.confidence = "high"
             group.model = "um-modelo"
             group.calls = 1
@@ -1038,5 +1043,171 @@ def test_an_alternative_outside_the_digikam_tree_is_a_400(review: Review) -> Non
     key, _ = alternatives_group(review)
 
     response = review.post("/group-tag", {"target": {"group": key}, "tag": "Lugar/Nao/Existe"})
+
+    assert response.status_code == 400
+
+
+# --- as tags sugeridas -------------------------------------------------------------------------
+
+MEMES = "Conteúdo/Memes"
+SUGGESTED = "/api/review/suggested-tags"
+ASKED = itertools.count()
+
+
+def ask_for(review: Review, name: str, count: int = 1, **extra: Any) -> tuple[str, list[int]]:
+    """Um grupo respondido pelo modelo cuja tag ideal é `name`."""
+    batch = next(ASKED)
+    items = [review.photo(f"ask{batch}-{index}.jpg", status=None) for index in range(count)]
+    extra.setdefault("tag", PRAIA)
+    return review.answer_group(items, ideal_tag=name, **extra), items
+
+
+def suggested(review: Review) -> dict[str, Any]:
+    response = review.client.get(SUGGESTED)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def decide(review: Review, key: str, decision: str, new_name: str | None = None) -> Any:
+    return review.post(
+        "/suggested-tags/decide", {"key": key, "decision": decision, "new_name": new_name}
+    )
+
+
+def test_an_ideal_tag_asked_by_two_groups_goes_to_the_top_list(review: Review) -> None:
+    ask_for(review, MEMES, 2)
+    ask_for(review, "conteudo/memes", 1)
+
+    result = suggested(review)
+
+    assert result["single"] == []
+    [item] = result["shared"]
+    assert (item["key"], item["name"], item["groups"], item["media"]) == (
+        "conteudo/memes",
+        MEMES,
+        2,
+        3,
+    )
+
+
+def test_an_ideal_tag_asked_by_one_group_goes_to_its_card(review: Review) -> None:
+    ask_for(review, MEMES)
+
+    result = suggested(review)
+
+    assert result["shared"] == []
+    [item] = result["single"]
+    assert (item["groups"], item["media"]) == (1, 1)
+    assert len(item["group_ids"]) == 1
+
+
+def test_an_ideal_tag_the_digikam_has_is_not_suggested(review: Review) -> None:
+    ask_for(review, "lugar/serra", 2)
+    ask_for(review, SERRA, 1)
+
+    assert suggested(review) == {"shared": [], "single": []}
+
+
+def test_the_similar_photos_level_does_not_ask_for_an_ideal_tag(review: Review) -> None:
+    items = [review.photo(f"l{index}.jpg", status=None) for index in range(2)]
+    review.answer_group(items, ideal_tag=MEMES, level=0)
+
+    assert suggested(review) == {"shared": [], "single": []}
+
+
+def test_a_new_tag_group_is_listed_only_on_the_top_list(review: Review) -> None:
+    items = [review.photo("n.jpg", status=None)]
+    review.answer_group(
+        items, outcome="new", tag=None, new_tag=("Conteúdo", "Memes"), ideal_tag=MEMES
+    )
+
+    assert suggested(review) == {"shared": [], "single": []}
+
+    ask_for(review, MEMES)
+    [item] = suggested(review)["shared"]
+    assert item["groups"] == 2
+
+
+def test_creating_the_suggested_tag_adds_it_to_every_group_and_approves(review: Review) -> None:
+    first_key, first = ask_for(review, MEMES, 2)
+    _, second = ask_for(review, MEMES, 1, tag=SERRA)
+
+    key = suggested(review)["shared"][0]["key"]
+    response = decide(review, key, "create")
+
+    assert response.status_code == 200, response.text
+    assert response.json() == {"changed": 3, "skipped": 0}
+    assert {a.item_id: a.tags for a in review.outcome().approved} == {
+        first[0]: (PRAIA, MEMES),
+        first[1]: (PRAIA, MEMES),
+        second[0]: (SERRA, MEMES),
+    }
+    assert review.group(first_key, "approved")["approved"] == 2
+    assert suggested(review) == {"shared": [], "single": []}
+
+
+def test_renaming_the_suggested_tag_adds_the_new_path(review: Review) -> None:
+    _, items = ask_for(review, MEMES, 1)
+    ask_for(review, MEMES, 1)
+
+    response = decide(review, "conteudo/memes", "rename", "  Conteúdo / Humor ")
+
+    assert response.status_code == 200, response.text
+    assert {a.item_id: a.tags for a in review.outcome().approved}[items[0]] == (
+        PRAIA,
+        "Conteúdo/Humor",
+    )
+
+
+@pytest.mark.parametrize("name", [None, "", "Humor", "Conteúdo/" + "x" * 61])
+def test_renaming_needs_a_valid_path(review: Review, name: str | None) -> None:
+    ask_for(review, MEMES, 1)
+    ask_for(review, MEMES, 1)
+
+    response = decide(review, "conteudo/memes", "rename", name)
+
+    assert response.status_code == 400
+    assert review.outcome().approved == []
+
+
+def test_renaming_to_a_tag_the_digikam_has_uses_its_path(review: Review) -> None:
+    _, items = ask_for(review, MEMES, 1)
+
+    decide(review, "conteudo/memes", "rename", "lugar/SERRA")
+
+    assert {a.item_id: a.tags for a in review.outcome().approved}[items[0]] == (PRAIA, SERRA)
+
+
+def test_refusing_hides_the_suggestion_for_good_and_keeps_the_model_choice(review: Review) -> None:
+    key, _ = ask_for(review, MEMES, 2)
+
+    response = decide(review, "conteudo/memes", "refuse")
+
+    assert response.status_code == 200, response.text
+    assert suggested(review) == {"shared": [], "single": []}
+    ask_for(review, "CONTEÚDO/memes", 1)
+    assert suggested(review) == {"shared": [], "single": []}
+    assert review.group(key)["tag"] == PRAIA
+    assert review.outcome().approved == []
+
+
+def test_refusing_a_new_tag_group_leaves_it_without_a_tag(review: Review) -> None:
+    items = [review.photo(f"r{index}.jpg", status=None) for index in range(2)]
+    key = review.answer_group(
+        items, outcome="new", tag=None, new_tag=("Conteúdo", "Memes"), ideal_tag=MEMES
+    )
+    ask_for(review, MEMES)
+
+    decide(review, "conteudo/memes", "refuse")
+
+    group = review.group(key)
+    assert group["outcome"] == "none_of_these"
+    assert group["new_tag"] is None
+    review.act("approve", {"group": key})
+    assert {a.tags for a in review.outcome().approved} == {()}
+
+
+def test_deciding_on_a_suggestion_that_is_gone_is_a_400(review: Review) -> None:
+    response = decide(review, "conteudo/memes", "create")
 
     assert response.status_code == 400

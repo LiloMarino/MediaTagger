@@ -37,6 +37,9 @@ class ClassificationGroup(Base):
     # O ramo (caminho da tag) e o nome que o modelo propõe, quando o desfecho é `new`.
     new_branch: Mapped[str | None]
     new_name: Mapped[str | None]
+    # A tag que o modelo daria sem lista nenhuma, com o caminho real quando a árvore a tem; nula no
+    # grupo do nível 0 e quando o modelo não deu um caminho válido.
+    ideal_tag: Mapped[str | None]
     description: Mapped[str | None]
     failure_reason: Mapped[str | None]
     # O que o servidor devolveu, quando houve resposta que não valeu.

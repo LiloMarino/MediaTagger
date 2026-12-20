@@ -318,6 +318,7 @@ def group_answer(
     *,
     outliers: Sequence[tuple[int, str]] = (),
     new_tag: tuple[str, str] | None = None,
+    ideal_tag: str | None = None,
     kind: str | None = None,
     missing: str = "",
     guesses: Sequence[str] = (),
@@ -325,24 +326,24 @@ def group_answer(
     confidence: str = "high",
     attention: str = "",
 ) -> str:
-    """A resposta do modelo sobre um grupo, no protocolo da D13. `group_tag` igual a `NEW_TAG`
-    é a resposta de tag nova; qualquer outro valor é a tag escolhida."""
+    """A resposta do modelo sobre um grupo, no protocolo da D13, na ordem em que o modelo gera.
+    `group_tag` igual a `NEW_TAG` é a resposta de tag nova, cuja tag ideal é `new_tag` como
+    `Ramo/Nome`; qualquer outro valor é a tag escolhida. `ideal_tag` dá o texto da tag ideal."""
     is_new = group_tag == NEW_TAG
+    if ideal_tag is None:
+        ideal_tag = "/".join(part for part in new_tag or () if part)
     return json.dumps(
         {
+            "description": description,
+            "ideal_tag": ideal_tag,
             "kind": kind or ("new" if is_new else "existing"),
             "tag": "" if is_new else group_tag,
             "missing": missing,
             "guesses": list(guesses),
-            "new_tag": {
-                "branch": new_tag[0] if new_tag else "",
-                "name": new_tag[1] if new_tag else "",
-            },
             "alternatives": list(alternatives),
             "confidence": confidence,
             "attention": attention,
             "outliers": [{"number": number, "tag": tag} for number, tag in outliers],
-            "description": description,
         },
         ensure_ascii=False,
     )

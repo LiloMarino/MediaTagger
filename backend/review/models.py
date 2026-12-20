@@ -30,3 +30,13 @@ class PhotoReview(Base):
     content_hash: Mapped[str]
     answer_status: Mapped[str]
     answer_tags: Mapped[list[str]] = mapped_column(JSON)
+
+
+class RefusedTag(Base):
+    """Uma tag sugerida que a pessoa recusou, pelo caminho normalizado: ela não volta a ser
+    sugerida."""
+
+    __tablename__ = "refused_tag"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(unique=True)

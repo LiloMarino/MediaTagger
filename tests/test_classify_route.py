@@ -101,6 +101,7 @@ def test_the_photo_is_asked_as_a_group_of_one(make_client, app_dirs: Path) -> No
     assert body["outcome"] == {
         "kind": "suggestion",
         "tag": "Evento/Natal",
+        "ideal_tag": None,
         "new_tag": None,
         "description": "Uma ceia.",
         "calendar": [],
@@ -111,9 +112,9 @@ def test_the_photo_is_asked_as_a_group_of_one(make_client, app_dirs: Path) -> No
     assert sorted(properties["tag"]["enum"]) == sorted(
         ["Evento/Natal", "Evento/Aniversário", "Conteúdo/Comida", NONE_OF_THESE, ""]
     )
-    assert properties["new_tag"]["properties"]["branch"]["enum"] == ["Evento", "Conteúdo", ""]
     sent_text = json.loads(request.content)["messages"][0]["content"][0]["text"]
     assert "mosaico de 1 mídia" in sent_text
+    assert sent_text.endswith("Ramos para a tag nova:\nEvento\nConteúdo")
 
 
 def test_the_exif_date_brings_the_calendar_of_the_library(make_client, app_dirs: Path) -> None:

@@ -68,6 +68,8 @@ class EvalGroup(Base):
     group_tag: Mapped[str | None]
     # A tag nova que o modelo propôs: `{branch, name}`.
     new_tag: Mapped[dict[str, str] | None] = mapped_column(JSON)
+    # A tag que o modelo daria sem lista nenhuma, com o caminho real quando a árvore a tem.
+    ideal_tag: Mapped[str | None]
     description: Mapped[str | None]
     # O protocolo da resposta, como no grupo da classificação, com o motivo de atenção e os
     # candidatos que foram no pedido.
@@ -84,6 +86,8 @@ class EvalGroup(Base):
     # O cosseno entre o nome da tag nova e o nome da tag escondida, de -1 a 1; nulo quando não foi
     # medido.
     name_similarity: Mapped[float | None]
+    # O mesmo cosseno para o nome da tag ideal, medido nos grupos de evento inédito.
+    ideal_similarity: Mapped[float | None]
     calls: Mapped[int | None]
     seconds: Mapped[float | None]
     failure_reason: Mapped[str | None]

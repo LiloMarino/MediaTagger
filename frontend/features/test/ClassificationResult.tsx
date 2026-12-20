@@ -38,6 +38,9 @@ export function ClassificationResult({ result }: ClassificationResultProps) {
                 )}
               </div>
               {outcome.description && <p className="text-sm">{outcome.description}</p>}
+              {outcome.ideal_tag && (
+                <p className="text-sm text-muted-foreground">Tag ideal: {outcome.ideal_tag}</p>
+              )}
               <CalendarNote calendar={outcome.calendar} />
             </>
           ) : (

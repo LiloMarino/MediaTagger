@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 
 import { ReviewGroupCard } from '@/features/review/ReviewGroupCard'
+import { SuggestedTagsCard } from '@/features/review/SuggestedTagsCard'
 import { type ReviewFilter, useReviewGroups, useReviewSummary } from '@/shared/api/review'
 import { CountRow } from '@/shared/components/CountRow'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -122,6 +123,9 @@ export function ReviewPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Tags sugeridas para vários grupos */}
+      {filter === 'pending' && <SuggestedTagsCard />}
 
       {/* Filtro */}
       <Tabs

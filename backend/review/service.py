@@ -2,7 +2,7 @@
 gravação dos sidecars lê."""
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, NamedTuple, Self, cast
@@ -24,7 +24,8 @@ from ..inventory.models import InventoryItem
 from ..mediafiles import MediaKind, relative_to_inbox
 from ..similarity import learning
 from ..state import StateDatabase
-from .models import PhotoReview
+from ..tagpaths import clean_tag_path, find_tag, normalize_tag_path, tag_index
+from .models import PhotoReview, RefusedTag
 
 # O estado de uma foto na tela: o gravado (`edited`, `approved`, `rejected`) ou `to_review`, sem
 # decisão ou com a decisão vencida.
@@ -175,6 +176,8 @@ class ReviewGroup(BaseModel):
     tag: str | None
     # A tag nova que o modelo propõe, em `new`.
     new_tag: ReviewNewTag | None
+    # A tag que o modelo daria sem lista nenhuma; nula no grupo das fotos parecidas.
+    ideal_tag: str | None
     description: str | None
     failure_reason: str | None
     # O protocolo da resposta (D13): o tipo, o que falta num tipo que pede complemento e os
@@ -209,6 +212,24 @@ def _state_count(name: str) -> Label[int]:
     return func.coalesce(func.sum(case((_photo_state() == name, 1), else_=0)), 0).label(name)
 
 
+def _refused_keys(session: Session) -> set[str]:
+    """As tags sugeridas recusadas, pelo caminho normalizado."""
+    return set(session.scalars(select(RefusedTag.key)))
+
+
+def _new_tag_key(branch: str | None, name: str | None) -> str:
+    return normalize_tag_path(f"{branch}/{name}")
+
+
+def _outcome_after_refusal(
+    outcome: str | None, new_branch: str | None, new_name: str | None, refused: set[str]
+) -> GroupOutcome:
+    """O desfecho do grupo na tela: a tag nova que a pessoa recusou deixa o grupo sem tag."""
+    if outcome == "new" and _new_tag_key(new_branch, new_name) in refused:
+        return "none_of_these"
+    return cast(GroupOutcome, outcome)
+
+
 def _group_matches(group: ReviewGroup, review_filter: ReviewFilter) -> bool:
     match review_filter:
         case "pending":
@@ -224,6 +245,7 @@ def list_groups(
 ) -> ReviewGroups:
     """Os grupos na ordem do tempo, o sem data por último; com `attention_only`, só os grupos em
     que o modelo pede atenção."""
+    refused = _refused_keys(session)
     rows = session.execute(
         _reviewable(
             select(
@@ -237,21 +259,23 @@ def list_groups(
     ).all()
     found: list[ReviewGroup] = []
     for group, to_review, edited, approved, rejected in rows:
+        outcome = _outcome_after_refusal(group.outcome, group.new_branch, group.new_name, refused)
         review_group = ReviewGroup(
             key=group_key(group.id),
             id=group.id,
             starts_at=group.starts_at,
             ends_at=group.ends_at,
-            outcome=cast(GroupOutcome, group.outcome),
+            outcome=outcome,
             level=cast(ClassificationLevel | None, group.level),
             tag=group.tag,
             new_tag=(
                 None
-                if group.outcome != "new"
+                if outcome != "new"
                 else ReviewNewTag(
                     branch=cast(str, group.new_branch), name=cast(str, group.new_name)
                 )
             ),
+            ideal_tag=group.ideal_tag,
             description=group.description,
             failure_reason=group.failure_reason,
             kind=cast(AnswerKind | None, group.kind),
@@ -316,6 +340,7 @@ def list_photos(
         _filter_condition(review_filter),
     ]
     total = session.scalar(_reviewable(select(func.count())).where(*conditions)) or 0
+    refused = _refused_keys(session)
     rows = session.execute(
         _reviewable(
             select(
@@ -324,6 +349,8 @@ def list_photos(
                 InventoryItem.kind,
                 InventoryItem.duration_seconds,
                 ClassificationGroup.outcome,
+                ClassificationGroup.new_branch,
+                ClassificationGroup.new_name,
                 ClassificationGroup.failure_reason,
                 GroupMember.content_tag,
                 GroupMember.suggested_tags,
@@ -343,7 +370,7 @@ def list_photos(
             kind=cast(MediaKind, kind),
             duration_seconds=duration_seconds,
             state=cast(PhotoState, state),
-            status=cast(GroupOutcome, outcome),
+            status=_outcome_after_refusal(outcome, new_branch, new_name, refused),
             failure_reason=failure_reason,
             content_tag=content_tag,
             suggested_tags=suggested,
@@ -355,6 +382,8 @@ def list_photos(
             kind,
             duration_seconds,
             outcome,
+            new_branch,
+            new_name,
             failure_reason,
             content_tag,
             suggested,
@@ -416,8 +445,9 @@ class _Photo:
     content_hash: str
     status: str
     suggested_tags: list[str]
-    # O ramo da tag nova do grupo, quando o desfecho dele é `new`.
+    # O ramo e o nome da tag nova do grupo, quando o desfecho dele é `new`.
     new_branch: str | None
+    new_name: str | None
     # A tag que o modelo deu ao grupo e o tipo da resposta dele.
     group_tag: str | None
     kind: str | None
@@ -425,6 +455,8 @@ class _Photo:
     alternatives: list[str] | None
     review: PhotoReview | None
     state: PhotoState
+    # A pessoa recusou a tag nova do grupo: a foto fica sem ela.
+    new_tag_refused: bool = False
 
     @property
     def tags(self) -> list[str]:
@@ -449,6 +481,7 @@ def _load_photos(session: Session, target: ReviewTarget) -> list[_Photo]:
                 ClassificationGroup.outcome,
                 GroupMember.suggested_tags,
                 ClassificationGroup.new_branch,
+                ClassificationGroup.new_name,
                 ClassificationGroup.tag,
                 ClassificationGroup.kind,
                 ClassificationGroup.alternatives,
@@ -459,7 +492,13 @@ def _load_photos(session: Session, target: ReviewTarget) -> list[_Photo]:
         .where(*conditions)
         .order_by(InventoryItem.path)
     )
-    return [_Photo(*row) for row in rows]
+    photos = [_Photo(*row) for row in rows]
+    refused = _refused_keys(session)
+    for photo in photos:
+        photo.new_tag_refused = photo.status == "new" and (
+            _new_tag_key(photo.new_branch, photo.new_name) in refused
+        )
+    return photos
 
 
 def _write(session: Session, photo: _Photo, state: PhotoState, tags: list[str]) -> None:
@@ -664,6 +703,126 @@ def present_tags(session: Session, target: ReviewTarget) -> list[PresentTag]:
     return [PresentTag(path=path, count=count) for path, count in sorted(counts.items())]
 
 
+# --- as tags sugeridas ----------------------------------------------------------------------------
+
+# A tag ideal que o digiKam ainda não tem e que este tanto de grupos pede vira uma sugestão no topo
+# da tela; com menos grupos, ela aparece no cartão do grupo.
+SHARED_SUGGESTION_GROUPS = 2
+
+SuggestionDecision = Literal["create", "rename", "refuse"]
+
+
+class SuggestedTag(BaseModel):
+    """Uma tag ideal que o digiKam não tem, pedida por um ou mais grupos a revisar."""
+
+    # O caminho normalizado: a identidade da sugestão e o que a recusa guarda.
+    key: str
+    # O caminho na grafia mais pedida entre os grupos.
+    name: str
+    groups: int
+    # As fotos a revisar desses grupos.
+    media: int
+    group_ids: list[int]
+
+
+class SuggestedTags(BaseModel):
+    # As pedidas por 2 ou mais grupos, para a lista do topo.
+    shared: list[SuggestedTag]
+    # As pedidas por um grupo só, para o cartão dele.
+    single: list[SuggestedTag]
+
+
+def _most_asked_spelling(groups: Sequence[ReviewGroup]) -> str:
+    """A grafia da tag ideal que mais grupos deram; no empate, a do grupo mais antigo."""
+    counts = Counter(cast(str, group.ideal_tag) for group in groups)
+    oldest = {
+        spelling: min(group.id for group in groups if group.ideal_tag == spelling)
+        for spelling in counts
+    }
+    return min(counts, key=lambda spelling: (-counts[spelling], oldest[spelling]))
+
+
+def _by_media(suggestion: SuggestedTag) -> tuple[int, str]:
+    return (-suggestion.media, suggestion.name)
+
+
+def suggested_tags(session: Session, known_tags: Iterable[str]) -> SuggestedTags:
+    """As tags ideais dos grupos a revisar que o digiKam (`known_tags`, a árvore inteira) não tem e
+    a pessoa não recusou, agrupadas pelo caminho normalizado. Só o grupo respondido pelo modelo
+    pede tag ideal. O grupo de tag nova pedida por ele só entra na lista do topo: o cartão dele já
+    mostra a tag nova."""
+    known = tag_index(known_tags)
+    refused = _refused_keys(session)
+    asked: dict[str, list[ReviewGroup]] = {}
+    for group in list_groups(session, "pending").groups:
+        if group.level == 0 or group.ideal_tag is None:
+            continue
+        key = normalize_tag_path(group.ideal_tag)
+        if key not in known and key not in refused:
+            asked.setdefault(key, []).append(group)
+
+    shared: list[SuggestedTag] = []
+    single: list[SuggestedTag] = []
+    for key, groups in asked.items():
+        suggestion = SuggestedTag(
+            key=key,
+            name=_most_asked_spelling(groups),
+            groups=len(groups),
+            media=sum(group.to_review + group.edited for group in groups),
+            group_ids=sorted(group.id for group in groups),
+        )
+        if len(groups) >= SHARED_SUGGESTION_GROUPS:
+            shared.append(suggestion)
+        elif groups[0].outcome != "new":
+            single.append(suggestion)
+    return SuggestedTags(shared=sorted(shared, key=_by_media), single=sorted(single, key=_by_media))
+
+
+def decide_suggested_tag(
+    session: Session,
+    known_tags: Sequence[str],
+    key: str,
+    decision: SuggestionDecision,
+    new_name: str | None = None,
+) -> ReviewActionResult:
+    """Decide por todos os grupos que pediram a tag sugerida `key`. `create` e `rename` acrescentam
+    o caminho (o sugerido, ou `new_name`) às fotos a revisar e editadas desses grupos, junto das
+    tags que cada uma já leva, e as aprovam; `refuse` guarda o nome e deixa cada grupo com a
+    escolha do modelo."""
+    suggestions = suggested_tags(session, known_tags)
+    found = next(
+        (item for item in [*suggestions.shared, *suggestions.single] if item.key == key), None
+    )
+    if found is None:
+        raise ReviewError("Essa tag sugerida não vale mais: a lista mudou.")
+    if decision == "refuse":
+        session.add(RefusedTag(key=key))
+        session.commit()
+        return ReviewActionResult(changed=found.media, skipped=0)
+
+    path = found.name
+    if decision == "rename":
+        path = clean_tag_path(new_name or "")
+        if path is None:
+            raise ReviewError(
+                "O caminho da tag precisa ter ao menos dois níveis, "
+                f"cada um de 1 a {MAX_NEW_TAG_NAME_LENGTH} caracteres."
+            )
+    # A tag que o digiKam já tem entra com o caminho real dele.
+    path = find_tag(path, known_tags) or path
+    changed = 0
+    photos: list[_Photo] = []
+    for group_id in found.group_ids:
+        photos.extend(_load_photos(session, ReviewTarget(group=group_key(group_id))))
+    for photo in photos:
+        if photo.state in ("to_review", "edited"):
+            _write(session, photo, "approved", list(dict.fromkeys([*photo.tags, path])))
+            changed += 1
+    session.commit()
+    sync_index(session, [photo.item_id for photo in photos])
+    return ReviewActionResult(changed=changed, skipped=0)
+
+
 # --- a aprovação -------------------------------------------------------------------------------
 
 
@@ -688,7 +847,7 @@ def approve(
     photos = _load_photos(session, target)
 
     def takes_new_tag(photo: _Photo) -> bool:
-        return photo.state == "to_review" and photo.status == "new"
+        return photo.state == "to_review" and photo.status == "new" and not photo.new_tag_refused
 
     def takes_complement(photo: _Photo) -> bool:
         return (

@@ -34,7 +34,7 @@ from ..similarity.index import SimilarIndex, Votes
 from ..similarity.signal import SimilarSignal, prepare_signal
 from ..state import StateDatabase, utc_now
 from .models import EvalGroup, EvalItem, EvalRun
-from .names import name_similarity
+from .names import leaf_name, name_similarity
 from .report import GroupRows, Report, Simulation, compute_report
 from .sampling import (
     UNSEEN_WINDOW,
@@ -277,8 +277,12 @@ def _process_group(
         )
     # O modelo recebe só as imagens, as datas, os candidatos e a lista de tags: as tags
     # verdadeiras ficam de fora, e a tag escondida do grupo inédito sai da lista.
+    # A tag escondida não sai da árvore conhecida: a tag ideal que coincide com ela ganha o caminho
+    # real, mesmo sem estar na lista do modelo.
     choices = TagChoices(
-        [tag for tag in settings.choices.tag_paths if tag != hidden], settings.choices.branches
+        [tag for tag in settings.choices.tag_paths if tag != hidden],
+        settings.choices.branches,
+        [*settings.choices.tag_paths, *settings.choices.known_tags],
     )
     # O voto das fotos parecidas nunca vê o próprio evento: as fotos do grupo e as tiradas a até
     # `UNSEEN_WINDOW` dele ficam de fora do índice.
@@ -304,17 +308,33 @@ def _process_group(
     )
     result = ask_group(request, choices, settings.model, settings.options, transport)
     similarity = None
-    if hidden is not None and result.answer is not None and result.answer.new_tag is not None:
+    ideal_similarity = None
+    answer = result.answer
+    if hidden is not None and answer is not None and (answer.new_tag or answer.ideal_tag):
         embedding_model = _embedding_model(database, group_id, settings.model, transport)
+        new_tag, ideal = answer.new_tag, answer.ideal_tag
         if embedding_model is not None:
-            similarity = name_similarity(
-                settings.model.base_url,
-                embedding_model=embedding_model,
-                proposed_name=result.answer.new_tag.name,
-                expected_tag=hidden,
-                timeout=settings.model.timeout,
-                transport=transport,
-            )
+            if new_tag is not None:
+                similarity = name_similarity(
+                    settings.model.base_url,
+                    embedding_model=embedding_model,
+                    proposed_name=new_tag.name,
+                    expected_tag=hidden,
+                    timeout=settings.model.timeout,
+                    transport=transport,
+                )
+            if ideal is not None and new_tag is not None and leaf_name(ideal) == new_tag.name:
+                # A tag nova é a própria ideal: o nome é o mesmo e a medida também.
+                ideal_similarity = similarity
+            elif ideal is not None:
+                ideal_similarity = name_similarity(
+                    settings.model.base_url,
+                    embedding_model=embedding_model,
+                    proposed_name=leaf_name(ideal),
+                    expected_tag=hidden,
+                    timeout=settings.model.timeout,
+                    transport=transport,
+                )
 
     # O resultado vai para o banco assim que sai: uma parada ou uma queda perde no máximo o grupo
     # em curso.
@@ -339,6 +359,7 @@ def _process_group(
                 if answer.new_tag is None
                 else {"branch": answer.new_tag.branch, "name": answer.new_tag.name}
             )
+            group.ideal_tag = answer.ideal_tag
             group.description = answer.description
             group.kind = answer.kind
             group.missing = answer.missing or None
@@ -347,6 +368,7 @@ def _process_group(
             group.confidence = answer.confidence
             group.attention = answer_attention(answer, candidates)
             group.name_similarity = similarity
+            group.ideal_similarity = ideal_similarity
             items = session.scalars(
                 select(EvalItem).where(EvalItem.group_id == group_id).order_by(EvalItem.id)
             )
@@ -375,7 +397,11 @@ def make_work(
             tag_paths = list(run.tag_paths)
             settings = _RunSettings(
                 ModelSettings(run.base_url, run.model, run.max_side, timeout),
-                TagChoices(tag_paths, list(run.branches)),
+                TagChoices(
+                    tag_paths,
+                    list(run.branches),
+                    [] if source is None else [tag.path for tag in source.library.tags],
+                ),
                 CallOptions(run.mosaic_size, run.use_calendar),
                 index=None,
                 usage={}

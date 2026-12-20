@@ -107,11 +107,14 @@ def test_the_schema_offers_the_tags_none_of_these_the_protocol_and_the_cell_numb
 
     assert properties["kind"]["enum"] == ["existing", "needs_complement", "new"]
     assert properties["tag"]["enum"] == [NATAL, PRAIA, NONE_OF_THESE, ""]
-    assert properties["new_tag"]["properties"]["branch"]["enum"] == ["Evento", "Lugar", ""]
+    assert "new_tag" not in properties
+    assert properties["ideal_tag"] == {"type": "string"}
     assert properties["alternatives"]["items"]["enum"] == [NATAL, PRAIA]
     assert (properties["alternatives"]["maxItems"], properties["guesses"]["maxItems"]) == (3, 3)
     assert properties["confidence"]["enum"] == ["high", "medium", "low"]
     assert schema["required"] == list(properties)
+    # A ordem das propriedades é a ordem em que o modelo gera: descreve, dá a tag ideal e escolhe.
+    assert list(properties)[:3] == ["description", "ideal_tag", "kind"]
     outlier = properties["outliers"]["items"]["properties"]
     assert outlier["number"]["enum"] == [1, 2, 3]
     assert outlier["tag"]["enum"] == [NATAL, PRAIA]
@@ -168,13 +171,60 @@ def test_a_valid_answer_carries_the_tag_the_new_tag_and_the_outliers() -> None:
     assert (new.new_tag.branch, new.new_tag.name) == ("Evento", "Aniversário")
 
 
-@pytest.mark.parametrize("branch", ["", "Evento"])
-def test_a_new_tag_name_with_the_whole_path_counts_by_its_branch(branch: str) -> None:
-    result = validate_answer(answer("novo", new_tag=(branch, "Evento/Festa")), CHOICES, 1)
+def test_the_new_kind_adopts_the_ideal_tag_and_splits_it_into_branch_and_name() -> None:
+    result = validate_answer(answer("novo", ideal_tag="  evento /  Festa  "), CHOICES, 1)
 
     assert not isinstance(result, llm.Failure)
+    assert result.ideal_tag == "evento/Festa"
     assert result.new_tag is not None
     assert (result.new_tag.branch, result.new_tag.name) == ("Evento", "Festa")
+
+
+def test_the_message_asks_for_the_description_then_the_ideal_tag_then_the_choice() -> None:
+    candidates = [Candidate(tag=NATAL, reasons=["perto desta data"], share=0.5)]
+
+    text = group_message(CHOICES, cells=2, starts_at=None, ends_at=None, candidates=candidates)
+
+    assert text.index('"description"') < text.index('"ideal_tag"') < text.index('"kind"')
+    # As pistas do acervo vêm depois do protocolo e antes da lista.
+    assert text.index('"kind"') < text.index("Pistas do acervo") < text.index("\n\nTags:\n")
+    assert "new_tag" not in text
+
+
+@pytest.mark.parametrize("ideal", ["", "Praia", "Evento/", "/Praia", "a/" + "x" * 61, "   "])
+def test_a_malformed_ideal_tag_is_dropped_without_failing_the_answer(ideal: str) -> None:
+    result = validate_answer(answer(NATAL, ideal_tag=ideal), CHOICES, 1)
+
+    assert not isinstance(result, llm.Failure)
+    assert (result.tag, result.ideal_tag) == (NATAL, None)
+
+
+def test_the_ideal_tag_that_matches_an_existing_tag_takes_the_real_path_and_votes_for_it() -> None:
+    result = validate_answer(
+        answer(NATAL, ideal_tag=" lugar /  PRAIA ", alternatives=[NATAL]), CHOICES, 1
+    )
+
+    assert not isinstance(result, llm.Failure)
+    assert result.ideal_tag == PRAIA
+    # A ideal que difere da escolha vai na frente das alternativas; a que repete a escolha sai.
+    assert result.alternatives == [PRAIA]
+
+
+def test_the_ideal_tag_that_equals_the_choice_does_not_enter_the_alternatives() -> None:
+    result = validate_answer(answer(NATAL, ideal_tag="evento/natal"), CHOICES, 1)
+
+    assert not isinstance(result, llm.Failure)
+    assert (result.ideal_tag, result.alternatives) == (NATAL, [])
+
+
+def test_the_ideal_tag_takes_the_real_path_of_a_tag_the_list_does_not_offer() -> None:
+    choices = TagChoices([NATAL, PRAIA], ["Evento", "Lugar"], ["Evento/Páscoa"])
+
+    result = validate_answer(answer(NATAL, ideal_tag="evento/pascoa"), choices, 1)
+
+    assert not isinstance(result, llm.Failure)
+    # A tag que a lista não oferece ganha o caminho real, mas não vira alternativa.
+    assert (result.ideal_tag, result.alternatives) == ("Evento/Páscoa", [])
 
 
 @pytest.mark.parametrize(
@@ -187,9 +237,10 @@ def test_a_new_tag_name_with_the_whole_path_counts_by_its_branch(branch: str) ->
         answer(NATAL, [(1, "Tag/Que/Não/Existe")]),
         answer("novo", new_tag=("Sumiu", "X")),
         answer("novo", new_tag=("Evento", "a/b")),
-        answer("novo", new_tag=("Lugar", "Evento/Festa")),
         answer("novo", new_tag=("", "Evento/a/b")),
         answer("novo", new_tag=("Evento", "")),
+        answer("novo", ideal_tag="Praia"),
+        answer("novo"),
         answer(NATAL, kind="outro"),
         answer(NATAL, confidence="muito"),
         answer(NATAL, alternatives=["Tag/Que/Não/Existe"]),
@@ -300,6 +351,28 @@ def test_the_most_voted_tag_wins_and_a_tie_goes_to_the_first_call(tmp_path: Path
     tie = iter([answer(PRAIA), answer(NATAL)])
     result = ask(photos(tmp_path, 10), lambda request: completion(next(tie)), mosaic_size=9)
     assert answered(result).tag == PRAIA
+
+
+def test_the_group_ideal_tag_is_the_most_frequent_among_the_calls_and_a_tie_goes_to_the_winner(
+    tmp_path: Path,
+) -> None:
+    sources = photos(tmp_path, 12)
+
+    frequent = iter(
+        [
+            answer(PRAIA, ideal_tag="Conteúdo/Memes"),
+            answer(NATAL, ideal_tag="conteudo/ memes"),
+            answer(NATAL, ideal_tag="Evento/Festa"),
+        ]
+    )
+    result = ask(sources, lambda request: completion(next(frequent)), mosaic_size=4)
+    # A grafia é a da chamada vencedora quando ela está entre as mais frequentes.
+    assert answered(result).ideal_tag == "conteudo/memes"
+
+    # Empate de uma chamada cada: vale a ideal da chamada que venceu o voto da tag.
+    tie = iter([answer(PRAIA, ideal_tag="Lugar/Mar"), answer(NATAL, ideal_tag="Evento/Festa")])
+    result = ask(photos(tmp_path, 10), lambda request: completion(next(tie)), mosaic_size=9)
+    assert (answered(result).tag, answered(result).ideal_tag) == (PRAIA, "Lugar/Mar")
 
 
 def test_the_group_with_a_new_tag_or_none_of_these_has_no_tag_of_the_list(tmp_path: Path) -> None:

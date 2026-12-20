@@ -16,6 +16,9 @@ export type TagMode = ChangeTagsRequest['mode']
 export type ReviewTagsResult = components['schemas']['ReviewTagsResult']
 export type ReviewPhotoDraft = ReviewTagsResult['previous'][number]
 export type PresentTag = components['schemas']['PresentTag']
+export type SuggestedTags = components['schemas']['SuggestedTags']
+export type SuggestedTag = SuggestedTags['shared'][number]
+export type SuggestionDecision = components['schemas']['SuggestedTagDecisionRequest']['decision']
 
 const PAGE_SIZE = 60
 
@@ -123,4 +126,32 @@ export function usePresentReviewTags(target: ReviewTarget, enabled: boolean) {
     // A lista nasce da seleção de agora: cada abertura do diálogo lê de novo.
     gcTime: 0,
   })
+}
+
+// As tags ideais que o digiKam não tem: as pedidas por 2 ou mais grupos (`shared`) e por um só.
+export function useSuggestedTags() {
+  return useQuery({
+    queryKey: ['review', 'suggested-tags'],
+    queryFn: () => apiFetch<SuggestedTags>('/review/suggested-tags'),
+  })
+}
+
+// Cria e aplica, renomeia ou recusa a tag sugerida, por todos os grupos que a pediram.
+export function useDecideSuggestedTag() {
+  return useReviewMutation(
+    ({
+      key,
+      decision,
+      newName,
+    }: {
+      key: string
+      decision: SuggestionDecision
+      // O caminho novo, em `rename`.
+      newName?: string
+    }) =>
+      apiFetch<ReviewActionResult>('/review/suggested-tags/decide', {
+        method: 'POST',
+        body: JSON.stringify({ key, decision, new_name: newName }),
+      }),
+  )
 }

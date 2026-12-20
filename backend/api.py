@@ -79,6 +79,8 @@ class ClassifyTestAnswer(BaseModel):
     kind: Literal["suggestion"]
     # A tag da lista; nula em "nova" e em "nenhuma destas".
     tag: str | None
+    # A tag que o modelo daria sem lista nenhuma.
+    ideal_tag: str | None
     new_tag: NewTag | None
     description: str
     # O calendário que o pedido levou: vazio sem data no EXIF da foto.
@@ -352,6 +354,7 @@ def classify_test_photo(
             TagChoices(
                 [tag.path for tag in library.suggestible_tags],
                 [tag.path for tag in library.branch_tags],
+                [tag.path for tag in library.tags],
             ),
             ModelSettings(
                 config.model.base_url,
@@ -369,6 +372,7 @@ def classify_test_photo(
         outcome = ClassifyTestAnswer(
             kind="suggestion",
             tag=result.answer.tag,
+            ideal_tag=result.answer.ideal_tag,
             new_tag=result.answer.new_tag,
             description=result.answer.description,
             calendar=calendar if DEFAULT_OPTIONS.use_calendar else [],

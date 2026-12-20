@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from .. import llm
 from ..llm import NONE_OF_THESE, REASON_OUTSIDE_SCHEMA
+from ..tagpaths import MAX_SEGMENT_LENGTH, clean_tag_path, normalize_tag_path, tag_index
 from .evidence import (
     ORIGIN_TEXT,
     AnswerKind,
@@ -36,18 +37,19 @@ VIDEO_MOSAIC_COLUMNS = 3
 VIDEO_MOSAIC_FRAMES = 6
 
 # O tipo da resposta: uma tag da lista (`existing`), o tipo certo de uma tag que pede complemento
-# (`needs_complement`) ou uma tag nova num ramo da árvore (`new`, D4).
+# (`needs_complement`) ou a tag ideal do modelo, que a lista não tem, num ramo (`new`, D4).
 KIND_EXISTING: AnswerKind = "existing"
 KIND_COMPLEMENT: AnswerKind = "needs_complement"
 KIND_NEW: AnswerKind = "new"
 CONFIDENCES: tuple[Confidence, ...] = ("high", "medium", "low")
-MAX_NEW_TAG_NAME_LENGTH = 60
+MAX_NEW_TAG_NAME_LENGTH = MAX_SEGMENT_LENGTH
 MAX_GUESSES = 3
 MAX_ALTERNATIVES = 3
 GROUP_SCHEMA_NAME = "group_classification"
 NO_THUMBNAIL_REASON = "Nenhuma imagem do grupo está disponível."
 REASON_INVALID_NEW_TAG = (
-    f'tag nova inválida (ramo da lista e nome de 1 a {MAX_NEW_TAG_NAME_LENGTH} caracteres, sem "/")'
+    "tag nova inválida (a tag ideal começa por um ramo da lista e termina num nome de "
+    f'1 a {MAX_NEW_TAG_NAME_LENGTH} caracteres, sem "/")'
 )
 
 
@@ -78,10 +80,13 @@ class ModelSettings:
 
 @dataclass(frozen=True)
 class TagChoices:
-    """A lista fechada da D4: as tags que o modelo escolhe e os ramos onde ele propõe uma nova."""
+    """A lista fechada da D4: as tags que o modelo escolhe e os ramos onde ele propõe uma nova.
+    `known_tags` são todas as tags da árvore, as que o modelo não vê inclusive: é por elas que a
+    tag ideal ganha o caminho real."""
 
     tag_paths: Sequence[str]
     branches: Sequence[str]
+    known_tags: Sequence[str] = ()
 
 
 class NewTag(BaseModel):
@@ -105,6 +110,9 @@ class CallAnswer(BaseModel):
     # O que falta para fechar a instância e os nomes prováveis do complemento.
     missing: str
     guesses: list[str]
+    # A tag que o modelo daria sem lista nenhuma, com o caminho real quando a árvore já a tem.
+    ideal_tag: str | None
+    # Em `new`, a tag ideal repartida em ramo e nome.
     new_tag: NewTag | None
     alternatives: list[str]
     confidence: Confidence
@@ -120,20 +128,15 @@ def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dic
     kinds = [KIND_EXISTING, KIND_COMPLEMENT, *([KIND_NEW] if choices.branches else [])]
     return {
         "type": "object",
+        # A ordem das propriedades é a ordem em que o modelo gera: descreve, dá a tag ideal e só
+        # então escolhe.
         "properties": {
+            "description": {"type": "string"},
+            "ideal_tag": {"type": "string"},
             "kind": {"type": "string", "enum": kinds},
             "tag": {"type": "string", "enum": [*choices.tag_paths, NONE_OF_THESE, ""]},
             "missing": {"type": "string"},
             "guesses": {"type": "array", "items": {"type": "string"}, "maxItems": MAX_GUESSES},
-            "new_tag": {
-                "type": "object",
-                "properties": {
-                    "branch": {"type": "string", "enum": [*choices.branches, ""]},
-                    "name": {"type": "string"},
-                },
-                "required": ["branch", "name"],
-                "additionalProperties": False,
-            },
             "alternatives": {
                 "type": "array",
                 "items": {"type": "string", "enum": list(choices.tag_paths)},
@@ -154,19 +157,18 @@ def group_schema(choices: TagChoices, cells: int, *, video: bool = False) -> dic
                 },
                 "maxItems": 0 if video else cells,
             },
-            "description": {"type": "string"},
         },
         "required": [
+            "description",
+            "ideal_tag",
             "kind",
             "tag",
             "missing",
             "guesses",
-            "new_tag",
             "alternatives",
             "confidence",
             "attention",
             "outliers",
-            "description",
         ],
         "additionalProperties": False,
     }
@@ -190,8 +192,8 @@ def _evidence_text(candidates: Sequence[Candidate], origin: Origin | None) -> st
         lines.append(f"Origem dos arquivos: {ORIGIN_TEXT[origin]}.")
     if candidates:
         lines.append(
-            "Candidatos reunidos sem olhar a imagem, cada um com o motivo. São pistas: a imagem "
-            "decide."
+            "Pistas do acervo, candidatos reunidos sem olhar a imagem, cada um com o motivo. "
+            "Não são as opções: a imagem decide e a tag ideal vem de você."
         )
         lines.extend(
             f"- {candidate.tag}: {'; '.join(candidate.reasons)}" for candidate in candidates
@@ -209,12 +211,13 @@ def group_message(
     origin: Origin | None = None,
     video: bool = False,
 ) -> str:
-    """A instrução fixa da chamada: o mosaico numerado, as datas, o protocolo da resposta, os
-    candidatos com o motivo e a lista de tags. Com `video`, a imagem é um vídeo só e os `cells`
-    números são quadros dele."""
+    """A instrução fixa da chamada: o mosaico numerado, as datas, o protocolo da resposta
+    (descrever, dar a tag ideal e só então escolher), as pistas do acervo e a lista de tags. Com
+    `video`, a imagem é um vídeo só e os `cells` números são quadros dele."""
+    subject = "vídeo" if video else "grupo"
     new_rule = (
-        f'"{KIND_NEW}" quando nenhuma tag serve e o grupo merece uma tag nova: preencha "new_tag" '
-        "com um dos ramos listados e um nome curto, em português, no nível do tipo e sem o ano. "
+        f'"{KIND_NEW}" quando nenhuma tag da lista descreve o que a imagem mostra: adota a sua '
+        '"ideal_tag", que começa por um dos ramos listados. '
         "Uma tag de evento serve só se for o mesmo tipo de acontecimento que a imagem mostra: um "
         "casamento não é um aniversário, uma viagem não é uma formatura. Quando a imagem mostra "
         f'um acontecimento que nenhuma tag da lista descreve, use "{KIND_NEW}" mesmo que exista '
@@ -223,17 +226,23 @@ def group_message(
         if choices.branches
         else ""
     )
+    describe = f'Em "description", escreva uma frase curta, em português, sobre o {subject}. '
+    ideal = (
+        'Em "ideal_tag", escreva o caminho "Ramo/Nome" da tag que você daria ao '
+        f"{subject} se não existisse lista nenhuma, exista ela ou não: em português, no nível "
+        "do tipo e sem o ano. "
+    )
     protocol = (
-        'Em "kind", diga o tipo da resposta: '
+        'Só então, em "kind", diga o tipo da resposta: '
         f'"{KIND_EXISTING}" quando uma tag da lista serve ao grupo inteiro, com a instância '
         "incluída; "
         f'"{KIND_COMPLEMENT}" quando a tag da lista é o tipo certo mas a instância (de quem é, '
         'de onde é) não aparece na imagem nem nos candidatos: ponha o tipo em "tag", diga em '
         '"missing" o que falta e dê em "guesses" até 3 nomes prováveis para o complemento; '
         f"{new_rule}"
-        f'Se nada serve, responda "tag" com "{NONE_OF_THESE}". Fora do caso "{KIND_NEW}", deixe '
-        '"branch" e "name" vazios. Em "alternatives", dê até 3 outras tags da lista que também '
-        'poderiam servir. Em "confidence", diga "high", "medium" ou "low" conforme a evidência. '
+        f'Se nada serve, responda "tag" com "{NONE_OF_THESE}". '
+        'Em "alternatives", dê até 3 outras tags da lista que também poderiam servir. '
+        'Em "confidence", diga "high", "medium" ou "low" conforme a evidência. '
         'Em "attention", escreva em poucas palavras o que a pessoa que revisa deve olhar, ou '
         "deixe vazio. "
     )
@@ -243,10 +252,7 @@ def group_message(
             "espalhados pela duração dele, cada um com o número no canto. Os números são quadros "
             f"do mesmo vídeo, não mídias diferentes.{_when(starts_at, ends_at, video=True)} "
         )
-        closing = (
-            'Em "outliers", deixe a lista vazia. Em "description", escreva uma frase curta, em '
-            "português, sobre o vídeo."
-        )
+        closing = 'Em "outliers", deixe a lista vazia.'
     else:
         noun = "mídia" if cells == 1 else "mídias"
         opening = (
@@ -257,10 +263,10 @@ def group_message(
         closing = (
             'Em "outliers", liste só as mídias que destoam do grupo, cada uma com o número e a '
             "tag da lista que descreve o que ela mostra; se nenhuma destoa, deixe a lista "
-            'vazia. Em "description", escreva uma frase curta, em português, sobre o grupo.'
+            "vazia."
         )
     return (
-        f"{opening}{protocol}{closing}"
+        f"{opening}{describe}{ideal}{protocol}{closing}"
         f"{_evidence_text(candidates, origin)}"
         "\n\nTags:\n"
         + "\n".join(choices.tag_paths)
@@ -290,11 +296,7 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
     if not isinstance(answer, dict):
         return _outside_schema(text)
     kind, tag = answer.get("kind"), answer.get("tag")
-    description, outliers, new_tag = (
-        answer.get("description"),
-        answer.get("outliers"),
-        answer.get("new_tag"),
-    )
+    description, outliers = answer.get("description"), answer.get("outliers")
     missing, attention, confidence = (
         answer.get("missing"),
         answer.get("attention"),
@@ -334,20 +336,16 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
             return _outside_schema(text)
         found.setdefault(number, outlier_tag)
 
+    ideal = _ideal_tag(answer.get("ideal_tag"), choices)
     chosen_new: NewTag | None = None
     if kind == KIND_NEW:
-        branch = new_tag.get("branch") if isinstance(new_tag, dict) else None
-        name = new_tag.get("name") if isinstance(new_tag, dict) else None
-        name = name.strip() if isinstance(name, str) else ""
-        # O nome que traz o caminho inteiro ("Evento/Festa") vale pelo ramo da frente quando o ramo
-        # veio vazio ou é esse mesmo.
-        prefix, _, leaf = name.rpartition("/")
-        if prefix in choices.branches and branch in ("", prefix):
-            branch, name = prefix, leaf.strip()
-        valid_name = 0 < len(name) <= MAX_NEW_TAG_NAME_LENGTH and "/" not in name
-        if not isinstance(branch, str) or branch not in choices.branches or not valid_name:
+        chosen_new = None if ideal is None else _split_new_tag(ideal, choices.branches)
+        if chosen_new is None:
             return llm.Failure(kind="failure", reason=REASON_INVALID_NEW_TAG, raw_text=text)
-        chosen_new = NewTag(branch=branch, name=name)
+    # A tag ideal que a lista oferece e que a escolha não é conta como voto: vai na frente das
+    # alternativas.
+    if ideal is not None and ideal in choices.tag_paths:
+        alternatives = [ideal, *alternatives]
     return CallAnswer(
         kind=cast(AnswerKind, kind),
         tag=chosen_tag,
@@ -356,13 +354,38 @@ def validate_answer(text: str, choices: TagChoices, cells: int) -> CallAnswer | 
         guesses=[
             guess for guess in guesses if len(guess) <= MAX_NEW_TAG_NAME_LENGTH and "/" not in guess
         ],
+        ideal_tag=ideal,
         new_tag=chosen_new,
-        alternatives=[alternative for alternative in alternatives if alternative != chosen_tag],
+        alternatives=list(
+            dict.fromkeys(alternative for alternative in alternatives if alternative != chosen_tag)
+        )[:MAX_ALTERNATIVES],
         confidence=cast(Confidence, confidence),
         attention=attention.strip(),
         outliers=[Outlier(number=number, tag=tag) for number, tag in found.items()],
         description=description.strip(),
     )
+
+
+def _ideal_tag(value: object, choices: TagChoices) -> str | None:
+    """A tag ideal com o caminho real da árvore quando ela já existe lá; `None` quando o texto
+    não é um caminho `Ramo/Nome`."""
+    cleaned = clean_tag_path(value) if isinstance(value, str) else None
+    if cleaned is None:
+        return None
+    known = tag_index([*choices.tag_paths, *choices.known_tags])
+    return known.get(normalize_tag_path(cleaned), cleaned)
+
+
+def _split_new_tag(ideal: str, branches: Sequence[str]) -> NewTag | None:
+    """A tag ideal repartida no ramo da lista que a abre e no nome, o segmento que sobra."""
+    key = normalize_tag_path(ideal)
+    segments = ideal.split("/")
+    # O ramo mais comprido que abre o caminho vale.
+    for branch in sorted(branches, key=lambda item: item.count("/"), reverse=True):
+        depth = branch.count("/") + 1
+        if key.startswith(normalize_tag_path(branch) + "/") and len(segments) == depth + 1:
+            return NewTag(branch=branch, name=segments[-1])
+    return None
 
 
 @dataclass(frozen=True)
@@ -373,6 +396,8 @@ class GroupAnswer:
     # A tag da lista (o tipo, em `needs_complement`); nula em `new` e em "nenhuma destas".
     tag: str | None
     new_tag: NewTag | None
+    # A tag que o modelo daria sem lista nenhuma; nula quando ele não deu um caminho válido.
+    ideal_tag: str | None
     description: str
     # A tag de conteúdo de cada mídia que destoa, pela posição dela no grupo.
     content_tags: dict[int, str]
@@ -401,6 +426,26 @@ def _vote(answers: Sequence[CallAnswer]) -> CallAnswer:
     votes = Counter((answer.kind, answer.tag) for answer in answers)
     top = max(votes.values())
     return next(answer for answer in answers if votes[(answer.kind, answer.tag)] == top)
+
+
+def _vote_ideal(answers: Sequence[CallAnswer], winner: CallAnswer) -> str | None:
+    """A tag ideal mais frequente entre as chamadas, comparada normalizada. Na `new` a tag ideal
+    é a própria escolha; no empate vale a da chamada vencedora."""
+    if winner.kind == KIND_NEW:
+        return winner.ideal_tag
+    counts = Counter(
+        normalize_tag_path(answer.ideal_tag) for answer in answers if answer.ideal_tag is not None
+    )
+    if not counts:
+        return None
+    top = max(counts.values())
+    leaders = {key for key, count in counts.items() if count == top}
+    ordered = [winner, *answers]
+    return next(
+        answer.ideal_tag
+        for answer in ordered
+        if answer.ideal_tag is not None and normalize_tag_path(answer.ideal_tag) in leaders
+    )
 
 
 @dataclass(frozen=True)
@@ -509,6 +554,7 @@ def ask_group(
         kind=winner.kind,
         tag=None if winner.tag in (None, NONE_OF_THESE) else winner.tag,
         new_tag=winner.new_tag,
+        ideal_tag=_vote_ideal(answers, winner),
         description=winner.description,
         content_tags=content_tags,
         missing=winner.missing,

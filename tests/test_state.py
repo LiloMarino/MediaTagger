@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0004"
+HEAD_REVISION = "v1_0005"
+LEVEL_REVISION = "v1_0004"
 CLEANUP_REVISION = "v1_0003"
 RANGE_REVISION = "v1_0002"
 
@@ -106,6 +107,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        LEVEL_REVISION,
         CLEANUP_REVISION,
         RANGE_REVISION,
         INITIAL_REVISION,
@@ -176,6 +178,34 @@ def test_the_level_migration_marks_the_answered_groups_as_answered_by_the_model(
         assert version.all() == [HEAD_REVISION]
     # O grupo respondido antes era do modelo; o que espera resposta segue sem nível.
     assert levels == {1: 1, 2: None}
+    engine.dispose()
+
+
+def test_the_ideal_tag_migration_adds_the_columns_and_keeps_the_answered_groups(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, LEVEL_REVISION)
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO classification_group (id, signature, media_count, outcome, level) "
+            "VALUES (1, 'answered', 3, 'tag', 1)"
+        )
+
+    upgrade_to_head(engine)
+
+    inspector = inspect(engine)
+    assert {"ideal_tag"} <= {
+        column["name"] for column in inspector.get_columns("classification_group")
+    }
+    assert {"ideal_tag", "ideal_similarity"} <= {
+        column["name"] for column in inspector.get_columns("eval_group")
+    }
+    assert "refused_tag" in inspector.get_table_names()
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("SELECT id, outcome, ideal_tag FROM classification_group")
+        # O grupo respondido antes da migração segue com a resposta e sem tag ideal.
+        assert [tuple(row) for row in rows] == [(1, "tag", None)]
     engine.dispose()
 
 

@@ -407,6 +407,8 @@ def test_openapi_has_stable_operation_ids_and_schema_names(client) -> None:
         "list_present_tags",
         "restore_photo_tags",
         "swap_group_tag",
+        "list_suggested_tags",
+        "decide_suggested_tag",
     }
     names = set(document["components"]["schemas"])
     assert {"AppConfig", "ConfigResponse", "ModelsResponse", "DiagnosticsReport"} <= names

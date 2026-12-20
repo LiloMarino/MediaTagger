@@ -549,6 +549,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/review/suggested-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Suggested Tags
+         * @description As tags ideais que o digiKam não tem: pedidas por 2 ou mais grupos (lista do topo) e por um
+         *     grupo só (cartão do grupo). Sem banco do digiKam escolhido, não há como saber o que falta na
+         *     árvore e a lista vem vazia.
+         */
+        get: operations["list_suggested_tags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/review/suggested-tags/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide Suggested Tag
+         * @description Aprova (`create`, ou `rename` com outro caminho) a tag sugerida para todos os grupos que a
+         *     pediram, ou a recusa. A tag só nasce no digiKam na Aplicação.
+         */
+        post: operations["decide_suggested_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/review/photos": {
         parameters: {
             query?: never;
@@ -1677,6 +1720,8 @@ export interface components {
             kind: "suggestion";
             /** Tag */
             tag: string | null;
+            /** Ideal Tag */
+            ideal_tag: string | null;
             new_tag: components["schemas"]["NewTag"] | null;
             /** Description */
             description: string;
@@ -2235,6 +2280,18 @@ export interface components {
             /** Status */
             status: string;
         };
+        /**
+         * IdealTagReport
+         * @description A tag que o modelo daria sem lista nenhuma, contra as tags da mídia, nos grupos com a lista
+         *     inteira; o grupo sem tag ideal conta como erro.
+         */
+        IdealTagReport: {
+            exact: components["schemas"]["Rate"];
+            branch: components["schemas"]["Rate"];
+            /** Without Ideal */
+            without_ideal: number;
+            unseen_name: components["schemas"]["NameQuality"];
+        };
         /** InboxCounts */
         InboxCounts: {
             /** Photos */
@@ -2608,6 +2665,7 @@ export interface components {
             ceiling: components["schemas"]["Rate"];
             unseen: components["schemas"]["UnseenEvents"];
             name_quality: components["schemas"]["NameQuality"];
+            ideal: components["schemas"]["IdealTagReport"];
             one_click: components["schemas"]["Rate"];
             attention: components["schemas"]["AttentionReport"];
             groups: components["schemas"]["GroupOutcomes"];
@@ -2697,6 +2755,8 @@ export interface components {
             /** Tag */
             tag: string | null;
             new_tag: components["schemas"]["ReviewNewTag"] | null;
+            /** Ideal Tag */
+            ideal_tag: string | null;
             /** Description */
             description: string | null;
             /** Failure Reason */
@@ -3017,6 +3077,41 @@ export interface components {
              * @default false
              */
             simulate_approvals: boolean;
+        };
+        /**
+         * SuggestedTag
+         * @description Uma tag ideal que o digiKam não tem, pedida por um ou mais grupos a revisar.
+         */
+        SuggestedTag: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            /** Groups */
+            groups: number;
+            /** Media */
+            media: number;
+            /** Group Ids */
+            group_ids: number[];
+        };
+        /** SuggestedTagDecisionRequest */
+        SuggestedTagDecisionRequest: {
+            /** Key */
+            key: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "create" | "rename" | "refuse";
+            /** New Name */
+            new_name?: string | null;
+        };
+        /** SuggestedTags */
+        SuggestedTags: {
+            /** Shared */
+            shared: components["schemas"]["SuggestedTag"][];
+            /** Single */
+            single: components["schemas"]["SuggestedTag"][];
         };
         /** SwapGroupTagRequest */
         SwapGroupTagRequest: {
@@ -3911,6 +4006,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewGroups"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suggested_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedTags"];
+                };
+            };
+        };
+    };
+    decide_suggested_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestedTagDecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewActionResult"];
                 };
             };
             /** @description Validation Error */

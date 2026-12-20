@@ -22,6 +22,8 @@ from .service import (
     ReviewSummary,
     ReviewTagsResult,
     ReviewTarget,
+    SuggestedTags,
+    SuggestionDecision,
     TagMode,
 )
 
@@ -59,6 +61,14 @@ class ApproveRequest(ActionRequest):
     new_tag_name: str | None = None
 
 
+class SuggestedTagDecisionRequest(BaseModel):
+    # A chave da tag sugerida que o GET devolveu.
+    key: str
+    decision: SuggestionDecision
+    # O caminho novo, em `rename`.
+    new_name: str | None = None
+
+
 def _bad_request(error: ReviewError) -> HTTPException:
     return HTTPException(status_code=400, detail=str(error))
 
@@ -67,6 +77,11 @@ def _suggestible_tags(config: AppConfig) -> tuple[Tag, ...]:
     if not config.digikam.database.strip():
         raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
     return read_library_or_400(config, with_items=False).suggestible_tags
+
+
+def _library_tag_paths(config: AppConfig) -> list[str]:
+    """Todas as tags da árvore do digiKam, as que o modelo não sugere inclusive."""
+    return [tag.path for tag in read_library_or_400(config, with_items=False).tags]
 
 
 @router.get("/summary")
@@ -83,6 +98,34 @@ def list_review_groups(
     `attention_only`, só os grupos em que o modelo pede atenção."""
     with database.session() as session:
         return service.list_groups(session, filter, attention_only=attention_only)
+
+
+@router.get("/suggested-tags")
+def list_suggested_tags(database: Database) -> SuggestedTags:
+    """As tags ideais que o digiKam não tem: pedidas por 2 ou mais grupos (lista do topo) e por um
+    grupo só (cartão do grupo). Sem banco do digiKam escolhido, não há como saber o que falta na
+    árvore e a lista vem vazia."""
+    config = load_config_or_400()
+    if not config.digikam.database.strip():
+        return SuggestedTags(shared=[], single=[])
+    with database.session() as session:
+        return service.suggested_tags(session, _library_tag_paths(config))
+
+
+@router.post("/suggested-tags/decide")
+def decide_suggested_tag(
+    body: SuggestedTagDecisionRequest, database: Database
+) -> ReviewActionResult:
+    """Aprova (`create`, ou `rename` com outro caminho) a tag sugerida para todos os grupos que a
+    pediram, ou a recusa. A tag só nasce no digiKam na Aplicação."""
+    config = load_config_or_400()
+    try:
+        with database.session() as session:
+            return service.decide_suggested_tag(
+                session, _library_tag_paths(config), body.key, body.decision, body.new_name
+            )
+    except ReviewError as error:
+        raise _bad_request(error) from error
 
 
 @router.get("/photos")

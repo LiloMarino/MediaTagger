@@ -411,6 +411,7 @@ def _store_answer(
     else:
         answer = result.answer
         content_tags = answer.content_tags
+        group.ideal_tag = answer.ideal_tag
         group.description = answer.description
         group.kind = answer.kind
         group.missing = answer.missing or None
