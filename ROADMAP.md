@@ -31,11 +31,10 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | Médio | Médio | ⏳ |
 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (69 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (70 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -108,6 +107,7 @@
 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | M5 | — | — | — | ✅ |
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | — | — | ✅ |
 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | ✅ |
+| [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -120,7 +120,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 · 6º | 1 | Médio | Médio | ⏳ |
+| [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 · 7º | 0 | Baixo | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -220,7 +220,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 5/7 concluídos
+> **Progresso:** 6/7 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -229,7 +229,7 @@
 | 3 | [**F64**](#f64) | Feature | Nível 1: o modelo de visão com a tag ideal | — | ✅ Concluído |
 | 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | — | ✅ Concluído |
 | 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | — | ✅ Concluído |
-| 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | [F64](#f64) | ⏳ Pendente |
+| 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | — | ✅ Concluído |
 | 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | [F66](#f66), [F67](#f67) | ⏳ Pendente |
 
 ### M4 — HD
@@ -266,7 +266,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 | [F64](#f64) | Médio | Baixo | Médio | Médio |
 | **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
 
 <a id="f12"></a>
@@ -274,9 +273,6 @@
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f67"></a>
-**F67 — Nível 2: modelo maior de madrugada ou sem tag.** Os grupos que o nível 1 (F64) deixou com confiança baixa ou em "nenhuma destas", e que ainda não têm decisão na Revisão, formam o nível 2. A tela Classificação oferece rodá-los com um segundo modelo (`classification.heavy_model` na configuração, no mesmo servidor local da D8, com o timeout próprio `classification.heavy_timeout_seconds`, porque o modelo maior demora mais), num lote que pode parar num horário como os de hoje (`classification/batch.py`), com trabalho próprio na fila e o "Retomar" no painel de tarefas. O raciocínio é o do modelo escolhido: o cliente segue lendo só a resposta final. A resposta do nível 2 substitui a do nível 1 (`level = 2`) e chega à Revisão com o selo "Modelo maior". Sem segundo modelo configurado, o botão não aparece e a tela diz onde configurá-lo. A saída sem tag fica na Revisão (D15): um botão "Deixar sem tag" aprova sem tag, de uma vez, as mídias a revisar dos grupos do nível 2, com a contagem de grupos e mídias e o "Desfazer".
 
 <a id="f68"></a>
 **F68 — Fluxograma da classificação em cascata.** O `docs/classification.md` passa a descrever a cascata da D14: o fluxograma ganha o vetor de toda a entrada, os grupos pela imagem e os níveis 0, 1 e 2, com a mesma legenda de cores; a seção do que o modelo recebe e devolve inclui a tag ideal; e a tabela da Revisão troca as ações de hoje pela decisão única da D15. A linha da Classificação no `docs/flow.md` acompanha.
@@ -396,6 +392,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F64** | Feature | Nível 1: o modelo de visão com a tag ideal | N1 | D14, D4 | M5 |
 | **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 |
 | **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 |
+| **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -849,6 +846,15 @@ Saíram:
 - o acordeão `ReviewGroupCard`.
 
 O `CLAUDE.md`, o README, o `PRODUCT.md` e o `docs/flow.md` acompanham. O desenho segue direto da D15 e da Limpeza, sem as variantes da design-canvas.
+
+<a id="f67"></a>
+**F67 — Nível 2: modelo maior de madrugada ou sem tag.** Os grupos sem resolução são os que o modelo respondeu com confiança baixa ou "nenhuma destas" e que não têm decisão valendo em nenhuma foto. Eles saem de uma função só, `unresolved_groups` em `review/service.py`. Os candidatos ao modelo maior (`heavy_model_candidates`) são os desse conjunto que só o modelo de visão respondeu, de modo que um grupo do nível 2 não volta para ele.
+
+A configuração ganhou `classification.heavy_model` (vazio é "Sem segundo modelo") e `classification.heavy_timeout_seconds` (padrão 1800), ao lado dos campos do modelo em Avançado. A Classificação mostra o botão "Pedir ao modelo maior (N grupos)" quando há segundo modelo e, sem ele, diz onde escolhê-lo. O lote é o trabalho `level_two` da fila (`make_heavy_work`): usa os mesmos limites de quantidade e de horário, prepara as fotos parecidas como o lote do modelo e tem o "Retomar" no painel de tarefas. O resumo ganhou a linha "Respondidas pelo modelo maior".
+
+A resposta do nível 2 substitui a do nível 1 (`level = 2`; `_store_answer` limpa as colunas da resposta anterior) e chega à Revisão, na aba Modelo, com o selo "Modelo maior". Dois casos deixam o grupo com a resposta do nível 1 e entram no aviso da tarefa: a falha do modelo maior, e a decisão que o grupo ganhou na Revisão enquanto o modelo respondia (conferida logo antes de gravar).
+
+Na Revisão, o aviso dos grupos sem resolução (`UnresolvedGroupsAlert.tsx`) dá a contagem de grupos e mídias e o botão "Deixar sem tag", que aprova sem tag, numa decisão `no_tag` por grupo, as mídias a revisar dos grupos dos níveis 1 e 2 (`POST /api/review/leave-untagged`). O aviso seguinte traz o "Desfazer", que reverte os mesmos grupos. O nível 0 refeito depois de uma tag nova (F65) passa a rever também os grupos respondidos pelo modelo maior. Testes em `tests/test_classification_heavy.py`.
 
 ---
 
