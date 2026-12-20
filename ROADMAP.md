@@ -31,10 +31,9 @@
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
-| [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | Baixo | Bom | ⏳ |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (70 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (71 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -108,6 +107,7 @@
 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | M5 | — | — | — | ✅ |
 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | M5 | — | — | — | ✅ |
 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | M5 | — | — | — | ✅ |
+| [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 | — | — | — | ✅ |
 
 </details>
 
@@ -120,7 +120,6 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
-| [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | M5 · 7º | 0 | Baixo | Bom | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -220,7 +219,7 @@
 >
 > **Serve:** N1
 >
-> **Progresso:** 6/7 concluídos
+> **Progresso:** 7/7 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
@@ -230,7 +229,7 @@
 | 4 | [**F65**](#f65) | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | — | ✅ Concluído |
 | 5 | [**F66**](#f66) | Melhoria | Revisão em grade, uma decisão por grupo | — | ✅ Concluído |
 | 6 | [**F67**](#f67) | Feature | Nível 2: modelo maior de madrugada ou sem tag | — | ✅ Concluído |
-| 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | [F66](#f66), [F67](#f67) | ⏳ Pendente |
+| 7 | [**F68**](#f68) | Docs | Fluxograma da classificação em cascata | — | ✅ Concluído |
 
 ### M4 — HD
 
@@ -266,16 +265,12 @@
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
-| **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 | [F66](#f66), [F67](#f67) | Baixo | Baixo | Médio | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
 
 <a id="f15"></a>
 **F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe outra pasta de origem (o HD) além da pasta de entrada, e o inventário da F5 roda sobre ela, só lendo, em escala de centenas de milhares de arquivos: percorre com `os.scandir`, pula as pastas de sistema e as excluídas na configuração, e registra e segue quando um arquivo não abre. Além da mídia, conta os documentos e o resto por extensão, sem abri-los. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca (duplicata exata ou perceptual, pela F6) e quantas são novas. Daí em diante, o HD passa pelo fluxo do M2 como mais uma entrada (D1). Gatilho: abre o M4.
-
-<a id="f68"></a>
-**F68 — Fluxograma da classificação em cascata.** O `docs/classification.md` passa a descrever a cascata da D14: o fluxograma ganha o vetor de toda a entrada, os grupos pela imagem e os níveis 0, 1 e 2, com a mesma legenda de cores; a seção do que o modelo recebe e devolve inclui a tag ideal; e a tabela da Revisão troca as ações de hoje pela decisão única da D15. A linha da Classificação no `docs/flow.md` acompanha.
 
 ---
 
@@ -393,6 +388,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F65** | Feature | Tag nova aprovada vale para os grupos dela e reabre o nível 0 | N1 | D14, D4, D13 | M5 |
 | **F66** | Melhoria | Revisão em grade, uma decisão por grupo | N1 | D15, D6 | M5 |
 | **F67** | Feature | Nível 2: modelo maior de madrugada ou sem tag | N1 | D14, D15, D8 | M5 |
+| **F68** | Docs | Fluxograma da classificação em cascata | N1 | D14, D15 | M5 |
 
 <a id="f1"></a>
 **F1 — Esqueleto do app, configuração e diagnóstico.** Cria o pacote `mediatagger` (Python 3.13, uv, hatchling) no molde da D6 e da D7. `server.py` monta o app FastAPI, que escuta só em `127.0.0.1`, com um middleware que confere o `Host` de toda requisição e o `Origin` das que mudam algo, sem CORS, e serve o build do frontend. O ponto de entrada `mediatagger` sobe o servidor numa porta livre, numa thread, e abre a janela do app pelo `pywebview`, com o WebView2 do Windows; se o WebView2 faltar, abre o navegador. `config.py` lê e grava o `config.toml` em `%APPDATA%\mediatagger`, e o estado fica em `%LOCALAPPDATA%\mediatagger`. O frontend nasce em `web/` (React, Vite, Tailwind, shadcn/ui e TanStack Query), com o menu das telas, e o build entra no pacote, para quem instala não precisar de Node; no desenvolvimento, o Vite serve o frontend no navegador. Duas telas nascem aqui. A Configuração, na primeira vez, lê o `%LOCALAPPDATA%\digikamrc` e tira dele o banco e as raízes da coleção; pede a pasta de entrada e a Biblioteca, num campo de caminho com um navegador das pastas do disco servido pelo backend; e pede o endereço do servidor do modelo e o modelo, escolhido da lista que o servidor devolve. O Diagnóstico confere cada pré-requisito e diz o que fazer quando falta um: o servidor do modelo responde, e o modelo escolhido recebe uma imagem pequena de teste e responde no JSON Schema pedido (D8); o exiftool e o ffmpeg estão no PATH; o banco abre só para leitura; e o digiKam está configurado como a D3 precisa (ler os sidecars, nome `nome.ext.xmp`), com gravar só no sidecar como recomendação, que vira aviso. Enquanto faltar algo, o app abre no Diagnóstico. pytest, ruff e pyright desde o primeiro commit, mais o lint, a checagem de tipos e o build do `web/`; nos testes, `APPDATA` e `LOCALAPPDATA` apontam para uma pasta temporária, e o cliente de teste do FastAPI exercita as rotas e o middleware. Gatilho: é o primeiro item.
@@ -855,6 +851,28 @@ A configuração ganhou `classification.heavy_model` (vazio é "Sem segundo mode
 A resposta do nível 2 substitui a do nível 1 (`level = 2`; `_store_answer` limpa as colunas da resposta anterior) e chega à Revisão, na aba Modelo, com o selo "Modelo maior". Dois casos deixam o grupo com a resposta do nível 1 e entram no aviso da tarefa: a falha do modelo maior, e a decisão que o grupo ganhou na Revisão enquanto o modelo respondia (conferida logo antes de gravar).
 
 Na Revisão, o aviso dos grupos sem resolução (`UnresolvedGroupsAlert.tsx`) dá a contagem de grupos e mídias e o botão "Deixar sem tag", que aprova sem tag, numa decisão `no_tag` por grupo, as mídias a revisar dos grupos dos níveis 1 e 2 (`POST /api/review/leave-untagged`). O aviso seguinte traz o "Desfazer", que reverte os mesmos grupos. O nível 0 refeito depois de uma tag nova (F65) passa a rever também os grupos respondidos pelo modelo maior. Testes em `tests/test_classification_heavy.py`.
+
+<a id="f68"></a>
+**F68 — Fluxograma da classificação em cascata.** O `docs/classification.md` descreve a cascata da D14 com a mesma legenda de cores. O fluxograma tem cinco blocos:
+1. os vetores de toda a entrada e os grupos pela imagem e pelo tempo;
+2. o nível 0 das fotos parecidas;
+3. o nível 1 do modelo de visão, com a tag ideal;
+4. o nível 2 do modelo maior, em que a falha ou a decisão no meio do lote deixam a resposta do nível 1;
+5. a Revisão, em que a tag nova aprovada volta ao nível 0.
+
+O texto traz os números da cascata com um exemplo, cada um igual à constante do código:
+- o intervalo de 3 h entre grupos;
+- o corte de 0,25 entre vetores;
+- as 10 vizinhas;
+- a margem de 0,2;
+- o corte automático, de precisão de 95% com 30 resolvidas, e 0,8 sem rodada.
+
+O documento também cobre:
+- o que o modelo recebe: a descrição, depois a tag ideal e só então a escolha, com as pistas como pistas;
+- o que o modelo devolve;
+- a tabela da Revisão com a decisão única da D15, inclusive o "Deixar sem tag" dos grupos sem resolução.
+
+No `docs/flow.md`, as linhas da Classificação e da Revisão acompanham.
 
 ---
 
