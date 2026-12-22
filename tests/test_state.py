@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0007"
+HEAD_REVISION = "v1_0008"
+REMOVED_REJECTIONS_REVISION = "v1_0007"
 IDEAL_TAG_REVISION = "v1_0005"
 REJECTION_REVISION = "v1_0006"
 LEVEL_REVISION = "v1_0004"
@@ -109,6 +110,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        REMOVED_REJECTIONS_REVISION,
         REJECTION_REVISION,
         IDEAL_TAG_REVISION,
         LEVEL_REVISION,
@@ -264,6 +266,30 @@ def test_the_rejections_migration_drops_the_rejected_decisions_and_keeps_the_oth
         rows = connection.exec_driver_sql("SELECT item_id, state FROM photo_review ORDER BY id")
         # A foto rejeitada volta a ser revisada; as outras decisões seguem como estavam.
         assert [tuple(row) for row in rows] == [(2, "edited"), (3, "approved")]
+    engine.dispose()
+
+
+def test_the_hd_migration_adds_the_empty_hd_tables_and_keeps_the_inventory(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, REMOVED_REJECTIONS_REVISION)
+    assert "hd_file" not in inspect(engine).get_table_names()
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO inventory_item (id, path, size, mtime_ns, kind, has_thumbnail, missing) "
+            "VALUES (1, 'Entrada/foto.jpg', 10, 20, 'photo', 0, 0)"
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+        assert version.all() == [HEAD_REVISION]
+        for table in ("hd_file", "hd_walk_failure", "hd_round"):
+            assert connection.exec_driver_sql(f"SELECT * FROM {table}").all() == []
+        paths = connection.exec_driver_sql("SELECT path FROM inventory_item").scalars().all()
+    assert paths == ["Entrada/foto.jpg"]
     engine.dispose()
 
 

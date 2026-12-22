@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useStartClassification } from '@/shared/api/classification'
 import { useConfig } from '@/shared/api/config'
 import { useResumeRun } from '@/shared/api/evaluation'
+import { useStartHdInventory } from '@/shared/api/hd'
 import { useStartInventory } from '@/shared/api/inventory'
 import { type JobInfo, useRemoveQueuedJob, useStopJob } from '@/shared/api/jobs'
 import { Badge } from '@/shared/components/ui/badge'
@@ -20,6 +21,15 @@ function remainingText(job: JobInfo, unit: string) {
 
 function ResumeInventoryButton() {
   const start = useStartInventory()
+  return (
+    <Button size="sm" variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
+      Retomar
+    </Button>
+  )
+}
+
+function ResumeHdInventoryButton() {
+  const start = useStartHdInventory()
   return (
     <Button size="sm" variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
       Retomar
@@ -106,10 +116,11 @@ function ResumeEvaluationButton({ runId }: { runId: number }) {
   )
 }
 
-// Inventário, classificação e rodada retomam daqui; o resto confirma de novo a prévia na própria
+// Inventários, classificação e rodada retomam daqui; o resto confirma de novo a prévia na própria
 // tela.
 function ResumeButton({ job }: { job: JobInfo }) {
   if (job.kind === 'inventory') return <ResumeInventoryButton />
+  if (job.kind === 'hd_inventory') return <ResumeHdInventoryButton />
   if (job.kind === 'classification') return <ResumeClassificationButton />
   if (job.kind === 'level_zero') return <ResumeLevelZeroButton />
   if (job.kind === 'level_two') return <ResumeLevelTwoButton />
@@ -135,6 +146,7 @@ export function TaskRow({ job, canResume, onNavigate }: TaskRowProps) {
   const ended = job.status !== 'queued' && job.status !== 'running'
   const resumableKind =
     job.kind === 'inventory' ||
+    job.kind === 'hd_inventory' ||
     job.kind === 'classification' ||
     job.kind === 'level_zero' ||
     job.kind === 'level_two' ||

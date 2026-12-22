@@ -106,6 +106,8 @@ export function useConfigField<Key extends ConfigKey>(
       void queryClient.invalidateQueries({ queryKey: ['setup'] })
       if (key.startsWith('model.'))
         void queryClient.invalidateQueries({ queryKey: ['model-in-use'] })
+      // O relatório do HD conta só o que está dentro da pasta do HD de agora.
+      if (key.startsWith('hd.')) void queryClient.invalidateQueries({ queryKey: ['hd'] })
       // O ramo de eventos deduzido sai do banco do digiKam e da escolha salva.
       if (key === 'classification.events_branch' || key === 'digikam.database')
         void queryClient.invalidateQueries({ queryKey: ['classification', 'events-branch'] })

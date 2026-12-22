@@ -115,6 +115,26 @@ class ClassificationConfig(ConfigModel):
     heavy_timeout_seconds: int = Field(default=DEFAULT_HEAVY_TIMEOUT_SECONDS, ge=1)
 
 
+class HdConfig(ConfigModel):
+    """O HD como origem própria, separada da pasta de entrada: só lido, para o relatório."""
+
+    # A pasta do HD; vazio, sem HD.
+    source: str = ""
+    # As pastas que o inventário do HD não percorre, em caminho absoluto.
+    excluded: list[str] = Field(default_factory=list)
+
+    # O caminho vazio sai da lista, e o repetido fica uma vez só, na primeira posição.
+    @field_validator("excluded")
+    @classmethod
+    def _clean_excluded(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for path in value:
+            path = path.strip()
+            if path and path not in cleaned:
+                cleaned.append(path)
+        return cleaned
+
+
 class AppConfig(ConfigModel):
     digikam: DigikamConfig = Field(default_factory=DigikamConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
@@ -122,6 +142,7 @@ class AppConfig(ConfigModel):
     duplicates: DuplicatesConfig = Field(default_factory=DuplicatesConfig)
     cleanup: CleanupConfig = Field(default_factory=CleanupConfig)
     classification: ClassificationConfig = Field(default_factory=ClassificationConfig)
+    hd: HdConfig = Field(default_factory=HdConfig)
 
 
 def _env_dir(variable: str) -> Path:
