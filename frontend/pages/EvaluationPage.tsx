@@ -1,4 +1,4 @@
-import { useRuns } from '@/features/evaluation/api'
+import { useEvaluationReadiness, useRuns } from '@/features/evaluation/api'
 import { GroupingCutoffsCard } from '@/features/evaluation/GroupingCutoffsCard'
 import { RunsTable } from '@/features/evaluation/RunsTable'
 import { StartRunCard } from '@/features/evaluation/StartRunCard'
@@ -10,6 +10,7 @@ import { Skeleton } from '@/shared/components/ui/skeleton'
 export function EvaluationPage() {
   const { data: job } = useCurrentJob()
   const { data: runs, error } = useRuns()
+  const { data: readiness } = useEvaluationReadiness()
 
   return (
     <div className="flex flex-col gap-4">
@@ -22,8 +23,15 @@ export function EvaluationPage() {
       {/* Progresso do trabalho em curso */}
       <StageJobCard kinds={['evaluation']} />
 
-      {/* Início de uma rodada */}
-      <StartRunCard job={job} />
+      {/* Início de uma rodada: sem fotos rotuladas, um aviso no lugar */}
+      {readiness?.ready === false ? (
+        <Alert>
+          <AlertTitle>Medir acerto fica para depois</AlertTitle>
+          <AlertDescription>{readiness.message}</AlertDescription>
+        </Alert>
+      ) : (
+        <StartRunCard job={job} />
+      )}
 
       {/* Lista das rodadas */}
       {error && (

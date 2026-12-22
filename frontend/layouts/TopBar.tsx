@@ -1,7 +1,14 @@
-import { ChevronRightIcon, HistoryIcon, SlidersHorizontalIcon, Trash2Icon } from 'lucide-react'
+import {
+  ChevronRightIcon,
+  HistoryIcon,
+  SlidersHorizontalIcon,
+  TagsIcon,
+  Trash2Icon,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router'
 
+import { useLibraryMode } from '@/shared/api/config'
 import { type FlowCounts, useFlow } from '@/shared/api/flow'
 import { buttonVariants } from '@/shared/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/tooltip'
@@ -139,9 +146,10 @@ function IconLink({ to, label, tip, children }: IconLinkProps) {
 }
 
 // A barra de cima: a marca, as etapas do fluxo com a contagem de cada uma e, à direita, a
-// Lixeira, o Histórico e a Configuração.
+// Lixeira, o Histórico, a Configuração e, sem o digiKam, as Tags.
 export function TopBar() {
   const { data: flow } = useFlow()
+  const mode = useLibraryMode()
 
   return (
     <header className="surface-bar sticky top-0 z-40 flex h-(--top-bar-height) items-center gap-4 px-[18px]">
@@ -174,8 +182,13 @@ export function TopBar() {
         <TaskPanel />
       </div>
 
-      {/* Lixeira, Histórico e Configuração */}
+      {/* Tags (sem o digiKam), Lixeira, Histórico e Configuração */}
       <div className="flex items-center gap-0.5">
+        {mode === 'folders' && (
+          <IconLink to="/tags" label="Tags" tip="Tags">
+            <TagsIcon />
+          </IconLink>
+        )}
         <IconLink
           to="/trash"
           label="Lixeira"

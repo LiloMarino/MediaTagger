@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0008"
+HEAD_REVISION = "v1_0009"
+HD_REVISION = "v1_0008"
 REMOVED_REJECTIONS_REVISION = "v1_0007"
 IDEAL_TAG_REVISION = "v1_0005"
 REJECTION_REVISION = "v1_0006"
@@ -110,6 +111,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        HD_REVISION,
         REMOVED_REJECTIONS_REVISION,
         REJECTION_REVISION,
         IDEAL_TAG_REVISION,

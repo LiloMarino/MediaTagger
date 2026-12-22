@@ -12,6 +12,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.orm import Session
 
+from ..catalog import catalog_configured
 from ..config import AppConfig
 from ..jobs import JobContext, Work
 from ..media import MediaError
@@ -297,8 +298,8 @@ def make_work(database: StateDatabase, plan: InventoryPlan, config: AppConfig) -
         if not _inventory_files(context, plan, database, config):
             return
         library_paths = None
-        if config.digikam.database.strip():
-            library_paths = sync_library(database, context, Path(config.digikam.database))
+        if catalog_configured(config):
+            library_paths = sync_library(database, context, config)
             if library_paths is None:
                 return
         # A fase de marcação é uma unidade só, sem ponto de parada.

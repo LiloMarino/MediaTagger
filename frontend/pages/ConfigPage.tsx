@@ -1,6 +1,7 @@
 import { StethoscopeIcon } from 'lucide-react'
 
 import { DigikamCard } from '@/features/config/DigikamCard'
+import { LibraryModeCard } from '@/features/config/LibraryModeCard'
 import { useConfig } from '@/shared/api/config'
 import { PageHeader } from '@/shared/components/PageHeader'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
@@ -32,14 +33,19 @@ export function ConfigPage() {
           <AlertTitle>Primeira configuração</AlertTitle>
           <AlertDescription>
             Ainda não há configuração salva.
-            {data.config.digikam.database &&
+            {data.config.library.mode === 'digikam' &&
+              data.config.digikam.database &&
               ' O banco do digiKam veio preenchido a partir da configuração dele.'}
             {data.config.paths.library &&
               ' A Biblioteca veio da raiz da coleção que o banco guarda.'}
           </AlertDescription>
         </Alert>
       )}
-      <DigikamCard database={data.config.digikam.database} />
+      <LibraryModeCard mode={data.config.library.mode} />
+      {/* Sem o digiKam, o banco dele não faz parte do app. */}
+      {data.config.library.mode === 'digikam' && (
+        <DigikamCard database={data.config.digikam.database} />
+      )}
     </div>
   )
 }

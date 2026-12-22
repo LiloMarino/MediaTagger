@@ -1,12 +1,13 @@
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
+import { useLibraryMode } from '@/shared/api/config'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { Spinner } from '@/shared/components/ui/spinner'
 import { cn } from '@/shared/lib/utils'
 
-import { SETUP_STEPS, type SetupStepPath } from './steps'
+import { type SetupStepPath, setupSteps } from './steps'
 
 type SetupStepFrameProps = {
   step: SetupStepPath
@@ -31,9 +32,10 @@ export function SetupStepFrame({
 }: SetupStepFrameProps) {
   const navigate = useNavigate()
   const [advancing, setAdvancing] = useState(false)
-  const index = SETUP_STEPS.findIndex((item) => item.path === step)
-  const previous = SETUP_STEPS[index - 1]
-  const next = SETUP_STEPS[index + 1]
+  const steps = setupSteps(useLibraryMode())
+  const index = steps.findIndex((item) => item.path === step)
+  const previous = steps[index - 1]
+  const next = steps[index + 1]
 
   async function advance() {
     setAdvancing(true)
@@ -48,8 +50,11 @@ export function SetupStepFrame({
     <div className="flex flex-col gap-6">
       {/* Onde se está */}
       <nav aria-label="Passos do assistente">
-        <ol className="grid grid-cols-5 gap-2">
-          {SETUP_STEPS.map((item, position) => (
+        <ol
+          className="grid gap-2"
+          style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+        >
+          {steps.map((item, position) => (
             <li
               key={item.path}
               aria-current={position === index ? 'step' : undefined}
@@ -78,7 +83,7 @@ export function SetupStepFrame({
       {/* Título */}
       <div className="flex flex-col gap-1">
         <p className="text-xs font-medium text-muted-foreground">
-          Passo {index + 1} de {SETUP_STEPS.length}
+          Passo {index + 1} de {steps.length}
         </p>
         <h1 className="font-heading text-xl font-semibold">{title}</h1>
         <p className="text-sm text-muted-foreground">{description}</p>

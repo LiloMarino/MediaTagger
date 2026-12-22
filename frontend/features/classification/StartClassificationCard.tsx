@@ -21,7 +21,8 @@ import { QUEUE_NOTE, QUEUED_NOTICE } from '@/shared/lib/jobCopy'
 type StartClassificationCardProps = {
   // Os últimos limites usados, já lidos da configuração.
   limits: AppConfig['classification']
-  digikamDatabase: AppConfig['digikam']['database']
+  // O que impede o lote: sem de onde ler as tags (o banco do digiKam, ou a Biblioteca sem ele).
+  blockedReason: string | null
   summary: ClassificationSummary
   // A tarefa em andamento, se houver: com ela, o lote entra na fila.
   job: JobInfo | null | undefined
@@ -29,17 +30,13 @@ type StartClassificationCardProps = {
 
 export function StartClassificationCard({
   limits,
-  digikamDatabase,
+  blockedReason,
   summary,
   job,
 }: StartClassificationCardProps) {
   const start = useStartClassification()
   const maxItems = useConfigField('classification.max_items', limits.max_items, numberCodec)
   const stopAt = useConfigField('classification.stop_at', limits.stop_at, optionalTextCodec)
-
-  const blockedReason = !digikamDatabase
-    ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
-    : null
 
   const similarOffReason = limits.similar_photos
     ? null

@@ -38,6 +38,17 @@ export function useStartRun() {
   })
 }
 
+export type EvaluationReadiness = components['schemas']['EvaluationReadiness']
+
+// Sem o digiKam, a medição espera a Biblioteca ter fotos rotuladas; com ele, está sempre pronta.
+export function useEvaluationReadiness() {
+  return useQuery({
+    queryKey: ['evaluation', 'readiness'],
+    queryFn: () => apiFetch<EvaluationReadiness>('/evaluation/readiness'),
+    retry: false,
+  })
+}
+
 export type GroupingCutoffs = components['schemas']['GroupingCutoffs']
 
 export function useGroupingCutoffs() {

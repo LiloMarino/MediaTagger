@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { inTagTree, useLibraryMode } from '@/shared/api/config'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -44,6 +45,7 @@ export function NewTagNameDialog({
   onClose,
 }: NewTagNameDialogProps) {
   const [name, setName] = useState(suggestedName)
+  const mode = useLibraryMode()
   const trimmed = name.trim()
   const problem = nameProblem(trimmed)
 
@@ -53,7 +55,7 @@ export function NewTagNameDialog({
         <DialogHeader>
           <DialogTitle>Aprovar com tag nova</DialogTitle>
           <DialogDescription>
-            O modelo achou que este grupo é um assunto que a árvore do digiKam ainda não tem. A tag
+            O modelo achou que este grupo é um assunto que ainda não está {inTagTree(mode)}. A tag
             nasce dentro de {branch}; confirme ou mude o nome.
           </DialogDescription>
         </DialogHeader>

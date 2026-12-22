@@ -76,14 +76,19 @@ class PathRequirement:
 
 
 def path_requirements(config: AppConfig) -> list[PathRequirement]:
-    """Os três caminhos sem os quais o app não roda: o banco do digiKam, a entrada e a Biblioteca.
-    O Diagnóstico e o assistente de primeiro uso leem a regra daqui."""
+    """Os caminhos sem os quais o app não roda: o banco do digiKam (só no modo com ele), a entrada
+    e a Biblioteca. O Diagnóstico e o assistente de primeiro uso leem a regra daqui."""
     paths = config.paths
     database = config.digikam.database
-    return [
-        PathRequirement("database", "o banco do digiKam", database, _is_file(database)),
+    folders = [
         PathRequirement("inbox", "a pasta de entrada", paths.inbox, _is_dir(paths.inbox)),
         PathRequirement("library", "a Biblioteca", paths.library, _is_dir(paths.library)),
+    ]
+    if config.library.mode != "digikam":
+        return folders
+    return [
+        PathRequirement("database", "o banco do digiKam", database, _is_file(database)),
+        *folders,
     ]
 
 
@@ -308,8 +313,12 @@ def run_diagnostics(
         *([lambda: check_model_response(config, transport)] if probe_model else []),
         check_exiftool,
         check_ffmpeg,
-        lambda: check_database(config),
-        check_digikamrc,
+        # Sem o digiKam, o banco e a configuração dele não fazem parte do app.
+        *(
+            [lambda: check_database(config), check_digikamrc]
+            if config.library.mode == "digikam"
+            else []
+        ),
     ]
     # A prova do modelo pode levar minutos: as checagens rodam juntas, e o total é o da mais lenta.
     with ThreadPoolExecutor(max_workers=len(checks)) as pool:

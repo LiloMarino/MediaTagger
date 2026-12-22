@@ -22,6 +22,8 @@ import { SetupEventsPage } from '@/pages/SetupEventsPage'
 import { SetupFirstMediaPage } from '@/pages/SetupFirstMediaPage'
 import { SetupFoldersPage } from '@/pages/SetupFoldersPage'
 import { SetupModelPage } from '@/pages/SetupModelPage'
+import { SetupModePage } from '@/pages/SetupModePage'
+import { TagsPage } from '@/pages/TagsPage'
 import { TestPage } from '@/pages/TestPage'
 import { TrashPage } from '@/pages/TrashPage'
 import { useQuickDiagnostics } from '@/shared/api/diagnostics'
@@ -61,6 +63,7 @@ export default function App() {
       <Route path="setup" element={<SetupLayout />}>
         <Route index element={<Navigate to="model" replace />} />
         <Route path="model" element={<SetupModelPage />} />
+        <Route path="mode" element={<SetupModePage />} />
         <Route path="digikam" element={<SetupDigikamPage />} />
         <Route path="events" element={<SetupEventsPage />} />
         <Route path="folders" element={<SetupFoldersPage />} />
@@ -94,6 +97,7 @@ export default function App() {
         <Route path="cleanup" element={<CleanupPage />} />
         <Route path="cleanup/review" element={<CleanupReviewPage />} />
         <Route path="history" element={<HistoryPage />} />
+        <Route path="tags" element={<TagsPage />} />
         <Route path="trash" element={<TrashPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

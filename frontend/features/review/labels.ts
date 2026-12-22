@@ -1,3 +1,4 @@
+import type { LibraryMode } from '@/shared/api/config'
 import type { ReviewGroup, ReviewSituation } from '@/shared/api/review'
 import { formatDateTimeShort, formatDay } from '@/shared/lib/format'
 
@@ -22,6 +23,13 @@ export const SITUATION_NOTES: Record<ReviewSituation, string> = {
   suggested:
     'Grupos cuja tag ideal o digiKam ainda não tem. Uma decisão sobre a tag vale para todos os grupos que a pediram.',
   decided: 'Grupos sem mídia a revisar. Desfazer devolve o grupo para a aba dele.',
+}
+
+// Sem o digiKam, a tag ideal falta na lista de tags do app, não na árvore do digiKam.
+export function situationNote(situation: ReviewSituation, mode: LibraryMode) {
+  if (situation === 'suggested' && mode !== 'digikam')
+    return 'Grupos cuja tag ideal a lista de tags ainda não tem. Uma decisão sobre a tag vale para todos os grupos que a pediram.'
+  return SITUATION_NOTES[situation]
 }
 
 export const SITUATION_EMPTY: Record<ReviewSituation, string> = {

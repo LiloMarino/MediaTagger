@@ -1,3 +1,4 @@
+import { useLibraryMode } from '@/shared/api/config'
 import { type ReviewSummary, useLeaveUntagged, useRevertGroup } from '@/shared/api/review'
 import { InfoHint } from '@/shared/components/InfoHint'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
@@ -12,6 +13,7 @@ type UnresolvedGroupsAlertProps = {
 // o "Desfazer" que devolve os mesmos grupos para a revisão.
 export function UnresolvedGroupsAlert({ summary }: UnresolvedGroupsAlertProps) {
   const leave = useLeaveUntagged()
+  const mode = useLibraryMode()
   const revert = useRevertGroup()
   const left = leave.data
   const busy = leave.isPending || revert.isPending
@@ -48,8 +50,10 @@ export function UnresolvedGroupsAlert({ summary }: UnresolvedGroupsAlertProps) {
         </span>
         <InfoHint>
           <p>
-            Dá para pedir ao modelo maior em Classificação, ou deixar os grupos sem tag e rotular no
-            digiKam.
+            Dá para pedir ao modelo maior em Classificação, ou{' '}
+            {mode === 'digikam'
+              ? 'deixar os grupos sem tag e rotular no digiKam.'
+              : 'escolher as tags do grupo à mão.'}
           </p>
           <p>
             "Deixar sem tag" aprova sem tag as mídias ainda a revisar desses grupos; o aviso

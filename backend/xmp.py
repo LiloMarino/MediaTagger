@@ -25,6 +25,7 @@ READ_BATCH_SIZE = 500
 
 ACDSEE_FIELD = "XMP-acdsee:Categories"
 TAGS_LIST_FIELD = "XMP-digiKam:TagsList"
+HIERARCHICAL_FIELD = "XMP-lr:HierarchicalSubject"
 
 
 class XmpError(Exception):
@@ -159,7 +160,7 @@ def _pipes(path: str) -> str:
 # O campo e o valor que cada caminho `A/B` leva nele.
 TAG_FIELDS: tuple[tuple[str, Callable[[str], str]], ...] = (
     (TAGS_LIST_FIELD, lambda path: path),
-    ("XMP-lr:HierarchicalSubject", _pipes),
+    (HIERARCHICAL_FIELD, _pipes),
     ("XMP-mediapro:CatalogSets", _pipes),
     ("XMP-microsoft:LastKeywordXMP", lambda path: path),
     ("XMP-dc:Subject", _leaf),
@@ -236,6 +237,9 @@ class SidecarContent:
     tags: tuple[str, ...]
     # O XML do `XMP-acdsee:Categories`, se existir.
     categories: str | None
+    # Os caminhos do `XMP-lr:HierarchicalSubject`, com `/` no lugar de `|`: a fonte de tags de quem
+    # não grava o campo do digiKam.
+    subjects: tuple[str, ...] = ()
 
 
 def _failure(output: ExifToolOutput) -> str | None:
@@ -250,6 +254,11 @@ def _as_text(value: object) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
+def _text_list(value: object) -> tuple[str, ...]:
+    """Um campo de lista do exiftool: a lista, ou o valor único que ele devolve sem lista."""
+    return tuple(_as_text(item) for item in (value if isinstance(value, list) else [value]))
+
+
 def key_of(path: str) -> str:
     """A chave de um caminho nos resultados da leitura: o exiftool devolve o nome como recebeu."""
     return os.path.normcase(os.path.normpath(path))
@@ -261,17 +270,22 @@ def read_sidecars(runner: Runner, sidecars: Sequence[str]) -> dict[str, SidecarC
     contents: dict[str, SidecarContent] = {}
     for start in range(0, len(sidecars), READ_BATCH_SIZE):
         batch = sidecars[start : start + READ_BATCH_SIZE]
-        output = runner.run(["-j", f"-{TAGS_LIST_FIELD}", f"-{ACDSEE_FIELD}", *batch])
+        output = runner.run(
+            ["-j", f"-{TAGS_LIST_FIELD}", f"-{HIERARCHICAL_FIELD}", f"-{ACDSEE_FIELD}", *batch]
+        )
         if not output.stdout.strip():
             continue
         # Números e textos que parecem número voltam como o texto original.
         records = json.loads(output.stdout, parse_int=str, parse_float=str)
         for record in records:
-            tags = record.get("TagsList", [])
             categories = record.get("Categories")
             contents[key_of(record["SourceFile"])] = SidecarContent(
-                tags=tuple(_as_text(tag) for tag in (tags if isinstance(tags, list) else [tags])),
+                tags=_text_list(record.get("TagsList", [])),
                 categories=None if categories is None else _as_text(categories),
+                subjects=tuple(
+                    subject.replace("|", "/")
+                    for subject in _text_list(record.get("HierarchicalSubject", []))
+                ),
             )
     return contents
 

@@ -9,14 +9,17 @@ from sqlalchemy import select
 
 from .. import config as config_store
 from ..api import (
+    Catalog,
     get_database,
     get_embedder_loader,
     get_jobs,
     get_transport,
+    load_config_or_400,
     load_runnable_config,
     read_library_or_400,
     resolve_model_or_400,
 )
+from ..catalog import catalog_configured, missing_catalog_message, uses_digikam
 from ..classification.group_call import CallOptions
 from ..classification.service import PHASE_CLASSIFY
 from ..config import ConfigError
@@ -26,6 +29,7 @@ from ..state import StateDatabase
 from .cutoffs import GroupingCutoffs, measure_cutoffs
 from .inbox import count_inbox_photos
 from .models import EvalRun
+from .sampling import library_groups
 from .service import (
     DEFAULT_SAMPLE_SIZE,
     EvalSource,
@@ -44,6 +48,21 @@ Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
 Transport = Annotated[httpx.BaseTransport | None, Depends(get_transport)]
 Embedder = Annotated[EmbedderLoader, Depends(get_embedder_loader)]
+
+
+# Sem o digiKam, as fotos rotuladas são as da Biblioteca com tag no sidecar: no começo não há
+# nenhuma, e medir fica para depois, sem ser um erro.
+NO_LABELED_PHOTOS = (
+    "Ainda não há fotos rotuladas na Biblioteca para medir o acerto. Elas aparecem quando a "
+    "Biblioteca tiver fotos com tags nos sidecars, como as que o Aplicar leva para lá."
+)
+
+
+class EvaluationReadiness(BaseModel):
+    # Há como medir agora; falso só sem o digiKam, quando a Biblioteca não tem foto rotulada.
+    ready: bool
+    # O aviso para mostrar no lugar da medição, quando ela não está pronta.
+    message: str | None
 
 
 class StartRunRequest(BaseModel):
@@ -71,10 +90,11 @@ def start_evaluation_run(
     database: Database,
     transport: Transport,
     embedder: Embedder,
+    catalog: Catalog,
 ) -> RunInfo:
     """Sorteia a amostra de agora, guarda a rodada e começa a rodá-la em segundo plano."""
     config = load_runnable_config()
-    library = read_library_or_400(config, with_items=True)
+    library = read_library_or_400(config, catalog, with_items=True)
     # A rodada guarda o nome resolvido: ela e a retomada usam o mesmo modelo do começo ao fim.
     model = resolve_model_or_400(config, transport)
     with database.session() as session:
@@ -89,7 +109,8 @@ def start_evaluation_run(
                 simulate_approvals=body.simulate_approvals,
             )
         except NoCandidatesError as error:
-            raise HTTPException(status_code=400, detail=str(error)) from error
+            detail = str(error) if uses_digikam(config) else NO_LABELED_PHOTOS
+            raise HTTPException(status_code=400, detail=detail) from error
         total = progress(session, run.id).total_media
         run_id = run.id
         similar = run.similar_photos
@@ -112,6 +133,22 @@ def start_evaluation_run(
         subject_id=run_id,
     )
     return _run_info(database, jobs, run_id)
+
+
+@router.get("/readiness")
+def get_evaluation_readiness(catalog: Catalog) -> EvaluationReadiness:
+    """Se há fotos rotuladas para medir. Com o digiKam vale sempre: o banco é a verdade, e o que
+    faltar aparece ao começar a rodada."""
+    config = load_config_or_400()
+    if uses_digikam(config):
+        return EvaluationReadiness(ready=True, message=None)
+    if not catalog_configured(config):
+        return EvaluationReadiness(ready=False, message=missing_catalog_message(config))
+    library = read_library_or_400(config, catalog, with_items=True)
+    suggestible = [tag.path for tag in library.suggestible_tags]
+    if not library_groups(library, suggestible):
+        return EvaluationReadiness(ready=False, message=NO_LABELED_PHOTOS)
+    return EvaluationReadiness(ready=True, message=None)
 
 
 @router.get("/runs")
@@ -151,7 +188,12 @@ def get_evaluation_report(run_id: int, jobs: Jobs, database: Database) -> RunRep
 
 @router.post("/runs/{run_id}/resume")
 def resume_evaluation_run(
-    run_id: int, jobs: Jobs, database: Database, transport: Transport, embedder: Embedder
+    run_id: int,
+    jobs: Jobs,
+    database: Database,
+    transport: Transport,
+    embedder: Embedder,
+    catalog: Catalog,
 ) -> RunInfo:
     """Continua a rodada só com o que falta, com o modelo e os parâmetros que ela guardou."""
     config = load_runnable_config()
@@ -161,7 +203,7 @@ def resume_evaluation_run(
             raise HTTPException(status_code=404, detail="Rodada não encontrada.")
         similar = run.similar_photos
     # A frequência das tags e o índice das fotos parecidas saem da Biblioteca de agora.
-    source = EvalSource(embedder, read_library_or_400(config, with_items=True))
+    source = EvalSource(embedder, read_library_or_400(config, catalog, with_items=True))
 
     # O que falta da rodada é o de quando a retomada começa.
     def prepare() -> Prepared:

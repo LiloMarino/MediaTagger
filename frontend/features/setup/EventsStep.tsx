@@ -18,16 +18,18 @@ import { SetupStepFrame } from './SetupStepFrame'
 
 type EventsStepProps = {
   eventsBranch: AppConfig['classification']['events_branch']
-  digikamDatabase: AppConfig['digikam']['database']
+  // O modo já tem de onde ler as tags (o banco do digiKam, ou a Biblioteca sem ele).
+  catalogReady: boolean
+  mode: AppConfig['library']['mode']
 }
 
 const PER_DAY = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
-// Passo 3: o ramo da árvore do digiKam onde ficam os eventos. O calendário do lote usa as tags
+// O passo do ramo da árvore do digiKam (ou da lista de tags) onde ficam os eventos. O calendário do lote usa as tags
 // dele para dizer ao modelo quais eventos aconteceram perto do dia das fotos em outros anos.
-export function EventsStep({ eventsBranch, digikamDatabase }: EventsStepProps) {
+export function EventsStep({ eventsBranch, catalogReady, mode }: EventsStepProps) {
   const field = useConfigField('classification.events_branch', eventsBranch)
-  const info = useEventsBranch(digikamDatabase !== '')
+  const info = useEventsBranch(catalogReady)
 
   // Avançar grava o ramo que a tela mostra, também o deduzido das fotos.
   async function save() {
@@ -43,13 +45,15 @@ export function EventsStep({ eventsBranch, digikamDatabase }: EventsStepProps) {
       description="O modelo classifica as mídias em grupos pelo horário e consulta o calendário de eventos de outros anos. O MediaTagger precisa saber qual ramo da sua árvore guarda os eventos."
       onAdvance={save}
     >
-      {digikamDatabase === '' && (
+      {!catalogReady && (
         <p className="text-sm text-muted-foreground">
-          Escolha o banco do digiKam no passo anterior: o ramo dos eventos é deduzido das tags dele.
+          {mode === 'digikam'
+            ? 'Escolha o banco do digiKam no passo anterior: o ramo dos eventos é deduzido das tags dele.'
+            : 'Escolha a Biblioteca no passo anterior: o ramo dos eventos é deduzido das tags das fotos dela.'}
         </p>
       )}
       {info.error && <p className="text-sm text-muted-foreground">{info.error.message}</p>}
-      {digikamDatabase !== '' && !info.data && !info.error && <Skeleton className="h-40 w-full" />}
+      {catalogReady && !info.data && !info.error && <Skeleton className="h-40 w-full" />}
       {info.data && <EventsBranchChoice info={info.data} field={field} />}
     </SetupStepFrame>
   )

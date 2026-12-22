@@ -102,6 +102,13 @@ export function useConfigField<Key extends ConfigKey>(
       })
       if (id !== latestRequest.current) return true
       queryClient.setQueryData(['config'], response)
+      // O modo muda de onde vêm as tags, as etapas e as conferências: tudo é lido de novo.
+      if (key === 'library.mode') {
+        void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== 'config' })
+        setStatus('saved')
+        savedMarkTimer.current = setTimeout(() => setStatus('idle'), SAVED_MARK_MS)
+        return true
+      }
       void queryClient.invalidateQueries({ queryKey: ['diagnostics'] })
       void queryClient.invalidateQueries({ queryKey: ['setup'] })
       if (key.startsWith('model.'))

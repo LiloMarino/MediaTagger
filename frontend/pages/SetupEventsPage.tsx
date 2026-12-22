@@ -1,6 +1,6 @@
 import { EventsStep } from '@/features/setup/EventsStep'
 import { SetupPending } from '@/features/setup/SetupPending'
-import { useConfig } from '@/shared/api/config'
+import { catalogConfigured, useConfig } from '@/shared/api/config'
 
 export function SetupEventsPage() {
   const { data: config, error } = useConfig()
@@ -9,7 +9,8 @@ export function SetupEventsPage() {
   return (
     <EventsStep
       eventsBranch={config.config.classification.events_branch}
-      digikamDatabase={config.config.digikam.database}
+      catalogReady={catalogConfigured(config.config)}
+      mode={config.config.library.mode}
     />
   )
 }

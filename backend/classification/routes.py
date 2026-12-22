@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from .. import config as config_store
 from ..api import (
+    Catalog,
     get_database,
     get_embedder_loader,
     get_jobs,
@@ -18,6 +19,7 @@ from ..api import (
     read_library_or_400,
     resolve_model_or_400,
 )
+from ..catalog import uses_digikam
 from ..config import STOP_AT_PATTERN, AppConfig
 from ..digikam.db import DigikamLibrary
 from ..evaluation.level_zero import automatic_cutoff
@@ -91,6 +93,7 @@ def start_classification(
     transport: Transport,
     clock: Clock,
     embedder: Embedder,
+    catalog: Catalog,
 ) -> JobInfo:
     """Classifica em segundo plano as fotos que ainda não têm resposta, uma por vez."""
 
@@ -163,11 +166,16 @@ def start_classification(
     # espera um inventário classifica o que o inventário registrou.
     def prepare() -> Prepared:
         config = load_runnable_config()
-        library = read_library_or_400(config, with_items=True)
+        library = read_library_or_400(config, catalog, with_items=True)
         tag_paths = [tag.path for tag in library.suggestible_tags]
         if not tag_paths:
             raise HTTPException(
-                status_code=400, detail="O banco do digiKam não tem tag para o modelo sugerir."
+                status_code=400,
+                detail=(
+                    "O banco do digiKam não tem tag para o modelo sugerir."
+                    if uses_digikam(config)
+                    else "A lista de tags está vazia: crie as tags na tela Tags."
+                ),
             )
 
         by_image = config.classification.similar_photos
@@ -258,8 +266,9 @@ def list_classification_failures(database: Database) -> list[FailureInfo]:
 
 
 @router.get("/events-branch")
-def get_events_branch() -> EventsBranchInfo:
-    """O ramo da árvore do digiKam que organiza os eventos, deduzido das mídias da Biblioteca."""
+def get_events_branch(catalog: Catalog) -> EventsBranchInfo:
+    """O ramo da árvore do digiKam (ou da lista de tags) que organiza os eventos, deduzido das
+    mídias da Biblioteca."""
     config = load_runnable_config()
-    library = read_library_or_400(config, with_items=True)
+    library = read_library_or_400(config, catalog, with_items=True)
     return deduce_events_branch(config.classification.events_branch, library)

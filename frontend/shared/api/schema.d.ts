@@ -257,6 +257,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evaluation/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evaluation Readiness
+         * @description Se há fotos rotuladas para medir. Com o digiKam vale sempre: o banco é a verdade, e o que
+         *     faltar aparece ao começar a rodada.
+         */
+        get: operations["get_evaluation_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/evaluation/grouping-cutoffs": {
         parameters: {
             query?: never;
@@ -538,7 +559,8 @@ export interface paths {
         };
         /**
          * Get Events Branch
-         * @description O ramo da árvore do digiKam que organiza os eventos, deduzido das mídias da Biblioteca.
+         * @description O ramo da árvore do digiKam (ou da lista de tags) que organiza os eventos, deduzido das
+         *     mídias da Biblioteca.
          */
         get: operations["get_events_branch"];
         put?: never;
@@ -558,11 +580,74 @@ export interface paths {
         };
         /**
          * List Library Tags
-         * @description A árvore de tags do digiKam sem o ramo interno e sem as pessoas, em ordem de caminho.
+         * @description As tags que o modelo pode sugerir, em ordem de caminho: da árvore do digiKam sem o ramo
+         *     interno e sem as pessoas, ou da lista do app sem o digiKam.
          */
         get: operations["list_library_tags"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List App Tags */
+        get: operations["list_app_tags"];
+        put?: never;
+        /**
+         * Create App Tag
+         * @description Cria a tag e os ancestrais que faltam.
+         */
+        post: operations["create_app_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename App Tag
+         * @description Troca o caminho da tag e das que estão abaixo dela. Os sidecars já gravados ficam como
+         *     estão.
+         */
+        post: operations["rename_app_tag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tags/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete App Tag
+         * @description Tira a tag e as que estão abaixo dela da lista. Os sidecars já gravados ficam como estão.
+         */
+        post: operations["delete_app_tag"];
         delete?: never;
         options?: never;
         head?: never;
@@ -596,8 +681,9 @@ export interface paths {
         /**
          * List Review Groups
          * @description Os grupos da situação pedida pelo tempo, com a resposta do modelo, e a contagem de grupos de
-         *     cada situação; as fotos vêm por página. Sem banco do digiKam escolhido, não há como saber quais
-         *     tags faltam na árvore e nenhum grupo está em `suggested`.
+         *     cada situação; as fotos vêm por página. Sem banco do digiKam escolhido (ou, sem o digiKam, sem
+         *     a Biblioteca), não há como saber quais tags faltam na árvore e nenhum grupo está em
+         *     `suggested`.
          */
         get: operations["list_review_groups"];
         put?: never;
@@ -617,9 +703,9 @@ export interface paths {
         };
         /**
          * List Suggested Tags
-         * @description As tags ideais que o digiKam não tem: pedidas por 2 ou mais grupos (lista do topo) e por um
-         *     grupo só (cartão do grupo). Sem banco do digiKam escolhido, não há como saber o que falta na
-         *     árvore e a lista vem vazia.
+         * @description As tags ideais que o digiKam (ou a lista do app) não tem: pedidas por 2 ou mais grupos
+         *     (lista do topo) e por um grupo só (cartão do grupo). Sem de onde ler a árvore, não há como
+         *     saber o que falta e a lista vem vazia.
          */
         get: operations["list_suggested_tags"];
         put?: never;
@@ -642,7 +728,8 @@ export interface paths {
         /**
          * Decide Suggested Tag
          * @description Aprova (`create`, ou `rename` com outro caminho) a tag sugerida para todos os grupos que a
-         *     pediram, ou a recusa. A tag só nasce no digiKam na Aplicação.
+         *     pediram, ou a recusa. Com o digiKam, a tag só nasce nele na Aplicação; sem ele, a tag aprovada
+         *     entra na lista do app.
          */
         post: operations["decide_suggested_tag"];
         delete?: never;
@@ -684,7 +771,7 @@ export interface paths {
          * Decide Group
          * @description Decide as fotos a revisar do alvo: aceita a sugestão, troca a tag do grupo por uma
          *     alternativa do modelo ou aprova sem tag. A tag nova aprovada vai para a fila do nível 0 nos
-         *     grupos dela.
+         *     grupos dela e, sem o digiKam, entra na lista do app.
          */
         post: operations["decide_group"];
         delete?: never;
@@ -745,7 +832,8 @@ export interface paths {
         put?: never;
         /**
          * Change Photo Tags
-         * @description Troca as tags das fotos pelas escolhidas, cada uma na árvore do digiKam.
+         * @description Troca as tags das fotos pelas escolhidas, cada uma na árvore do digiKam. Sem o digiKam,
+         *     também acrescenta ou tira tags, e a tag nova acrescentada entra na lista do app.
          */
         post: operations["change_photo_tags"];
         delete?: never;
@@ -1219,7 +1307,8 @@ export interface paths {
         /**
          * Check Apply
          * @description Confere no digiKam, num snapshot novo, as mídias que a última aplicação levou para a
-         *     Biblioteca: se ele já as tem e se cada uma tem as tags do sidecar.
+         *     Biblioteca: se ele já as tem e se cada uma tem as tags do sidecar. Sem o digiKam, não há o que
+         *     conferir.
          */
         get: operations["check_apply"];
         put?: never;
@@ -1544,6 +1633,7 @@ export interface components {
         };
         /** AppConfig */
         AppConfig: {
+            library: components["schemas"]["LibraryConfig"];
             digikam: components["schemas"]["DigikamConfig"];
             paths: components["schemas"]["PathsConfig"];
             model: components["schemas"]["ModelConfig"];
@@ -1551,6 +1641,17 @@ export interface components {
             cleanup: components["schemas"]["CleanupConfig"];
             classification: components["schemas"]["ClassificationConfig"];
             hd: components["schemas"]["HdConfig"];
+        };
+        /** AppTagInfo */
+        AppTagInfo: {
+            /** Path */
+            path: string;
+            /** Has Children */
+            has_children: boolean;
+            /** Usage */
+            usage: number;
+            /** Suggestible */
+            suggestible: boolean;
         };
         /** ApplyCheck */
         ApplyCheck: {
@@ -1672,9 +1773,9 @@ export interface components {
             target: components["schemas"]["ReviewTarget"];
             /**
              * Mode
-             * @constant
+             * @enum {string}
              */
-            mode: "replace";
+            mode: "replace" | "add" | "remove";
             /** Tags */
             tags: string[];
         };
@@ -1951,6 +2052,11 @@ export interface components {
             /** Library Options */
             library_options: string[];
         };
+        /** CreateTagRequest */
+        CreateTagRequest: {
+            /** Path */
+            path: string;
+        };
         /**
          * CutoffRow
          * @description O resultado de um corte; `cutoff` nulo é o agrupamento só pelo tempo.
@@ -1976,6 +2082,18 @@ export interface components {
             tag?: string | null;
             /** New Tag Name */
             new_tag_name?: string | null;
+        };
+        /** DeleteTagRequest */
+        DeleteTagRequest: {
+            /** Path */
+            path: string;
+        };
+        /** DeleteTagResult */
+        DeleteTagResult: {
+            /** Tags */
+            tags: components["schemas"]["AppTagInfo"][];
+            /** Removed */
+            removed: number;
         };
         /** DiagnosticCheck */
         DiagnosticCheck: {
@@ -2142,6 +2260,13 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
+        /** EvaluationReadiness */
+        EvaluationReadiness: {
+            /** Ready */
+            ready: boolean;
+            /** Message */
+            message: string | null;
+        };
         /**
          * EventsBranchInfo
          * @description O ramo de eventos: o confirmado por quem usa, o deduzido da Biblioteca e o que vale.
@@ -2254,6 +2379,13 @@ export interface components {
             done: number;
             /** Total */
             total: number;
+        };
+        /** FolderCount */
+        FolderCount: {
+            /** Folder */
+            folder: string;
+            /** Media Count */
+            media_count: number;
         };
         /**
          * GroupMemberInfo
@@ -2641,6 +2773,15 @@ export interface components {
             type: components["schemas"]["Rate"];
             branch: components["schemas"]["Rate"];
         };
+        /** LibraryConfig */
+        LibraryConfig: {
+            /**
+             * Mode
+             * @default digikam
+             * @enum {string}
+             */
+            mode: "digikam" | "folders";
+        };
         /** LibraryPreview */
         LibraryPreview: {
             /** Library Folder */
@@ -2653,6 +2794,8 @@ export interface components {
             to_library: number;
             /** Years */
             years: components["schemas"]["YearCount"][];
+            /** Folders */
+            folders: components["schemas"]["FolderCount"][];
             /** Collisions */
             collisions: components["schemas"]["NameCollision"][];
         };
@@ -2788,6 +2931,13 @@ export interface components {
             hits: number;
             /** Total */
             total: number;
+        };
+        /** RenameTagRequest */
+        RenameTagRequest: {
+            /** Path */
+            path: string;
+            /** New Path */
+            new_path: string;
         };
         /** Report */
         Report: {
@@ -3278,6 +3428,11 @@ export interface components {
             shared: components["schemas"]["SuggestedTag"][];
             /** Single */
             single: components["schemas"]["SuggestedTag"][];
+        };
+        /** TagList */
+        TagList: {
+            /** Tags */
+            tags: components["schemas"]["AppTagInfo"][];
         };
         /** TagStat */
         TagStat: {
@@ -3828,6 +3983,26 @@ export interface operations {
             };
         };
     };
+    get_evaluation_readiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluationReadiness"];
+                };
+            };
+        };
+    };
     get_grouping_cutoffs: {
         parameters: {
             query?: never;
@@ -4197,6 +4372,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LibraryTag"][];
+                };
+            };
+        };
+    };
+    list_app_tags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+        };
+    };
+    create_app_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTagRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_app_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameTagRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TagList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_app_tag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteTagRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteTagResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
