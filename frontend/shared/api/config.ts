@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { type QueryClient, useQuery } from '@tanstack/react-query'
 
 import { apiFetch } from './client'
 import type { components } from './schema'
@@ -48,6 +48,12 @@ export function inTagTree(mode: LibraryMode) {
 export function useLibraryMode(): LibraryMode {
   const { data } = useConfig()
   return data?.config.library.mode ?? 'digikam'
+}
+
+// O modo da última configuração salva, para quem acabou de gravar e ainda não renderizou de novo.
+export function savedLibraryMode(queryClient: QueryClient): LibraryMode {
+  const saved = queryClient.getQueryData<ConfigResponse>(['config'])
+  return saved?.config.library.mode ?? 'digikam'
 }
 
 export type ModelsResponse = components['schemas']['ModelsResponse']

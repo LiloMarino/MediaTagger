@@ -10,7 +10,7 @@ export function SetupDigikamPage() {
   const { data: setup, error: setupError } = useSetup()
 
   if (!config || !setup) return <SetupPending error={configError ?? setupError} />
-  // Sem o digiKam, o passo do banco não existe.
-  if (config.config.library.mode !== 'digikam') return <Navigate to="/setup/events" replace />
+  // Sem o digiKam, o passo do banco não existe, e o das pastas vem no lugar dele.
+  if (config.config.library.mode !== 'digikam') return <Navigate to="/setup/folders" replace />
   return <DigikamStep database={config.config.digikam.database} setup={setup} />
 }

@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { useLibraryMode } from '@/shared/api/config'
+import { savedLibraryMode, useLibraryMode } from '@/shared/api/config'
 import { Button } from '@/shared/components/ui/button'
 import { Card, CardContent } from '@/shared/components/ui/card'
 import { Spinner } from '@/shared/components/ui/spinner'
@@ -31,17 +32,22 @@ export function SetupStepFrame({
   children,
 }: SetupStepFrameProps) {
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const [advancing, setAdvancing] = useState(false)
   const steps = setupSteps(useLibraryMode())
   const index = steps.findIndex((item) => item.path === step)
   const previous = steps[index - 1]
-  const next = steps[index + 1]
+  const isLast = index === steps.length - 1
 
   async function advance() {
     setAdvancing(true)
     const saved = onAdvance ? await onAdvance() : true
     setAdvancing(false)
     if (!saved) return
+    // O próximo passo depende do modo, que este passo pode ter acabado de gravar: ele sai da
+    // configuração já salva.
+    const savedSteps = setupSteps(savedLibraryMode(queryClient))
+    const next = savedSteps[savedSteps.findIndex((item) => item.path === step) + 1]
     if (next) void navigate(`/setup/${next.path}`)
     else void navigate('/', { state: { setupDone: true } })
   }
@@ -111,7 +117,7 @@ export function SetupStepFrame({
           {blockedReason && <p className="text-sm text-muted-foreground">{blockedReason}</p>}
           <Button disabled={Boolean(blockedReason) || advancing} onClick={() => void advance()}>
             {advancing && <Spinner />}
-            {next ? 'Avançar' : 'Concluir'}
+            {isLast ? 'Concluir' : 'Avançar'}
           </Button>
         </div>
       </div>
