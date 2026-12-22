@@ -338,6 +338,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/evaluation/discovery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Discovery Overview
+         * @description Quantos grupos sem tag o exportar levaria agora e os modelos que a tela sugere; só lê.
+         */
+        get: operations["get_discovery_overview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/discovery/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Discovery Groups
+         * @description Grava os grupos sem tag num CSV novo da pasta escolhida, sem sobrescrever nenhum arquivo.
+         */
+        post: operations["export_discovery_groups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/discovery/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Discovery Runs */
+        get: operations["list_discovery_runs"];
+        put?: never;
+        /**
+         * Start Discovery Run
+         * @description Lê o CSV preenchido, guarda a medição e começa a medi-la em segundo plano.
+         */
+        post: operations["start_discovery_run"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evaluation/discovery/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Discovery Report
+         * @description O resultado de cada modelo e texto já medido; uma medição em andamento mostra o parcial.
+         */
+        get: operations["get_discovery_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory/run": {
         parameters: {
             query?: never;
@@ -2131,6 +2212,91 @@ export interface components {
             /** Fingerprint */
             fingerprint: string;
         };
+        /** DiscoveryCombination */
+        DiscoveryCombination: {
+            /** Model */
+            model: string;
+            /**
+             * Text
+             * @enum {string}
+             */
+            text: "description" | "ideal_tag" | "both";
+            /** Rows */
+            rows: number;
+            /** Manual Groups */
+            manual_groups: number;
+            /** Error */
+            error: string | null;
+            /** Best Cutoff */
+            best_cutoff: number | null;
+            /** Cutoffs */
+            cutoffs: components["schemas"]["DiscoveryCutoff"][];
+        };
+        /** DiscoveryCutoff */
+        DiscoveryCutoff: {
+            /** Cutoff */
+            cutoff: number;
+            /** Groups */
+            groups: number;
+            /** Exact */
+            exact: number;
+            pair_precision: components["schemas"]["Rate"];
+            pair_recall: components["schemas"]["Rate"];
+        };
+        /** DiscoveryExport */
+        DiscoveryExport: {
+            /** Path */
+            path: string;
+            /** Groups */
+            groups: number;
+        };
+        /** DiscoveryExportRequest */
+        DiscoveryExportRequest: {
+            /** Folder */
+            folder: string;
+        };
+        /** DiscoveryOverview */
+        DiscoveryOverview: {
+            /** Exportable */
+            exportable: number;
+            /** Default Models */
+            default_models: string[];
+        };
+        /** DiscoveryReport */
+        DiscoveryReport: {
+            run: components["schemas"]["DiscoveryRunInfo"];
+            /** Combinations */
+            combinations: components["schemas"]["DiscoveryCombination"][];
+        };
+        /** DiscoveryRunInfo */
+        DiscoveryRunInfo: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Csv Path */
+            csv_path: string;
+            /** Base Url */
+            base_url: string;
+            /** Models */
+            models: string[];
+            /** Rows */
+            rows: number;
+            /** Manual Groups */
+            manual_groups: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "stopped" | "interrupted" | "done" | "failed";
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
+        };
         /** DuplicateGroupInfo */
         DuplicateGroupInfo: {
             /** Key */
@@ -2633,7 +2799,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "level_zero" | "level_two" | "level_zero_tag" | "evaluation" | "inventory" | "hd_inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "level_zero" | "level_two" | "level_zero_tag" | "evaluation" | "discovery_eval" | "inventory" | "hd_inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -2835,6 +3001,11 @@ export interface components {
              * @default 300
              */
             timeout_seconds: number;
+            /**
+             * Embedding Name
+             * @default
+             */
+            embedding_name: string;
         };
         /** ModelsResponse */
         ModelsResponse: {
@@ -3369,6 +3540,13 @@ export interface components {
              * @default false
              */
             retry_failures: boolean;
+        };
+        /** StartDiscoveryRequest */
+        StartDiscoveryRequest: {
+            /** Csv Path */
+            csv_path: string;
+            /** Models */
+            models?: string[];
         };
         /** StartRunRequest */
         StartRunRequest: {
@@ -4072,6 +4250,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_discovery_overview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryOverview"];
+                };
+            };
+        };
+    };
+    export_discovery_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DiscoveryExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryExport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_discovery_runs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryRunInfo"][];
+                };
+            };
+        };
+    };
+    start_discovery_run: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartDiscoveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryRunInfo"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_discovery_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoveryReport"];
                 };
             };
             /** @description Validation Error */

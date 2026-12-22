@@ -55,6 +55,14 @@ export const JOB_COPY: Record<JobInfo['kind'], JobCopy> = {
     stopping: 'Parando: a rodada termina o grupo em curso e pode ser retomada depois.',
     route: '/classification/evaluation',
   },
+  discovery_eval: {
+    title: 'Medindo a descoberta de categorias',
+    shortName: 'Descoberta',
+    unit: 'combinação',
+    running: 'A medição segue em segundo plano. Dá para sair desta tela.',
+    stopping: 'Parando: a medição termina o modelo e o texto em curso.',
+    route: '/classification/evaluation',
+  },
   inventory: {
     title: 'Inventariando',
     shortName: 'Entrada',

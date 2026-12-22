@@ -1,9 +1,12 @@
 """Rotas da avaliação, sob `/api/evaluation`."""
 
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -22,13 +25,28 @@ from ..api import (
 from ..catalog import catalog_configured, missing_catalog_message, uses_digikam
 from ..classification.group_call import CallOptions
 from ..classification.service import PHASE_CLASSIFY
-from ..config import ConfigError
+from ..config import AppConfig, ConfigError
 from ..jobs import JobRunner, NothingToDo, Prepared
+from ..llm import first_embedding_model
 from ..similarity.embedder import EmbedderLoader
-from ..state import StateDatabase
+from ..state import StateDatabase, utc_now
 from .cutoffs import GroupingCutoffs, measure_cutoffs
+from .discovery import (
+    TEXTS,
+    DiscoveryError,
+    DiscoveryOverview,
+    DiscoveryReport,
+    DiscoveryRunInfo,
+    clean_models,
+    export_groups,
+    exportable_groups,
+    read_filled_csv,
+    report_of,
+    run_info,
+)
+from .discovery import make_work as make_discovery_work
 from .inbox import count_inbox_photos
-from .models import EvalRun
+from .models import DiscoveryRun, EvalRun
 from .sampling import library_groups
 from .service import (
     DEFAULT_SAMPLE_SIZE,
@@ -48,6 +66,13 @@ Jobs = Annotated[JobRunner, Depends(get_jobs)]
 Database = Annotated[StateDatabase, Depends(get_database)]
 Transport = Annotated[httpx.BaseTransport | None, Depends(get_transport)]
 Embedder = Annotated[EmbedderLoader, Depends(get_embedder_loader)]
+
+
+def get_clock(request: Request) -> Callable[[], datetime]:
+    return request.app.state.clock
+
+
+Clock = Annotated[Callable[[], datetime], Depends(get_clock)]
 
 
 # Sem o digiKam, as fotos rotuladas são as da Biblioteca com tag no sidecar: no começo não há
@@ -227,3 +252,139 @@ def resume_evaluation_run(
 
     jobs.submit("evaluation", prepare, subject_id=run_id)
     return _run_info(database, jobs, run_id)
+
+
+# A medição da descoberta de categorias.
+
+NO_EMBEDDING_MODEL = (
+    "Informe pelo menos um modelo de embedding: a configuração não fixa nenhum e o servidor não "
+    "lista nenhum."
+)
+
+
+class DiscoveryExportRequest(BaseModel):
+    # A pasta onde o CSV novo é gravado.
+    folder: str
+
+
+class DiscoveryExport(BaseModel):
+    # O caminho do CSV gravado e quantos grupos foram nele.
+    path: str
+    groups: int
+
+
+class StartDiscoveryRequest(BaseModel):
+    # O CSV exportado por esta tela, com a coluna do grupo à mão preenchida.
+    csv_path: str
+    # Os nomes dos modelos de embedding no servidor; vazio usa o da configuração.
+    models: list[str] = Field(default_factory=list)
+
+
+def _default_embedding_models(
+    config: AppConfig, transport: httpx.BaseTransport | None
+) -> list[str]:
+    """O modelo de embedding da configuração ou, sem ele, o primeiro que o servidor lista."""
+    pinned = config.model.embedding_name.strip()
+    if pinned:
+        return [pinned]
+    listed = first_embedding_model(config.model.base_url, transport=transport)
+    return [] if listed is None else [listed]
+
+
+@router.get("/discovery")
+def get_discovery_overview(database: Database, transport: Transport) -> DiscoveryOverview:
+    """Quantos grupos sem tag o exportar levaria agora e os modelos que a tela sugere; só lê."""
+    config = load_config_or_400()
+    with database.session() as session:
+        exportable = len(exportable_groups(session))
+    return DiscoveryOverview(
+        exportable=exportable, default_models=_default_embedding_models(config, transport)
+    )
+
+
+@router.post("/discovery/export")
+def export_discovery_groups(
+    body: DiscoveryExportRequest, database: Database, clock: Clock
+) -> DiscoveryExport:
+    """Grava os grupos sem tag num CSV novo da pasta escolhida, sem sobrescrever nenhum arquivo."""
+    folder = body.folder.strip()
+    if not folder:
+        raise HTTPException(status_code=400, detail="Escolha a pasta onde gravar o CSV.")
+    with database.session() as session:
+        try:
+            path, groups = export_groups(session, Path(folder), clock())
+        except DiscoveryError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+    return DiscoveryExport(path=str(path), groups=groups)
+
+
+@router.post("/discovery/runs")
+def start_discovery_run(
+    body: StartDiscoveryRequest, jobs: Jobs, database: Database, transport: Transport
+) -> DiscoveryRunInfo:
+    """Lê o CSV preenchido, guarda a medição e começa a medi-la em segundo plano."""
+    config = load_config_or_400()
+    csv_path = body.csv_path.strip()
+    if not csv_path:
+        raise HTTPException(status_code=400, detail="Escolha o CSV preenchido.")
+    try:
+        rows = read_filled_csv(Path(csv_path))
+    except DiscoveryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    models = clean_models(body.models) or _default_embedding_models(config, transport)
+    if not models:
+        raise HTTPException(status_code=400, detail=NO_EMBEDDING_MODEL)
+    with database.session() as session:
+        run = DiscoveryRun(
+            created_at=utc_now(),
+            csv_path=csv_path,
+            base_url=config.model.base_url,
+            models=models,
+            rows=[
+                {
+                    "group_id": row.group_id,
+                    "description": row.description,
+                    "ideal_tag": row.ideal_tag,
+                    "manual_group": row.manual_group,
+                }
+                for row in rows
+            ],
+        )
+        session.add(run)
+        session.commit()
+        run_id = run.id
+    total = len(models) * len(TEXTS)
+    jobs.submit(
+        "discovery_eval",
+        lambda: Prepared(
+            total=total,
+            subject_id=run_id,
+            work=make_discovery_work(
+                database, run_id, timeout=config.model.timeout_seconds, transport=transport
+            ),
+        ),
+        subject_id=run_id,
+    )
+    with database.session() as session:
+        saved = session.get(DiscoveryRun, run_id)
+        assert saved is not None
+        return run_info(session, saved, queued=jobs.is_queued("discovery_eval", run_id))
+
+
+@router.get("/discovery/runs")
+def list_discovery_runs(jobs: Jobs, database: Database) -> list[DiscoveryRunInfo]:
+    with database.session() as session:
+        runs = session.scalars(select(DiscoveryRun).order_by(DiscoveryRun.id.desc()))
+        return [
+            run_info(session, run, queued=jobs.is_queued("discovery_eval", run.id)) for run in runs
+        ]
+
+
+@router.get("/discovery/runs/{run_id}")
+def get_discovery_report(run_id: int, jobs: Jobs, database: Database) -> DiscoveryReport:
+    """O resultado de cada modelo e texto já medido; uma medição em andamento mostra o parcial."""
+    with database.session() as session:
+        run = session.get(DiscoveryRun, run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="Medição não encontrada.")
+        return report_of(session, run, queued=jobs.is_queued("discovery_eval", run_id))

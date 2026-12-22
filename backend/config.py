@@ -75,6 +75,8 @@ class ModelConfig(ConfigModel):
     # Lado maior da imagem que o modelo recebe, em pixels.
     max_side: int = Field(default=DEFAULT_MAX_SIDE, ge=64, le=4096)
     timeout_seconds: int = Field(default=DEFAULT_TIMEOUT_SECONDS, ge=1)
+    # O modelo de embedding de texto no mesmo servidor; vazio é o primeiro que o servidor lista.
+    embedding_name: str = ""
 
     @field_validator("max_side")
     @classmethod

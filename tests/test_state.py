@@ -27,7 +27,8 @@ from schema import describe_schema
 # O esquema do banco do estado no ponto de partida da primeira versão, lido por `describe_schema`.
 SCHEMA_SNAPSHOT = Path(__file__).parent / "data" / "schema_v1.json"
 INITIAL_REVISION = "v1_0001"
-HEAD_REVISION = "v1_0009"
+HEAD_REVISION = "v1_0010"
+FOLDERS_REVISION = "v1_0009"
 HD_REVISION = "v1_0008"
 REMOVED_REJECTIONS_REVISION = "v1_0007"
 IDEAL_TAG_REVISION = "v1_0005"
@@ -111,6 +112,7 @@ def test_the_revisions_chain_from_the_initial_one_to_the_head() -> None:
 
     assert [item.revision for item in script.walk_revisions()] == [
         HEAD_REVISION,
+        FOLDERS_REVISION,
         HD_REVISION,
         REMOVED_REJECTIONS_REVISION,
         REJECTION_REVISION,
@@ -292,6 +294,30 @@ def test_the_hd_migration_adds_the_empty_hd_tables_and_keeps_the_inventory(
             assert connection.exec_driver_sql(f"SELECT * FROM {table}").all() == []
         paths = connection.exec_driver_sql("SELECT path FROM inventory_item").scalars().all()
     assert paths == ["Entrada/foto.jpg"]
+    engine.dispose()
+
+
+def test_the_discovery_migration_adds_the_empty_tables_and_keeps_the_jobs(
+    tmp_path: Path,
+) -> None:
+    engine = create_state_engine(tmp_path / "state.sqlite")
+    upgrade_to_revision(engine, FOLDERS_REVISION)
+    assert "discovery_run" not in inspect(engine).get_table_names()
+    with engine.begin() as connection:
+        connection.exec_driver_sql(
+            "INSERT INTO job (id, kind, status, done, total, started_at) "
+            "VALUES (1, 'evaluation', 'done', 3, 3, '2026-12-22 10:00:00')"
+        )
+
+    upgrade_to_head(engine)
+
+    with engine.connect() as connection:
+        version = connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+        assert version.all() == [HEAD_REVISION]
+        for table in ("discovery_run", "discovery_result"):
+            assert connection.exec_driver_sql(f"SELECT * FROM {table}").all() == []
+        kinds = connection.exec_driver_sql("SELECT kind FROM job").scalars().all()
+    assert kinds == ["evaluation"]
     engine.dispose()
 
 
