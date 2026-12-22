@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-22):** Concluídos o inventário do HD (F15) e o modo sem digiKam (F21), que cuida das tags e organiza por ano e evento (D16); descartadas a F17 e a F48.
+> **Última mudança (2026-12-22):** Concluídos o inventário do HD (F15) e o modo sem digiKam (F21); a ferramenta de medição da descoberta de categorias (F16) está pronta para rodar no computador de quem usa.
 
 ## Glossário
 
