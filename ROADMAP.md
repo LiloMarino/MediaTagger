@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-20):** Registrado o M5, a classificação em cascata (D14: grupos pela imagem, nível 0 sem o modelo de visão, tag ideal, nível 2) e a Revisão com uma decisão por grupo (D15); a F46 e a F19 foram absorvidas pela F62 e pela F63.
+> **Última mudança (2026-12-22):** Registrada a D16: com o digiKam o app só sugere tags; sem o digiKam (F21) ele cuida das tags inteiras e organiza por pastas.
 
 ## Glossário
 
@@ -33,7 +33,7 @@
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (71 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (72 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -51,6 +51,7 @@
 | **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F48](#f48), [F49](#f49), [F62](#f62), [F63](#f63), [F65](#f65) | — | — | ✅ |
 | **D14** | — | Classificação em cascata: do sinal barato ao modelo caro | — | [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F67](#f67), [F68](#f68) | — | — | ✅ |
 | **D15** | — | Revisão: uma decisão por grupo, sem ação destrutiva | — | [F66](#f66), [F67](#f67), [F68](#f68) | — | — | ✅ |
+| **D16** | — | Papel do app: com o digiKam, só sugere; sem o digiKam, cuida das tags inteiras | — | [F17](#f17), [F21](#f21) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -279,8 +280,8 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
-| **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
-| **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
+| **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11, D16 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
+| **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4, D16 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
 | **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa), se vale com o acervo de quem testa sem GPS, e se os lugares que se repetem saem de um agrupamento do GPS do acervo (HDBSCAN), com o nome vindo da tag mais comum ali. |

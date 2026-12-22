@@ -206,3 +206,14 @@ Os embeddings deixam de ser só do HD: no celular, eles dão as fotos parecidas 
 
 **Por quê:** No playtest de 19/12, a Revisão tinha ações de sobra: "Rejeitar" levava a mídia para a lixeira depois de a Limpeza já ter decidido o que sai; "Voltar para a revisar" desfazia sem dizer isso; acrescentar, tirar e trocar tags pediam selecionar mídia a mídia; e os grupos em acordeão pediam abrir um por um. O objetivo é resolver os casos óbvios em poucos cliques e deixar o resto sem tag para o digiKam, que já tem a edição completa de tags. Uma decisão por grupo é o que cabe numa revisão de milhares de mídias.
 **Consequências:** Saem da Revisão a ação de rejeitar, o estado de rejeitada e as ações de acrescentar e de tirar tag. A grade reaproveita os componentes da Limpeza e das Duplicatas.
+
+### D16 — Papel do app: com o digiKam, só sugere; sem o digiKam, cuida das tags inteiras
+**Status:** ✅ Decidida
+
+**Decisão:** O MediaTagger tem dois papéis, um por pipeline:
+
+- **Com o digiKam:** o app é um sugestor de tags e não substitui o digiKam. Ele sugere, quem usa revisa, e as tags chegam ao digiKam pelo sidecar (D2). Criar, editar, renomear e organizar tags continua no digiKam, que segue dono da árvore e do banco.
+- **Sem o digiKam (F21):** a pessoa não tem o digiKam para isso, então o app faz o processo de tags inteiro: criar e editar tags, além de sugerir, e organizar as fotos de outra forma, por pastas, por exemplo.
+
+**Por quê:** Quem usa o digiKam já tem nele a edição completa de tags, e o app repetir isso seria trabalhar com as tags em dois lugares. A tarefa que o digiKam não faz é sugerir. Quem não usa o digiKam não tem onde fazer o resto, e sem o app a mídia ficaria só com a sugestão, sem como corrigir ou organizar.
+**Consequências:** No pipeline com o digiKam, nenhuma etapa nova cria tela de edição de tags nem escreve no banco do digiKam, o que reforça a D2 e a D15 e restringe as rotas da D11 (F17). No modo sem digiKam, a F21 traz a gestão das tags e a organização das pastas para dentro do app.
