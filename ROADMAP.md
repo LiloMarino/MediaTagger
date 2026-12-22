@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-22):** Registrada a D16 (com o digiKam o app só sugere; sem ele, cuida das tags e das pastas), fechada a D11 (re-rotular o acervo antigo fica com o digiKam) e descartadas a F17 e a F48.
+> **Última mudança (2026-12-22):** Concluído o inventário do HD (F15), uma leitura leve que conta por tipo e acha o que já está na Biblioteca; registrada a D16 e descartadas a F17 e a F48.
 
 ## Glossário
 
@@ -20,7 +20,6 @@
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
-| [**F15**](#f15) | Feature | Inventário do HD | M4 | — | Médio | Bom | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
@@ -30,7 +29,7 @@
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (75 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (76 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -63,6 +62,7 @@
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | — | — | ✅ |
+| [**F15**](#f15) | Feature | Inventário do HD | M4 | — | — | — | ✅ |
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🚫 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | — | — | 🚫 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
@@ -121,7 +121,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 0 | Baixo | Excelente | ⏳ |
-| [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
+| [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 · 2º | 0 | — | — | 🔍 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
@@ -237,11 +237,11 @@
 >
 > **Serve:** N2
 >
-> **Progresso:** 0/2 concluídos
+> **Progresso:** 1/2 concluídos
 
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [**F15**](#f15) | Feature | Inventário do HD | [F5](#f5), [F6](#f6) | ⏳ Pendente |
+| 1 | [**F15**](#f15) | Feature | Inventário do HD | — | ✅ Concluído |
 | 2 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | [F7](#f7), [F15](#f15) | 🔍 Em avaliação |
 
 ### Sem marco
@@ -262,13 +262,9 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
-| **F15** | Feature | Inventário do HD | N2 | D1 | M4 | [F5](#f5), [F6](#f6) | Médio | Médio | Alto | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
-
-<a id="f15"></a>
-**F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe a pasta do HD como origem própria, separada da pasta de entrada, e uma lista de pastas excluídas (as duas na Configuração, na seção `hd`). O inventário do HD é uma leitura leve, só de leitura e retomável: percorre com `os.scandir`, pula as pastas de sistema (as ocultas, `$RECYCLE.BIN`, `System Volume Information`, `lost+found`) e as excluídas, e registra e segue quando uma pasta ou um arquivo não abre. Documentos (PDF, Office, texto) e o resto são contados por extensão e tamanho, sem abrir. Cada foto e vídeo ganha só a impressão digital de conteúdo da F6 (o mesmo hash da Biblioteca, sem miniatura nem pHash comparado), guardada numa tabela própria do HD, com o cache por tamanho e data de modificação. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca como cópia exata, quantas são novas e o que não abriu. O HD não entra na Limpeza, na Classificação nem na Revisão: para levar uma parte dele, quem usa aponta a pasta de entrada para uma pasta do HD, e ela passa pelo fluxo do M2 (D1). A cópia redimensionada (duplicata perceptual) só aparece quando a pasta passa pelo fluxo. Gatilho: abre o M4.
 
 ---
 
@@ -337,6 +333,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F11** | Feature | Levar para a Biblioteca e conferir | N1 | D3, D9, D7 | M2 |
 | **F13** | Docs | Guia de uso: da mídia sem organização à Biblioteca | N1 | D2, D4 | M2 |
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 |
+| **F15** | Feature | Inventário do HD | N2 | D1 | M4 |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 |
@@ -423,6 +420,9 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f14"></a>
 **F14 — Vídeo.** O inventário (F5) passa a tratar vídeo: a data vem do `creation_time` do contêiner, lido pelo `ffprobe`, e a miniatura é um quadro do meio. Na classificação por grupo (F35), o vídeo entra no mosaico do grupo pelo quadro do meio; um vídeo sozinho no grupo vai num mosaico 3×2 de 6 quadros espalhados pela duração, extraídos pelo `ffmpeg`, com a instrução de que é um vídeo. A Limpeza e a Revisão mostram a miniatura com a duração, e o sidecar segue a D3 (`video.mp4.xmp`). As duplicatas de vídeo já saem pela F6, pelo hash dos pacotes de cada stream. Vídeo está no escopo pela D1. Gatilho: abre a primeira versão, com o retrabalho do M2 pronto.
+
+<a id="f15"></a>
+**F15 — Inventário do HD.** Na tela Entrada, a pessoa escolhe a pasta do HD como origem própria, separada da pasta de entrada, e uma lista de pastas excluídas (as duas na Configuração, na seção `hd`). O inventário do HD é uma leitura leve, só de leitura e retomável: percorre com `os.scandir`, pula as pastas de sistema (as ocultas, `$RECYCLE.BIN`, `System Volume Information`, `lost+found`) e as excluídas, e registra e segue quando uma pasta ou um arquivo não abre. Documentos (PDF, Office, texto) e o resto são contados por extensão e tamanho, sem abrir. Cada foto e vídeo ganha só a impressão digital de conteúdo da F6 (o mesmo hash da Biblioteca, sem miniatura nem pHash comparado), guardada numa tabela própria do HD, com o cache por tamanho e data de modificação. O relatório da origem diz quanto há de cada tipo e quanto ocupa, quantas mídias já estão na Biblioteca como cópia exata, quantas são novas e o que não abriu. O HD não entra na Limpeza, na Classificação nem na Revisão: para levar uma parte dele, quem usa aponta a pasta de entrada para uma pasta do HD, e ela passa pelo fluxo do M2 (D1). A cópia redimensionada (duplicata perceptual) só aparece quando a pasta passa pelo fluxo. Gatilho: abre o M4.
 
 <a id="f20"></a>
 **F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
