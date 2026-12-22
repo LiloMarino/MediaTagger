@@ -20,7 +20,7 @@
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
-| [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
+| [**F16**](#f16) | Spike | Descoberta de categorias por embeddings: ferramenta de medição | M4 | — | Médio | Bom | ⏳ |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
@@ -121,7 +121,7 @@
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 0 | Baixo | Excelente | ⏳ |
-| [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 · 2º | 0 | — | — | 🔍 |
+| [**F16**](#f16) | Spike | Descoberta de categorias por embeddings: ferramenta de medição | M4 · 2º | 0 | Médio | Bom | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
@@ -241,7 +241,7 @@
 | # | ID | Tipo | Resumo | Depende de | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [**F15**](#f15) | Feature | Inventário do HD | — | ✅ Concluído |
-| 2 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | [F7](#f7), [F15](#f15) | 🔍 Em avaliação |
+| 2 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings: ferramenta de medição | [F7](#f7) | ⏳ Pendente |
 
 ### Sem marco
 
@@ -260,9 +260,13 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
+| **F16** | Spike | Descoberta de categorias por embeddings: ferramenta de medição | N2 | D13, D4 | M4 | [F7](#f7) | Médio | Baixo | Médio | Bom |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
+
+<a id="f16"></a>
+**F16 — Descoberta de categorias por embeddings.** Pergunta: os nomes que o modelo dá aos grupos que ficaram sem tag se juntam por parecença, além do texto igual que a tag sugerida da D14 já junta ("Praia" e "Litoral" virariam uma sugestão só)? A mídia do HD chega aqui pela pasta de entrada, como mídia nova, então a amostra são os grupos da classificação comum com desfecho "nenhuma destas" ou tag nova, que têm descrição e tag ideal. A ferramenta mora na tela Avaliação: exporta esses grupos num CSV (id do grupo, descrição, tag ideal e uma coluna vazia para quem usa escrever o grupo à mão) numa pasta escolhida; depois lê o CSV preenchido e, para cada modelo de embedding informado (os candidatos `nomic-embed-text` v1.5 e `bge-m3`, pelo nome no servidor local) e cada texto (a descrição, a tag ideal e as duas juntas), gera os embeddings no servidor local, agrupa com o agrupamento hierárquico por cosseno que a classificação já usa, numa faixa de cortes, e compara com os grupos feitos à mão. O resultado mostra, por modelo, texto e corte, quantos grupos à mão saíram iguais e a precisão e a cobertura dos pares, e guarda cada medição. Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor. A medição roda no computador de quem usa, com o servidor do modelo.
 
 ---
 
@@ -270,13 +274,9 @@
 
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
 | **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
-
-<a id="f16"></a>
-**F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
 
 <a id="f45"></a>
 **F45 — Meta-classificador da confiança.** Pergunta: combinar os sinais num classificador pequeno deixa a confiança mais honesta do que a que o modelo de visão declara? Entra uma linha por grupo: o modelo escolheu este candidato?, a confiança dele, a fração dos vizinhos com essa tag, o calendário bateu?, a distância do GPS e a frequência da tag; sai a probabilidade de a sugestão estar certa. Candidatos: regressão logística, árvore de decisão (dá regras legíveis para o "precisa de atenção"), random forest, gradient boosting e combinação bayesiana dos sinais. Também uma sonda linear (regressão logística sobre o embedding de imagem, treinada em segundos no acervo) como segundo voto ao lado dos vizinhos. Treino e teste no acervo, deixando o evento testado de fora. Critério: a confiança alta passa a acertar mais vezes do que a declarada pelo modelo, na mesma amostra.
