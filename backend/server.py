@@ -19,6 +19,7 @@ from .digikam.routes import router as library_router
 from .duplicates.routes import router as duplicates_router
 from .evaluation.routes import router as evaluation_router
 from .flow import router as flow_router
+from .hd.routes import router as hd_router
 from .history import router as history_router
 from .inventory.routes import router as inventory_router
 from .jobs import JobRunner
@@ -120,6 +121,7 @@ def create_app(
     app.include_router(router)
     app.include_router(evaluation_router)
     app.include_router(inventory_router)
+    app.include_router(hd_router)
     app.include_router(classification_router)
     app.include_router(library_router)
     app.include_router(review_router)

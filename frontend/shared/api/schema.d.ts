@@ -414,6 +414,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hd/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Hd Inventory
+         * @description Percorre a pasta do HD e começa a registrá-la em segundo plano. Um inventário do HD que já
+         *     espera na fila é o mesmo pedido.
+         */
+        post: operations["start_hd_inventory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hd/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Hd Summary */
+        get: operations["get_hd_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hd/failures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Hd Failures
+         * @description As pastas e os arquivos da pasta do HD que não abriram, com o motivo.
+         */
+        get: operations["list_hd_failures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/classification/run": {
         parameters: {
             query?: never;
@@ -1492,6 +1550,7 @@ export interface components {
             duplicates: components["schemas"]["DuplicatesConfig"];
             cleanup: components["schemas"]["CleanupConfig"];
             classification: components["schemas"]["ClassificationConfig"];
+            hd: components["schemas"]["HdConfig"];
         };
         /** ApplyCheck */
         ApplyCheck: {
@@ -2271,6 +2330,93 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** HdCategoryTotal */
+        HdCategoryTotal: {
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "photo" | "video" | "document" | "other";
+            /** Count */
+            count: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /**
+         * HdConfig
+         * @description O HD como origem própria, separada da pasta de entrada: só lido, para o relatório.
+         */
+        HdConfig: {
+            /**
+             * Source
+             * @default
+             */
+            source: string;
+            /** Excluded */
+            excluded: string[];
+        };
+        /** HdExtensionTotal */
+        HdExtensionTotal: {
+            /** Extension */
+            extension: string;
+            /** Count */
+            count: number;
+            /** Bytes */
+            bytes: number;
+        };
+        /** HdFailure */
+        HdFailure: {
+            /** Path */
+            path: string;
+            /** Relative Path */
+            relative_path: string;
+            /** Reason */
+            reason: string;
+        };
+        /** HdFailures */
+        HdFailures: {
+            /** Folders */
+            folders: components["schemas"]["HdFailure"][];
+            /** Files */
+            files: components["schemas"]["HdFailure"][];
+        };
+        /**
+         * HdMediaSummary
+         * @description As fotos e os vídeos do HD contra a Biblioteca.
+         */
+        HdMediaSummary: {
+            /** Total */
+            total: number;
+            /** In Library */
+            in_library: number | null;
+            /** New */
+            new: number | null;
+            /** Failed */
+            failed: number;
+        };
+        /**
+         * HdSummary
+         * @description O relatório da pasta do HD que está na configuração agora.
+         */
+        HdSummary: {
+            /** Categories */
+            categories: components["schemas"]["HdCategoryTotal"][];
+            /** Documents */
+            documents: components["schemas"]["HdExtensionTotal"][];
+            /** Others */
+            others: components["schemas"]["HdExtensionTotal"][];
+            media: components["schemas"]["HdMediaSummary"];
+            /** Failed Folders */
+            failed_folders: number;
+            /** Failed Entries */
+            failed_entries: number;
+            /** Library Compared */
+            library_compared: boolean | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Running */
+            running: boolean;
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Status */
@@ -2355,7 +2501,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "classification" | "level_zero" | "level_two" | "level_zero_tag" | "evaluation" | "inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
+            kind: "classification" | "level_zero" | "level_two" | "level_zero_tag" | "evaluation" | "inventory" | "hd_inventory" | "find_duplicates" | "move_duplicates" | "cleanup_signals" | "cleanup" | "apply" | "undo" | "restore" | "empty_trash";
             /** Subject Id */
             subject_id: number | null;
             /**
@@ -3878,6 +4024,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_hd_inventory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobInfo"];
+                };
+            };
+        };
+    };
+    get_hd_summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HdSummary"];
+                };
+            };
+        };
+    };
+    list_hd_failures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HdFailures"];
                 };
             };
         };
