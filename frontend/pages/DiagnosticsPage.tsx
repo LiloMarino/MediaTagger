@@ -1,3 +1,4 @@
+import { useLibraryMode } from '@/shared/api/config'
 import { useDiagnostics } from '@/shared/api/diagnostics'
 import { DiagnosticCheckRow } from '@/shared/components/DiagnosticCheckRow'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -9,13 +10,18 @@ import { Spinner } from '@/shared/components/ui/spinner'
 
 export function DiagnosticsPage() {
   const { data, error, isFetching, refetch } = useDiagnostics()
+  const withDigikam = useLibraryMode() === 'digikam'
 
   return (
     <div className="flex flex-col gap-4">
       {/* Cabeçalho */}
       <PageHeader
         title="Diagnóstico"
-        description="Confere se o ambiente está pronto: a configuração, o servidor do modelo, as ferramentas e o banco do digiKam."
+        description={
+          withDigikam
+            ? 'Confere se o ambiente está pronto: a configuração, o servidor do modelo, as ferramentas e o banco do digiKam.'
+            : 'Confere se o ambiente está pronto: a configuração, o servidor do modelo e as ferramentas.'
+        }
         action={
           <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
             {isFetching && <Spinner />}

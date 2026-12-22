@@ -39,7 +39,9 @@ PhotoFilter = Literal["pending", "approved", "all"]
 # atenção ou a resposta falhou; `similar` e `model` separam quem respondeu (nível 0, ou os níveis 1
 # e 2, que são modelos).
 ReviewSituation = Literal["similar", "model", "attention", "suggested", "decided"]
-TagMode = Literal["replace"]
+# `replace` troca as tags das fotos pelas escolhidas; `add` acrescenta e `remove` tira as
+# escolhidas, o que só o modo sem o digiKam oferece.
+TagMode = Literal["replace", "add", "remove"]
 # A decisão sobre um grupo: aceitar a sugestão, trocar a tag pela alternativa `tag` ou aprovar sem
 # tag.
 Decision = Literal["accept", "alternative", "no_tag"]
@@ -745,14 +747,25 @@ def revert(session: Session, target: ReviewTarget) -> LevelZeroResult:
     )
 
 
-def change_tags(session: Session, target: ReviewTarget, tags: list[str]) -> ReviewTagsResult:
-    """Troca as tags das fotos pelas `tags`: a foto cujas tags mudam fica editada. O resultado leva
-    o rascunho de antes de cada foto que mudou."""
+def _changed_tags(current: list[str], tags: list[str], mode: TagMode) -> list[str]:
+    if mode == "add":
+        return list(dict.fromkeys([*current, *tags]))
+    if mode == "remove":
+        return [tag for tag in current if tag not in tags]
+    return list(dict.fromkeys(tags))
+
+
+def change_tags(
+    session: Session, target: ReviewTarget, tags: list[str], mode: TagMode = "replace"
+) -> ReviewTagsResult:
+    """Troca as tags das fotos pelas `tags` (ou, em `add` e `remove`, acrescenta ou tira as `tags`
+    das que cada foto já tem): a foto cujas tags mudam fica editada. O resultado leva o rascunho de
+    antes de cada foto que mudou."""
     changed = 0
     previous: list[ReviewPhotoDraft] = []
     photos = _load_photos(session, target)
-    new_tags = list(dict.fromkeys(tags))
     for photo in photos:
+        new_tags = _changed_tags(photo.tags, tags, mode)
         if new_tags != photo.tags:
             previous.append(
                 ReviewPhotoDraft(item_id=photo.item_id, tags=photo.tags, state=photo.state)

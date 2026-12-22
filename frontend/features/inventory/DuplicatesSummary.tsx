@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { useLibraryMode } from '@/shared/api/config'
 import type { InventorySummary } from '@/shared/api/inventory'
 import { SectionHeading } from '@/shared/components/SectionHeading'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
@@ -13,6 +14,7 @@ type DuplicatesSummaryProps = {
 
 // Os grupos da última busca de duplicatas: quantos são, quantas cópias podem sair e de onde vêm.
 export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
+  const mode = useLibraryMode()
   if (duplicates === null) {
     return (
       <div className="flex flex-col gap-1">
@@ -54,8 +56,11 @@ export function DuplicatesSummary({ duplicates }: DuplicatesSummaryProps) {
       {!duplicates.library_compared && (
         <Alert>
           <AlertDescription>
-            A comparação com a Biblioteca não aconteceu: o banco do digiKam não está configurado, e
-            os grupos valem só dentro da entrada.
+            A comparação com a Biblioteca não aconteceu:{' '}
+            {mode === 'digikam'
+              ? 'o banco do digiKam não está configurado'
+              : 'a Biblioteca não está configurada'}
+            , e os grupos valem só dentro da entrada.
             <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
               Abrir a Configuração
             </Button>

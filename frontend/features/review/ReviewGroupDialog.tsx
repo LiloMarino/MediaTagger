@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { useLibraryMode } from '@/shared/api/config'
 import {
   type ReviewDecision,
   type ReviewGroup,
   type ReviewTagsResult,
   type ReviewTarget,
+  type TagAction,
   useChangeReviewTags,
   useRestoreReviewTags,
   useReviewPhotos,
@@ -64,7 +66,9 @@ export function ReviewGroupDialog({
   onClose,
 }: ReviewGroupDialogProps) {
   const [selection, setSelection] = useState<Selection>(NOTHING_SELECTED)
-  const [replacing, setReplacing] = useState(false)
+  // A ação de tags aberta: trocar e, sem o digiKam, também acrescentar e tirar.
+  const [tagAction, setTagAction] = useState<TagAction | null>(null)
+  const withDigikam = useLibraryMode() === 'digikam'
   // O complemento que a pessoa escreve (ou escolhe entre os palpites) para o grupo que o pede.
   const [complement, setComplement] = useState('')
   const photos = useReviewPhotos(group.key, 'all', true)
@@ -86,26 +90,36 @@ export function ReviewGroupDialog({
     })
   }
 
-  const confirmTags = (tags: string[]) =>
+  // As tags que as mídias escolhidas têm agora, entre as já carregadas: de onde se tira.
+  const selectedTags = [
+    ...new Set(
+      loaded
+        .filter((photo) => selection.whole || selection.ids.includes(photo.item_id))
+        .flatMap((photo) => photo.tags),
+    ),
+  ].sort()
+
+  const confirmTags = (action: TagAction, tags: string[]) =>
     changeTags.mutate(
-      { target: selectedTarget, tags },
+      { target: selectedTarget, tags, mode: action },
       {
         onSuccess: (result) => {
-          setReplacing(false)
+          setTagAction(null)
           setSelection(NOTHING_SELECTED)
-          announceChange(result)
+          announceChange(action, result)
         },
       },
     )
 
   // O aviso da troca de tags, com o "Desfazer" que devolve as mídias ao rascunho de antes. O aviso
   // sobrevive ao diálogo, então o resultado do desfazer também sai por aviso.
-  const announceChange = (result: ReviewTagsResult) => {
+  const announceChange = (action: TagAction, result: ReviewTagsResult) => {
     if (result.changed === 0) {
       toast('Nenhuma mídia mudou: as tags já eram essas.')
       return
     }
-    toast(`Tags trocadas em ${formatCount(result.changed, 'mídia', 'mídias')}`, {
+    const done = { replace: 'trocadas', add: 'acrescentadas', remove: 'tiradas' }[action]
+    toast(`Tags ${done} em ${formatCount(result.changed, 'mídia', 'mídias')}`, {
       duration: UNDO_TOAST_MS,
       action: {
         label: 'Desfazer',
@@ -226,12 +240,32 @@ export function ReviewGroupDialog({
                   ? 'Nenhuma mídia escolhida.'
                   : `${formatProportion(selectedCount, total)} escolhidas.`}
               </span>
+              {selectedCount > 0 && !withDigikam && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setTagAction('add')}
+                  >
+                    Acrescentar tags
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => setTagAction('remove')}
+                  >
+                    Tirar tags
+                  </Button>
+                </>
+              )}
               {selectedCount > 0 && (
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => setReplacing(true)}
+                  onClick={() => setTagAction('replace')}
                 >
                   Trocar tags
                 </Button>
@@ -268,15 +302,17 @@ export function ReviewGroupDialog({
           </section>
         </DialogContent>
       </Dialog>
-      {/* Troca das tags das mídias escolhidas */}
-      {replacing && (
+      {/* Troca (ou, sem o digiKam, acréscimo e retirada) das tags das mídias escolhidas */}
+      {tagAction && (
         <TagsDialog
+          action={tagAction}
           photoCount={selectedCount}
+          currentTags={selectedTags}
           pending={changeTags.isPending}
           error={changeTags.error?.message ?? null}
-          onConfirm={confirmTags}
+          onConfirm={(tags) => confirmTags(tagAction, tags)}
           onClose={() => {
-            setReplacing(false)
+            setTagAction(null)
             changeTags.reset()
           }}
         />

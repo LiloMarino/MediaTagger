@@ -6,7 +6,7 @@ import { PendingDuplicatesAlert } from '@/features/classification/PendingDuplica
 import { StartClassificationCard } from '@/features/classification/StartClassificationCard'
 import { StopReasonAlert } from '@/features/classification/StopReasonAlert'
 import { useClassificationSummary } from '@/shared/api/classification'
-import { useConfig } from '@/shared/api/config'
+import { catalogConfigured, missingCatalogMessage, useConfig } from '@/shared/api/config'
 import { useCurrentJob } from '@/shared/api/jobs'
 import { StageJobCard } from '@/shared/components/JobProgressCard'
 import { ModelInUseCard } from '@/shared/components/ModelInUseCard'
@@ -46,7 +46,9 @@ export function ClassificationPage() {
       {config && summary && (
         <StartClassificationCard
           limits={config.config.classification}
-          digikamDatabase={config.config.digikam.database}
+          blockedReason={
+            catalogConfigured(config.config) ? null : missingCatalogMessage(config.config)
+          }
           summary={summary}
           job={job}
         />

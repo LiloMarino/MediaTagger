@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, CursorResult, Select, delete, func, select
 from sqlalchemy.orm import Session
 
+from ..catalog import catalog_configured
 from ..config import AppConfig, ConfigError, load_config
 from ..state import StateDatabase, utc_now
 from .dates import EMBEDDED_SOURCES
@@ -654,10 +655,10 @@ def rejoin_returned(database: StateDatabase, paths: Collection[str]) -> None:
 
 
 def library_compared(database: StateDatabase, config: AppConfig) -> bool:
-    """A busca compara com a Biblioteca quando o banco do digiKam está configurado e o cache dela
-    tem hashes."""
+    """A busca compara com a Biblioteca quando há de onde listá-la (o banco do digiKam, ou a pasta
+    sem ele) e o cache dela tem hashes."""
     with database.session() as session:
-        return bool(config.digikam.database.strip()) and has_library_cache(session)
+        return catalog_configured(config) and has_library_cache(session)
 
 
 def _add_group(session: Session, found: FoundGroup) -> None:

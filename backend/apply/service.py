@@ -5,6 +5,7 @@ lixeira)."""
 import hashlib
 import json
 import os
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -90,6 +91,13 @@ class NameCollision(BaseModel):
     same_content: bool
 
 
+class FolderCount(BaseModel):
+    # A pasta relativa à Biblioteca: `2024` ou `2024/Natal`.
+    folder: str
+    # Quantas aprovadas vão para essa pasta.
+    media_count: int
+
+
 class LibraryPreview(BaseModel):
     library_folder: str
     # As fotos aprovadas na revisão.
@@ -99,6 +107,8 @@ class LibraryPreview(BaseModel):
     # As que chegam à pasta do ano: aprovadas sem colisão de nome.
     to_library: int
     years: list[YearCount]
+    # Sem o digiKam, as pastas de destino (o ano e, com tag de evento, o evento); vazio com ele.
+    folders: list[FolderCount]
     collisions: list[NameCollision]
 
 
@@ -136,7 +146,7 @@ class PlannedMove:
     path: str
     # O caminho relativo à entrada, que a mídia mantém dentro da lixeira.
     relative: str
-    # A pasta do ano na Biblioteca.
+    # O destino na Biblioteca: a pasta do ano e, sem o digiKam, a do evento.
     destination: str
     # As tags finais: a mídia só sai da entrada com o sidecar que já as tem.
     tags: tuple[str, ...]
@@ -179,10 +189,59 @@ def _fingerprint(
     ).hexdigest()
 
 
+# O que o nome de uma pasta não pode ter no Windows: os caracteres reservados e os de controle.
+_FORBIDDEN_IN_FOLDER = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_RESERVED_FOLDER_NAMES = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{number}" for number in range(1, 10)}
+    | {f"LPT{number}" for number in range(1, 10)}
+)
+MAX_FOLDER_NAME = 100
+
+
+def folder_name(name: str) -> str:
+    """O nome de uma tag como nome de pasta válido no Windows: os caracteres proibidos viram `_`,
+    o ponto e o espaço do fim saem, e o nome reservado (`CON`, `NUL`, `COM1`…) ganha um `_`. Vazio
+    quando não sobra nada."""
+    cleaned = _FORBIDDEN_IN_FOLDER.sub("_", name).strip()
+    cleaned = cleaned[:MAX_FOLDER_NAME].rstrip(" .")
+    if cleaned.split(".")[0].upper() in _RESERVED_FOLDER_NAMES:
+        cleaned += "_"
+    return cleaned
+
+
+def event_folder(tags: Sequence[str], events_branch: str | None) -> str | None:
+    """A pasta do evento: o último nível da primeira tag abaixo do ramo de eventos, como nome de
+    pasta. `None` sem ramo, sem tag do ramo ou quando o nome não vira pasta."""
+    if not events_branch:
+        return None
+    prefix = events_branch + "/"
+    for tag in tags:
+        if tag.startswith(prefix):
+            name = folder_name(tag.rsplit("/", 1)[-1])
+            if name:
+                return name
+    return None
+
+
+def destination_folder(
+    library: str, year: int, tags: Sequence[str], events_branch: str | None
+) -> str:
+    """`Biblioteca/<ano>/<evento>` quando há ramo de eventos e a mídia tem tag dele;
+    `Biblioteca/<ano>` quando não."""
+    year_folder = os.path.join(library, str(year))
+    event = event_folder(tags, events_branch)
+    return year_folder if event is None else os.path.join(year_folder, event)
+
+
 def _plan_moves(
-    session: Session, config: AppConfig, approved_tags: dict[int, tuple[str, ...]]
+    session: Session,
+    config: AppConfig,
+    approved_tags: dict[int, tuple[str, ...]],
+    events_branch: str | None,
 ) -> MovePlan:
-    """As mídias aprovadas, com o destino na pasta do ano e a colisão de nome que já existe nele."""
+    """As mídias aprovadas, com o destino na pasta do ano (e, com `events_branch`, na do evento)
+    e a colisão de nome que já existe nele."""
     inbox = config.paths.inbox
     library = os.path.normpath(config.paths.library)
     rows = {
@@ -201,7 +260,8 @@ def _plan_moves(
         if taken_at is None:
             without_date += 1
             continue
-        destination = os.path.join(library, str(taken_at.year), os.path.basename(path))
+        folder = destination_folder(library, taken_at.year, tags, events_branch)
+        destination = os.path.join(folder, os.path.basename(path))
         approved_moves.append(
             PlannedMove(
                 item_id,
@@ -223,11 +283,19 @@ def _moves_for_real(move: PlannedMove) -> bool:
 
 
 def build_plan(
-    session: Session, runner: Runner, config: AppConfig, library_tags: Sequence[str]
+    session: Session,
+    runner: Runner,
+    config: AppConfig,
+    library_tags: Sequence[str],
+    *,
+    event_folders: bool = False,
+    events_branch: str | None = None,
 ) -> ApplyPlan:
     """O que aplicar a revisão faz agora. Das fotos aprovadas com tag: as tags que o sidecar
     existente ainda não tem (o `XMP-digiKam:TagsList`, o campo de onde o digiKam lê as tags). De
-    toda mídia decidida: o destino e a colisão de nome que já existe nele."""
+    toda mídia decidida: o destino e a colisão de nome que já existe nele. Com `event_folders` (o
+    modo sem o digiKam), a mídia com tag do `events_branch` vai para a pasta do evento dentro da do
+    ano."""
     if not config.paths.inbox.strip():
         raise ApplyConfigError("Escolha a pasta de entrada na tela Entrada.")
     if not config.paths.library.strip():
@@ -278,13 +346,20 @@ def build_plan(
     )
 
     move_plan = _plan_moves(
-        session, config, {photo.item_id: tuple(photo.tags) for photo in approved}
+        session,
+        config,
+        {photo.item_id: tuple(photo.tags) for photo in approved},
+        events_branch if event_folders else None,
     )
     moves = move_plan.approved
+    library_folder = os.path.normpath(config.paths.library)
     year_counts: dict[int, int] = {}
+    folder_counts: dict[str, int] = {}
     for move, year in zip(move_plan.approved, move_plan.years, strict=True):
         if move.collision is None:
             year_counts[year] = year_counts.get(year, 0) + 1
+            folder = os.path.relpath(os.path.dirname(move.destination), library_folder)
+            folder_counts[folder] = folder_counts.get(folder, 0) + 1
     collisions = [
         NameCollision(
             path=move.path,
@@ -295,7 +370,6 @@ def build_plan(
         for move in moves
         if move.collision is not None
     ]
-    library_folder = os.path.normpath(config.paths.library)
     library_preview = LibraryPreview(
         library_folder=library_folder,
         approved=len(approved),
@@ -304,6 +378,14 @@ def build_plan(
         years=[
             YearCount(year=year, media_count=count) for year, count in sorted(year_counts.items())
         ],
+        folders=(
+            [
+                FolderCount(folder=folder, media_count=count)
+                for folder, count in sorted(folder_counts.items())
+            ]
+            if event_folders
+            else []
+        ),
         collisions=collisions,
     )
     # A mesma foto com escrita e com movimentação conta uma vez.

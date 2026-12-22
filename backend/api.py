@@ -4,6 +4,7 @@ import io
 import sqlite3
 import tempfile
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 
@@ -16,6 +17,13 @@ from pydantic_core import ErrorDetails
 from . import config as config_store
 from . import llm
 from .browse import BrowseError, BrowseKind, BrowseListing, list_directory
+from .catalog import (
+    CatalogError,
+    catalog_configured,
+    library_source,
+    missing_catalog_message,
+    uses_digikam,
+)
 from .classification.calendar import CalendarEntry, CalendarIndex
 from .classification.events_branch import deduce_events_branch
 from .classification.evidence import build_candidates
@@ -29,7 +37,7 @@ from .classification.group_call import (
 )
 from .config import AppConfig, ConfigError
 from .diagnostics import DiagnosticsReport, run_diagnostics
-from .digikam.db import DigikamLibrary, collection_roots, read_library
+from .digikam.db import DigikamLibrary, collection_roots
 from .digikamrc import read_database_file
 from .inventory.photo import read_exif_date
 from .jobs import JobInfo, JobRunner, JobsOverview, PreviewChanged
@@ -37,6 +45,7 @@ from .media import MediaError, jpeg_data_url, prepare_image
 from .similarity.embedder import EmbedderLoader
 from .similarity.index import Votes
 from .state import StateDatabase
+from .xmp import Runner
 
 # O operation_id é o nome da função: ele vira o nome estável no schema.d.ts.
 router = APIRouter(prefix="/api", generate_unique_id_function=lambda route: route.name)
@@ -122,8 +131,8 @@ def load_config_or_400() -> AppConfig:
 def load_runnable_config() -> AppConfig:
     """A configuração com o que uma chamada ao modelo precisa; 400 com o que falta."""
     config = load_config_or_400()
-    if not config.digikam.database.strip():
-        raise HTTPException(status_code=400, detail="Escolha o banco do digiKam na Configuração.")
+    if not catalog_configured(config):
+        raise HTTPException(status_code=400, detail=missing_catalog_message(config))
     return config
 
 
@@ -142,14 +151,31 @@ def resolve_model_or_400(
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-def read_library_or_400(config: AppConfig, *, with_items: bool) -> DigikamLibrary:
-    """O snapshot novo do banco do digiKam, de onde uma tag criada agora também entra."""
+@dataclass(frozen=True)
+class CatalogReader:
+    """O que a leitura do catálogo precisa além da configuração: o banco do estado (o cache e a
+    lista de tags do modo sem o digiKam) e o exiftool (os sidecars)."""
+
+    database: StateDatabase
+    runner: Runner
+
+
+def get_catalog(request: Request) -> CatalogReader:
+    return CatalogReader(request.app.state.database, request.app.state.exiftool)
+
+
+Catalog = Annotated[CatalogReader, Depends(get_catalog)]
+
+
+def read_library_or_400(
+    config: AppConfig, catalog: CatalogReader, *, with_items: bool
+) -> DigikamLibrary:
+    """O catálogo de agora, conforme o modo: o snapshot novo do banco do digiKam ou as pastas da
+    Biblioteca; 400 com o motivo quando não dá para ler."""
     try:
-        return read_library(Path(config.digikam.database), with_items=with_items)
-    except (sqlite3.Error, OSError) as error:
-        raise HTTPException(
-            status_code=400, detail=f"Não foi possível ler o banco do digiKam: {error}."
-        ) from error
+        return library_source(config, catalog.database, catalog.runner, with_items=with_items)
+    except CatalogError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get("/health")
@@ -170,7 +196,9 @@ def readable_collection_roots(database: str) -> list[str]:
 def with_library_suggestion(config: AppConfig, saved: bool) -> ConfigResponse:
     """Com a Biblioteca vazia, as raízes da coleção viram opções; uma raiz só já vem preenchida."""
     options = (
-        [] if config.paths.library.strip() else readable_collection_roots(config.digikam.database)
+        []
+        if config.paths.library.strip() or not uses_digikam(config)
+        else readable_collection_roots(config.digikam.database)
     )
     if len(options) == 1:
         config.paths.library = options[0]
@@ -328,12 +356,14 @@ def browse_path(
 
 @router.post("/classify/test")
 def classify_test_photo(
-    file: UploadFile, transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)]
+    file: UploadFile,
+    transport: Annotated[httpx.BaseTransport | None, Depends(get_transport)],
+    catalog: Catalog,
 ) -> ClassifyTestResponse:
     """Faz a pergunta do lote com a foto enviada como um grupo de uma mídia, com a configuração
     atual, a árvore de tags de agora e o calendário da data do EXIF."""
     config = load_runnable_config()
-    library = read_library_or_400(config, with_items=True)
+    library = read_library_or_400(config, catalog, with_items=True)
     data = file.file.read()
     try:
         image_jpeg = prepare_image(io.BytesIO(data), config.model.max_side)

@@ -1,4 +1,4 @@
-import type { AppConfig } from '@/shared/api/config'
+import { type AppConfig, useLibraryMode } from '@/shared/api/config'
 import { useStartInventory } from '@/shared/api/inventory'
 import type { JobInfo } from '@/shared/api/jobs'
 import { Alert, AlertDescription, AlertTitle } from '@/shared/components/ui/alert'
@@ -21,6 +21,7 @@ type StartInventoryCardProps = {
 
 export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
   const start = useStartInventory()
+  const mode = useLibraryMode()
 
   const blockedReason = !inbox ? 'Escolha a pasta de entrada, acima.' : null
 
@@ -30,9 +31,10 @@ export function StartInventoryCard({ inbox, job }: StartInventoryCardProps) {
         <CardTitle>Inventário da entrada</CardTitle>
         <CardDescription>
           Percorre a pasta de entrada, sem mexer nos arquivos, e registra cada um com o tamanho, a
-          data e, nas fotos, uma miniatura. Depois calcula os hashes da Biblioteca do digiKam e
-          marca as duplicatas, exatas e perceptuais. O que já foi calculado e não mudou é pulado,
-          então parar e rodar de novo continua de onde parou.
+          data e, nas fotos, uma miniatura. Depois calcula os hashes da Biblioteca
+          {mode === 'digikam' ? ' do digiKam' : ''} e marca as duplicatas, exatas e perceptuais. O
+          que já foi calculado e não mudou é pulado, então parar e rodar de novo continua de onde
+          parou.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

@@ -1,10 +1,11 @@
 import { Link, useSearchParams } from 'react-router'
 
-import { parseSituation, parseView, SITUATION_NOTES } from '@/features/review/labels'
+import { parseSituation, parseView, situationNote } from '@/features/review/labels'
 import { ReviewGrid } from '@/features/review/ReviewGrid'
 import { ReviewTabs } from '@/features/review/ReviewTabs'
 import { SuggestedTagsCard } from '@/features/review/SuggestedTagsCard'
 import { UnresolvedGroupsAlert } from '@/features/review/UnresolvedGroupsAlert'
+import { useLibraryMode } from '@/shared/api/config'
 import { useReviewGroups, useReviewSummary } from '@/shared/api/review'
 import { CountRow } from '@/shared/components/CountRow'
 import { PageHeader } from '@/shared/components/PageHeader'
@@ -24,6 +25,7 @@ export function ReviewPage() {
   const [params, setParams] = useSearchParams()
   const situation = parseSituation(params.get('situation'))
   const view = parseView(params.get('view'))
+  const mode = useLibraryMode()
   const { data: summary, error: summaryError } = useReviewSummary()
   const { data: groups, error: groupsError } = useReviewGroups(situation)
 
@@ -121,7 +123,7 @@ export function ReviewPage() {
         onSituationChange={(next) => updateParams({ situation: next })}
         onViewChange={(next) => updateParams({ view: next })}
       />
-      <p className="text-sm text-muted-foreground">{SITUATION_NOTES[situation]}</p>
+      <p className="text-sm text-muted-foreground">{situationNote(situation, mode)}</p>
 
       {/* Tags sugeridas para vários grupos */}
       {situation === 'suggested' && <SuggestedTagsCard />}

@@ -3,7 +3,7 @@
 import os
 import tomllib
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import tomli_w
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
@@ -49,8 +49,18 @@ class ConfigModel(BaseModel):
     )
 
 
+# `digikam`: o digiKam é dono da árvore de tags e do acervo, e o app só sugere. `folders`: sem o
+# digiKam, o app cuida da lista de tags e organiza a Biblioteca por pastas.
+LibraryMode = Literal["digikam", "folders"]
+
+
 class DigikamConfig(ConfigModel):
     database: str = ""
+
+
+class LibraryConfig(ConfigModel):
+    # O padrão mantém quem já usava o app com o digiKam como estava.
+    mode: LibraryMode = "digikam"
 
 
 class PathsConfig(ConfigModel):
@@ -136,6 +146,7 @@ class HdConfig(ConfigModel):
 
 
 class AppConfig(ConfigModel):
+    library: LibraryConfig = Field(default_factory=LibraryConfig)
     digikam: DigikamConfig = Field(default_factory=DigikamConfig)
     paths: PathsConfig = Field(default_factory=PathsConfig)
     model: ModelConfig = Field(default_factory=ModelConfig)

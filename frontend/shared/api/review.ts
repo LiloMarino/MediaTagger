@@ -62,7 +62,12 @@ function useReviewMutation<Variables, Result>(
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['review'] }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['review'] })
+      // Sem o digiKam, a tag nova aprovada ou acrescentada entra na lista de tags.
+      void queryClient.invalidateQueries({ queryKey: ['tags'] })
+      return queryClient.invalidateQueries({ queryKey: ['library'] })
+    },
   })
 }
 
@@ -107,13 +112,22 @@ export function useLeaveUntagged() {
   )
 }
 
-// Troca as tags das mídias do alvo pelas escolhidas.
+export type TagAction = ChangeTagsRequest['mode']
+
+// Troca as tags das mídias do alvo pelas escolhidas; sem o digiKam, também acrescenta ou tira.
 export function useChangeReviewTags() {
-  return useReviewMutation(({ target, tags }: Pick<ChangeTagsRequest, 'target' | 'tags'>) =>
-    apiFetch<ReviewTagsResult>('/review/tags', {
-      method: 'POST',
-      body: JSON.stringify({ target, mode: 'replace', tags }),
-    }),
+  return useReviewMutation(
+    ({
+      target,
+      tags,
+      mode = 'replace',
+    }: Pick<ChangeTagsRequest, 'target' | 'tags'> & {
+      mode?: TagAction
+    }) =>
+      apiFetch<ReviewTagsResult>('/review/tags', {
+        method: 'POST',
+        body: JSON.stringify({ target, mode, tags }),
+      }),
   )
 }
 

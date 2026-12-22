@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
 
+import { useLibraryMode } from '@/shared/api/config'
 import {
   type SuggestedTag,
   type SuggestionDecision,
@@ -22,6 +23,7 @@ type SuggestedTagRowProps = {
 export function SuggestedTagRow({ suggestion }: SuggestedTagRowProps) {
   const [renaming, setRenaming] = useState(false)
   const decide = useDecideSuggestedTag()
+  const mode = useLibraryMode()
 
   const send = (decision: SuggestionDecision, newName?: string) =>
     decide.mutate(
@@ -69,8 +71,10 @@ export function SuggestedTagRow({ suggestion }: SuggestedTagRowProps) {
           <InfoHint>
             <p>
               Criar e aplicar acrescenta esta tag, como rascunho, às mídias de todos os grupos que a
-              pediram, junto das tags que cada um já tem, e aprova essas mídias. A tag só nasce no
-              digiKam na Aplicação.
+              pediram, junto das tags que cada um já tem, e aprova essas mídias.{' '}
+              {mode === 'digikam'
+                ? 'A tag só nasce no digiKam na Aplicação.'
+                : 'A tag entra na lista de tags.'}
             </p>
             <p>
               Recusar tira a sugestão da tela e devolve cada grupo à escolha do modelo; o mesmo nome

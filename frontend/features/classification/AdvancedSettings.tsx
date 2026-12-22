@@ -1,6 +1,6 @@
 import { ChevronDownIcon } from 'lucide-react'
 
-import type { ConfigResponse } from '@/shared/api/config'
+import { catalogConfigured, type ConfigResponse } from '@/shared/api/config'
 import {
   Card,
   CardContent,
@@ -49,7 +49,7 @@ export function AdvancedSettings({ config }: AdvancedSettingsProps) {
             {/* Ramo dos eventos */}
             <EventsBranchFields
               eventsBranch={config.config.classification.events_branch}
-              digikamDatabase={config.config.digikam.database}
+              catalogReady={catalogConfigured(config.config)}
             />
           </CardContent>
         </CollapsiblePanel>

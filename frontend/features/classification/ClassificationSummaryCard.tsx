@@ -1,4 +1,5 @@
 import type { ClassificationSummary } from '@/shared/api/classification'
+import { inTagTree, useLibraryMode } from '@/shared/api/config'
 import { CountRow } from '@/shared/components/CountRow'
 import {
   Card,
@@ -16,6 +17,7 @@ type ClassificationSummaryCardProps = {
 // A cascata sobre as mídias que o lote considera: o que as fotos parecidas resolveram, o que espera
 // o modelo e o que o modelo já respondeu.
 export function ClassificationSummaryCard({ summary }: ClassificationSummaryCardProps) {
+  const mode = useLibraryMode()
   const { eligible } = summary
 
   return (
@@ -86,8 +88,8 @@ export function ClassificationSummaryCard({ summary }: ClassificationSummaryCard
           of={summary.model_answered}
           hint={
             <p>
-              O modelo escolheu para o grupo uma tag que já existe na árvore do digiKam. Fica
-              guardada para a revisão; nada é gravado na mídia.
+              O modelo escolheu para o grupo uma tag que já existe {inTagTree(mode)}. Fica guardada
+              para a revisão; nada é gravado na mídia.
             </p>
           }
         />

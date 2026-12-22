@@ -15,7 +15,7 @@ type DigikamStepProps = {
   setup: SetupStatus
 }
 
-// Passo 2: o banco do digiKam (vindo do digikamrc quando ele existe), as raízes da coleção e as
+// Passo 3: o banco do digiKam (vindo do digikamrc quando ele existe), as raízes da coleção e as
 // opções de sidecar que o MediaTagger precisa.
 export function DigikamStep({ database, setup }: DigikamStepProps) {
   const field = useConfigField('digikam.database', database)
@@ -31,7 +31,7 @@ export function DigikamStep({ database, setup }: DigikamStepProps) {
   return (
     <SetupStepFrame
       step="digikam"
-      title="O digiKam"
+      title="O banco do digiKam"
       description="O MediaTagger lê o banco do digiKam, só para consulta, e entrega a mídia com as tags em sidecars XMP."
       blockedReason={setup.steps.database.message}
       onAdvance={save}

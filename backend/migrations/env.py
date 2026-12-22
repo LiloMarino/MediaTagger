@@ -7,6 +7,7 @@ from backend import jobs as _jobs  # noqa: F401  (registra a tabela no metadata)
 from backend import journal as _journal  # noqa: F401
 from backend.classification import models as _classification_models  # noqa: F401
 from backend.evaluation import models as _evaluation_models  # noqa: F401
+from backend.folders import models as _folders_models  # noqa: F401
 from backend.hd import models as _hd_models  # noqa: F401
 from backend.inventory import models as _inventory_models  # noqa: F401
 from backend.review import models as _review_models  # noqa: F401

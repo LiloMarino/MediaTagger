@@ -55,6 +55,20 @@ def _requirement(item: PathRequirement) -> SetupRequirement:
     return SetupRequirement(ok=False, message=f"Não existe {item.label} ({item.value}).")
 
 
+# Sem o digiKam, o banco não é pedido, e o app lê e grava os sidecars sem depender da configuração
+# de outro programa.
+NOT_NEEDED = SetupRequirement(ok=True, message=None)
+
+
+def _without_digikam_sidecar() -> DiagnosticCheck:
+    return DiagnosticCheck(
+        id="digikamrc",
+        title="Sidecars",
+        status="ok",
+        message="Sem o digiKam, o app lê e grava as tags nos sidecars nome.ext.xmp.",
+    )
+
+
 @router.get("")
 def get_setup() -> SetupStatus:
     config, saved = effective_config()
@@ -63,12 +77,16 @@ def get_setup() -> SetupStatus:
     needed = not (saved and all(item.exists for item in path_requirements(config)))
     shown = with_library_suggestion(config, saved).config
     requirements = {item.key: _requirement(item) for item in path_requirements(shown)}
+    requirements.setdefault("database", NOT_NEEDED)
+    with_digikam = shown.library.mode == "digikam"
     tools = [check_exiftool(), check_ffmpeg()]
     return SetupStatus(
         needed=needed,
         steps=SetupSteps(**requirements),
-        collection_roots=readable_collection_roots(shown.digikam.database),
-        sidecar=check_digikamrc(),
+        collection_roots=(
+            readable_collection_roots(shown.digikam.database) if with_digikam else []
+        ),
+        sidecar=check_digikamrc() if with_digikam else _without_digikam_sidecar(),
         missing_tools=[tool for tool in tools if tool.status != "ok"],
     )
 

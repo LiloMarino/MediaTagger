@@ -1,6 +1,6 @@
-"""A fase "Hashes da Biblioteca": a impressão digital de cada foto e vídeo da coleção do digiKam,
-guardada no cache pelo caminho e refeita só no que mudou. Cada foto ganha a miniatura na mesma
-decodificação da impressão digital."""
+"""A fase "Hashes da Biblioteca": a impressão digital de cada foto e vídeo da coleção do digiKam
+(ou, sem o digiKam, das pastas da Biblioteca), guardada no cache pelo caminho e refeita só no que
+mudou. Cada foto ganha a miniatura na mesma decodificação da impressão digital."""
 
 import os
 import sqlite3
@@ -11,7 +11,10 @@ from pathlib import Path
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from ..catalog import uses_digikam
+from ..config import AppConfig
 from ..digikam.db import read_library
+from ..folders.catalog import list_media_files
 from ..jobs import JobContext
 from ..media import MediaError
 from ..mediafiles import SourceFile
@@ -32,12 +35,13 @@ DELETE_CHUNK = 500
 
 
 class LibraryReadError(Exception):
-    """O banco do digiKam configurado não pôde ser lido."""
+    """O banco do digiKam configurado (ou, sem ele, a pasta da Biblioteca) não pôde ser lido."""
 
 
 @dataclass(frozen=True)
 class LibraryListing:
-    # Todo caminho de foto ou vídeo visível no banco do digiKam, exista ou não no disco.
+    # Todo caminho de foto ou vídeo visível no banco do digiKam, exista ou não no disco (sem o
+    # digiKam, o que a varredura da Biblioteca encontrou).
     listed: frozenset[str]
     # Os que existem no disco agora, com o tamanho e o mtime de agora.
     files: list[SourceFile]
@@ -61,6 +65,23 @@ def list_library_files(digikam_database: Path) -> LibraryListing:
         if stat.S_ISREG(info.st_mode):
             files.append(SourceFile(path, info.st_size, info.st_mtime_ns, item.kind))
     return LibraryListing(frozenset(listed), files)
+
+
+def list_folder_files(library: str) -> LibraryListing:
+    """Sem o digiKam: as fotos e os vídeos das pastas da Biblioteca, varridas a cada rodada. A
+    Biblioteca que não está no disco (o HD desconectado) é um erro, não uma Biblioteca vazia: o
+    cache dela fica como estava."""
+    if not library.strip() or not os.path.isdir(library):
+        raise LibraryReadError(f"A Biblioteca não foi encontrada: {library}.")
+    files = list_media_files(library)
+    return LibraryListing(frozenset(file.path for file in files), files)
+
+
+def library_listing(config: AppConfig) -> LibraryListing:
+    """A listagem da Biblioteca conforme o modo: o banco do digiKam ou as pastas."""
+    if uses_digikam(config):
+        return list_library_files(Path(config.digikam.database))
+    return list_folder_files(config.paths.library)
 
 
 def plan_library(session: Session, listing: LibraryListing) -> list[SourceFile]:
@@ -136,12 +157,12 @@ def process_library_file(database: StateDatabase, file: SourceFile) -> None:
 
 
 def sync_library(
-    database: StateDatabase, context: JobContext, digikam_database: Path
+    database: StateDatabase, context: JobContext, config: AppConfig
 ) -> frozenset[str] | None:
     """A fase inteira: devolve os caminhos da Biblioteca que existem no disco, ou `None` quando a
     parada chegou antes de a fase terminar."""
     context.begin_phase(PHASE_LIBRARY, done=0, total=0)
-    listing = list_library_files(digikam_database)
+    listing = library_listing(config)
     with database.session() as session:
         pending = plan_library(session, listing)
     total = len(listing.files)

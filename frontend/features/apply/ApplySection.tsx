@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { inTagTree, useLibraryMode } from '@/shared/api/config'
 import { BoxList } from '@/shared/components/BoxList'
 import { CountRow } from '@/shared/components/CountRow'
 import { SectionHeading } from '@/shared/components/SectionHeading'
@@ -28,6 +29,7 @@ type ApplySectionProps = {
 export function ApplySection({ busy }: ApplySectionProps) {
   const { data: preview, error, isFetching } = useApplyPreview(!busy)
   const apply = useApply()
+  const mode = useLibraryMode()
 
   const { sidecars, library } = preview ?? {}
   const toWrite = sidecars ? sidecars.to_create + sidecars.to_update : 0
@@ -37,8 +39,10 @@ export function ApplySection({ busy }: ApplySectionProps) {
       <CardHeader>
         <CardTitle>Aplicar a revisão</CardTitle>
         <CardDescription>
-          Grava as tags aprovadas nos sidecars e leva cada foto aprovada para a pasta do ano na
-          Biblioteca. Nenhum arquivo é sobrescrito, e o Histórico desfaz.
+          {mode === 'digikam'
+            ? 'Grava as tags aprovadas nos sidecars e leva cada foto aprovada para a pasta do ano na Biblioteca.'
+            : 'Grava as tags aprovadas nos sidecars e leva cada foto aprovada para a pasta do ano na Biblioteca e, quando ela tem uma tag do ramo de eventos, para a pasta do evento dentro dele.'}{' '}
+          Nenhum arquivo é sobrescrito, e o Histórico desfaz.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4 text-sm">
@@ -145,8 +149,10 @@ export function ApplySection({ busy }: ApplySectionProps) {
                     <p>
                       Cada linha é uma tag e quantas das fotos a gravar a recebem. Exemplo: 12 de 40
                       (30%) quer dizer que 12 das 40 fotos ganham essa tag. &quot;nova&quot; marca a
-                      tag que ainda não existe na árvore do digiKam: ela passa a existir quando o
-                      digiKam ler o sidecar.
+                      tag que ainda não existe {inTagTree(mode)}
+                      {mode === 'digikam'
+                        ? ': ela passa a existir quando o digiKam ler o sidecar.'
+                        : '.'}
                     </p>
                   }
                 >
@@ -185,7 +191,19 @@ export function ApplySection({ busy }: ApplySectionProps) {
                   </p>
                 }
               />
-              {library.years.length > 0 && (
+              {library.folders.length > 0 && (
+                <BoxList>
+                  {library.folders.map((entry) => (
+                    <li key={entry.folder} className="flex items-center justify-between gap-4">
+                      <span className="break-all">{entry.folder}</span>
+                      <span className="text-muted-foreground">
+                        {formatProportion(entry.media_count, library.to_library)}
+                      </span>
+                    </li>
+                  ))}
+                </BoxList>
+              )}
+              {library.folders.length === 0 && library.years.length > 0 && (
                 <BoxList>
                   {library.years.map((entry) => (
                     <li key={entry.year} className="flex items-center justify-between gap-4">

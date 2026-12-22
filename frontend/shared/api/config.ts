@@ -21,6 +21,35 @@ export type ConfigValue<Key extends ConfigKey> = Key extends `${infer Section}.$
     : never
   : never
 
+// `digikam`: o digiKam cuida das tags e o app só sugere. `folders`: sem o digiKam, o app cuida da
+// lista de tags e organiza a Biblioteca por pastas.
+export type LibraryMode = AppConfig['library']['mode']
+
+// O modo tem de onde ler as tags: o banco do digiKam, ou a Biblioteca sem ele.
+export function catalogConfigured(config: AppConfig) {
+  return config.library.mode === 'digikam'
+    ? config.digikam.database !== ''
+    : config.paths.library !== ''
+}
+
+// O que falta para o modo ter de onde ler as tags, como o servidor diz.
+export function missingCatalogMessage(config: AppConfig) {
+  return config.library.mode === 'digikam'
+    ? 'Escolha o banco do digiKam na Configuração: dele vem a lista de tags.'
+    : 'Escolha a Biblioteca na Configuração: das fotos dela vem a lista de tags.'
+}
+
+// Onde as tags moram, para os textos: "na árvore do digiKam" ou "na lista de tags" do app.
+export function inTagTree(mode: LibraryMode) {
+  return mode === 'digikam' ? 'na árvore do digiKam' : 'na lista de tags'
+}
+
+// O modo da configuração já lida; com o digiKam enquanto ela não chega.
+export function useLibraryMode(): LibraryMode {
+  const { data } = useConfig()
+  return data?.config.library.mode ?? 'digikam'
+}
+
 export type ModelsResponse = components['schemas']['ModelsResponse']
 export type ModelInUse = components['schemas']['ResolvedModel']
 

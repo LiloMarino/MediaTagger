@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, delete, false, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session
 
+from ..catalog import catalog_configured
 from ..config import AppConfig
 from ..inventory.ffmpeg import FFMPEG_MISSING_REASON
 from ..inventory.fingerprint import describe_failure, fingerprint_file
@@ -244,15 +245,16 @@ def _finish_round(database: StateDatabase, root: str, library_compared: bool) ->
 
 
 def make_work(database: StateDatabase, plan: HdPlan, config: AppConfig) -> Work:
-    """O trabalho do HD, em duas fases: os arquivos do HD e, com o banco do digiKam configurado,
-    os hashes da Biblioteca. A rodada só conta como completa quando as duas terminam inteiras."""
+    """O trabalho do HD, em duas fases: os arquivos do HD e, com o banco do digiKam configurado
+    (ou, sem o digiKam, com a Biblioteca), os hashes da Biblioteca. A rodada só conta como completa
+    quando as duas terminam inteiras."""
 
     def work(context: JobContext) -> None:
         if not _inventory_files(context, plan, database):
             return
         library_compared = False
-        if config.digikam.database.strip():
-            if sync_library(database, context, Path(config.digikam.database)) is None:
+        if catalog_configured(config):
+            if sync_library(database, context, config) is None:
                 return
             library_compared = True
         _finish_round(database, plan.root, library_compared)

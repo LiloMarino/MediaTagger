@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { useLibraryMode } from '@/shared/api/config'
 import type { HdCategory, HdExtensionTotal, HdSummary } from '@/shared/api/hd'
 import { SectionHeading } from '@/shared/components/SectionHeading'
 import { Alert, AlertDescription } from '@/shared/components/ui/alert'
@@ -67,6 +68,7 @@ type HdReportCardProps = {
 // O relatório da pasta do HD: quanto há de cada tipo e quanto ocupa, as fotos e os vídeos contra
 // a Biblioteca, as extensões e o que não abriu.
 export function HdReportCard({ summary }: HdReportCardProps) {
+  const mode = useLibraryMode()
   const files = summary.categories.reduce((total, item) => total + item.count, 0)
   const bytes = summary.categories.reduce((total, item) => total + item.bytes, 0)
   const { media } = summary
@@ -129,8 +131,10 @@ export function HdReportCard({ summary }: HdReportCardProps) {
             {summary.library_compared === false && (
               <Alert>
                 <AlertDescription>
-                  A comparação com a Biblioteca não aconteceu: o banco do digiKam não está
-                  configurado.
+                  A comparação com a Biblioteca não aconteceu:{' '}
+                  {mode === 'digikam'
+                    ? 'o banco do digiKam não está configurado.'
+                    : 'a Biblioteca não está configurada.'}
                   <Button variant="link" nativeButton={false} render={<Link to="/config" />}>
                     Abrir a Configuração
                   </Button>
