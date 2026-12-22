@@ -109,7 +109,8 @@ def _looks_like_folder(entry: os.DirEntry[str]) -> bool:
 
 def walk_hd(root: str, excluded: list[str]) -> HdWalk:
     """Os arquivos visíveis de `root` e das subpastas, pasta por pasta em ordem de nome, e o que
-    não abriu no caminho. Só lê: o HD nunca é alterado. Um atalho para pasta não é seguido."""
+    não abriu no caminho. Só lê: o HD nunca é alterado. Um atalho para pasta (link simbólico ou
+    junção do Windows) não é seguido."""
     excluded_keys = {path_key(path) for path in excluded if path.strip()}
     files: list[HdSourceFile] = []
     failures: list[WalkFailure] = []
@@ -129,7 +130,9 @@ def walk_hd(root: str, excluded: list[str]) -> HdWalk:
             continue
         subfolders: list[str] = []
         for entry in entries:
-            if _skipped_by_name(entry.name):
+            # A junção sai antes do `stat`, que olharia o destino dela: as que o Windows cria nas
+            # pastas de usuário negam o acesso, e isso não é uma falha do HD.
+            if _skipped_by_name(entry.name) or entry.is_junction():
                 continue
             try:
                 info = entry.stat()

@@ -20,6 +20,7 @@ from helpers import (
     create_digikam_db,
     digikam_connection,
     image_bytes,
+    make_junction,
 )
 
 RUN = "/api/hd/run"
@@ -106,6 +107,23 @@ def test_the_walk_skips_hidden_names_system_folders_and_excluded_folders(tmp_pat
     )
 
     assert names(walk.files) == ["dia1.jpg", "visivel.jpg"]
+    assert walk.failures == []
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a junção é do Windows")
+def test_a_junction_is_not_followed(tmp_path: Path) -> None:
+    root, outside, gone = tmp_path / "HD", tmp_path / "Fora", tmp_path / "Sumiu"
+    put(root, "Viagem/foto.jpg", b"x")
+    put(outside, "de-fora.jpg", b"x")
+    gone.mkdir()
+    make_junction(root / "Volta", root)
+    make_junction(root / "Atalho", outside)
+    make_junction(root / "Quebrado", gone)
+    gone.rmdir()
+
+    walk = walk_hd(str(root), [])
+
+    assert names(walk.files) == ["foto.jpg"]
     assert walk.failures == []
 
 

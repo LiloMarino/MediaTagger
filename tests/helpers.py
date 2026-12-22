@@ -196,6 +196,13 @@ def write_digikamrc(
     return path
 
 
+def make_junction(link: Path, target: Path) -> None:
+    """Uma junção do Windows: o atalho para pasta que se cria sem permissão de administrador."""
+    subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)], check=True, capture_output=True
+    )
+
+
 def image_bytes(
     size: tuple[int, int] = (64, 48),
     *,

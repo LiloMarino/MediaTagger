@@ -71,7 +71,8 @@ def _is_skipped(entry: os.DirEntry[str], info: os.stat_result) -> bool:
 
 def iter_source_files(root: str) -> Iterator[SourceFile]:
     """Os arquivos visíveis de `root` e das subpastas, em ordem de nome. Só lê: a pasta de origem
-    nunca é alterada. Uma subpasta ilegível é pulada."""
+    nunca é alterada. Uma subpasta ilegível é pulada, e um atalho para pasta (link simbólico ou
+    junção do Windows) não é seguido: cada arquivo aparece uma vez só."""
     try:
         with os.scandir(root) as scanner:
             entries = sorted(scanner, key=lambda entry: entry.name)
@@ -79,6 +80,8 @@ def iter_source_files(root: str) -> Iterator[SourceFile]:
         return
     for entry in entries:
         try:
+            if entry.is_junction():
+                continue
             info = entry.stat()
             if _is_skipped(entry, info):
                 continue

@@ -18,7 +18,7 @@ from backend.inventory.video import extract_frame
 from backend.jobs import Job
 from backend.mediafiles import iter_source_files
 from backend.state import StateDatabase
-from helpers import ORIGIN, image_bytes, make_video
+from helpers import ORIGIN, image_bytes, make_junction, make_video
 
 RUN = "/api/inventory/run"
 SUMMARY = "/api/inventory/summary"
@@ -164,6 +164,16 @@ def test_syncthing_folders_and_hidden_names_are_skipped(make_client, inbox: Path
     run_inventory(client)
 
     assert sorted(rows(client)) == ["dia1.jpg", "visivel.jpg"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="a junção é do Windows")
+def test_each_file_shows_up_once_with_a_junction_in_the_folder(tmp_path: Path) -> None:
+    inbox = tmp_path / "Entrada"
+    inbox.mkdir()
+    (inbox / "foto.jpg").write_bytes(image_bytes())
+    make_junction(inbox / "Volta", inbox)
+
+    assert [Path(file.path).name for file in iter_source_files(str(inbox))] == ["foto.jpg"]
 
 
 @pytest.mark.skipif(os.name != "nt", reason="o atributo de oculto é do Windows")
