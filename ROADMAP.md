@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-22):** Registrada a D16: com o digiKam o app só sugere tags; sem o digiKam (F21) ele cuida das tags inteiras e organiza por pastas.
+> **Última mudança (2026-12-22):** Registrada a D16 (com o digiKam o app só sugere; sem ele, cuida das tags e das pastas) e descartada a F48, o GPS como evidência.
 
 ## Glossário
 
@@ -16,7 +16,7 @@
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F48](#f48), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61), [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F66](#f66), [F67](#f67), [F68](#f68) | — | — | — |
+| **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61), [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F66](#f66), [F67](#f67), [F68](#f68) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
 | **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
@@ -29,11 +29,10 @@
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
-| [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (72 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (73 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -48,7 +47,7 @@
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
 | **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39), [F57](#f57), [F61](#f61) | — | — | ✅ |
-| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F48](#f48), [F49](#f49), [F62](#f62), [F63](#f63), [F65](#f65) | — | — | ✅ |
+| **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F49](#f49), [F62](#f62), [F63](#f63), [F65](#f65) | — | — | ✅ |
 | **D14** | — | Classificação em cascata: do sinal barato ao modelo caro | — | [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F67](#f67), [F68](#f68) | — | — | ✅ |
 | **D15** | — | Revisão: uma decisão por grupo, sem ação destrutiva | — | [F66](#f66), [F67](#f67), [F68](#f68) | — | — | ✅ |
 | **D16** | — | Papel do app: com o digiKam, só sugere; sem o digiKam, cuida das tags inteiras | — | [F17](#f17), [F21](#f21) | — | — | ✅ |
@@ -90,6 +89,7 @@
 | [**F43**](#f43) | Feature | Índice que aprende com a Revisão | M3 | — | — | — | ✅ |
 | [**F44**](#f44) | Spike | Testes rápidos do pedido ao modelo | M3 | — | — | — | ✅ |
 | [**F46**](#f46) | Spike | Grupos e lugares por semelhança | — | — | — | — | 🚫 |
+| [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | — | — | — | 🚫 |
 | [**F50**](#f50) | Correção | Correções do playtest de 14/12 | M3 | — | — | — | ✅ |
 | [**F51**](#f51) | Correção | Parecida desmarcada continua duplicata | M3 | — | — | — | ✅ |
 | [**F52**](#f52) | Melhoria | Atalhos do cabeçalho, Duplicatas e Limpeza pela crítica da impeccable | M3 | — | — | — | ✅ |
@@ -125,7 +125,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
-| [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | — | 0 | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
 
 ---
@@ -255,7 +254,6 @@
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | [F11](#f11) | 0 | 🔍 Em avaliação |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | N1 | [F41](#f41), [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
-| [**F48**](#f48) | Feature | Lugar como evidência: GPS e nome da cidade | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | [F44](#f44) | 0 | 🔍 Em avaliação |
 
 ---
@@ -284,7 +282,6 @@
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4, D16 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
-| **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 | D13 | — | [F42](#f42) | A base de geocodificação offline (qual e quanto pesa), se vale com o acervo de quem testa sem GPS, e se os lugares que se repetem saem de um agrupamento do GPS do acervo (HDBSCAN), com o nome vindo da tag mais comum ali. |
 | **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
 
 <a id="f16"></a>
@@ -301,9 +298,6 @@
 
 <a id="f47"></a>
 **F47 — Dono do evento pelos rostos.** Pergunta: os rostos já marcados no digiKam ajudam a dizer de quem é o evento ("o aniversário de quem")? Ideia: comparar os rostos das fotos novas, por embedding de rosto, com as pessoas marcadas no acervo, e sugerir como dono a pessoa que mais aparece em destaque. Hoje a marcação de rostos acontece depois do MediaTagger, então o sinal só vale para pessoas que já existem no acervo, e o app nunca grava rostos (D4).
-
-<a id="f48"></a>
-**F48 — Lugar como evidência: GPS perto de fotos rotuladas e nome da cidade.** O sinal de lugar da D13, separado da F42 porque o acervo medido não tem GPS (nenhuma de 1224 fotos da Biblioteca, nenhuma de 200 da entrada). Para quem tem fotos com GPS, o candidato vem das fotos rotuladas num raio curto (as tags delas, com a distância como motivo), e a geocodificação offline dá o nome da cidade, que também serve de nome para uma tag nova de viagem. Entra na lista de candidatos da F42, com o mesmo formato de motivo, e some quando a foto não tem GPS.
 
 <a id="f49"></a>
 **F49 — Medir com repetição: autoconsistência e exemplos visuais.** Pergunta: perguntar a mesma coisa várias vezes e votar deixa a sugestão mais certa e mais estável, e mostrar ao modelo as fotos rotuladas mais parecidas ajuda além dos candidatos em texto? Na F44, a mesma variante rodada duas vezes mudou a resposta de 13 dos 22 grupos (o ramo variou 19 fotos em 69), com temperatura 0: o raciocínio do modelo não sai igual duas vezes. Candidatos: (a) autoconsistência, 3 chamadas por grupo e a resposta da maioria, a 3× o tempo; (b) 2 miniaturas das fotos rotuladas mais parecidas no próprio pedido. Para a medição separar uma variante de outra, o Medir acerto passa a rodar a mesma amostra mais de uma vez e mostrar a faixa entre a menor e a maior, ou a amostra cresce. Critério: o da F44 (ramo, exato, nome novo), contando só a diferença maior que a faixa da repetição.
@@ -883,9 +877,13 @@ No `docs/flow.md`, as linhas da Classificação e da Revisão acompanham.
 | --- | --- | --- | --- |
 | **F19** | Spike | Classificador por vizinhança com embedding de imagem | N1 |
 | **F46** | Spike | Grupos e lugares por semelhança | N1 |
+| **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 |
 
 <a id="f19"></a>
 **F19 — Descartado.** 🚫 Virou o nível 0 da cascata (F63, D14): a medição da F44 já mostrou as fotos parecidas acertando mais que o modelo de visão, e o nível 0 mede o corte por cobertura e precisão.
 
 <a id="f46"></a>
 **F46 — Descartado.** 🚫 A parte de imagem virou a F62 (grupos pela imagem e pelo tempo, D14); os lugares que se repetem pelo GPS ficam com a F48, que já trata o lugar como evidência.
+
+<a id="f48"></a>
+**F48 — Descartado.** 🚫 Descartada por quem usa em 22/12: o acervo medido não tem GPS (nenhuma de 1224 fotos da Biblioteca, nenhuma de 200 da entrada), então o sinal de lugar não mudaria nenhuma sugestão.
