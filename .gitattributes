@@ -1,0 +1,2 @@
+# O oxfmt confere LF também no Windows, onde o Git trocaria as quebras de linha por CRLF.
+* text=auto eol=lf
