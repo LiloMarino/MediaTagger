@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-22):** Concluído o inventário do HD (F15), uma leitura leve que conta por tipo e acha o que já está na Biblioteca; registrada a D16 e descartadas a F17 e a F48.
+> **Última mudança (2026-12-22):** Concluídos o inventário do HD (F15) e o modo sem digiKam (F21), que cuida das tags e organiza por ano e evento (D16); descartadas a F17 e a F48.
 
 ## Glossário
 
@@ -22,14 +22,13 @@
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
-| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | — | — | Alto | Médio | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (76 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (77 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -66,6 +65,7 @@
 | [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🚫 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | — | — | 🚫 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
+| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | — | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
 | [**F23**](#f23) | Feature | Identidade visual e design system | M2 | — | — | — | ✅ |
 | [**F24**](#f24) | Melhoria | Redesenho das telas restantes | M2 | — | — | — | ✅ |
@@ -122,7 +122,6 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 0 | Baixo | Excelente | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 · 2º | 0 | — | — | 🔍 |
-| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | — | 0 | Alto | Médio | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
@@ -250,7 +249,6 @@
 
 | ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | N3 | [F11](#f11) | 0 | ⏳ Pendente |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | N1 | [F41](#f41), [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | [F44](#f44) | 0 | 🔍 Em avaliação |
@@ -262,21 +260,9 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
-| **F21** | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | N3 | D2, D4, D16 | — | [F11](#f11) | Alto | Médio | Médio | Médio |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
-
-<a id="f21"></a>
-**F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Limpeza, Duplicatas, Classificação, Revisão e Aplicar para quem não usa o digiKam, que pela D16 deixa o app cuidar das tags inteiras. O modo é escolhido no assistente inicial ("Você usa o digiKam?") e fica na Configuração (`library.mode`: `digikam` ou `folders`); no modo `folders` a etapa do banco do digiKam, a conferência no digiKam e os diagnósticos dele saem. No lugar do banco, um leitor de sidecars monta o mesmo catálogo que o resto do app já consome:
-
-- **Lista de tags:** o app cuida dela. Ela começa com as tags lidas dos sidecars XMP que já estão na Biblioteca e é guardada no estado; uma tela de tags cria, renomeia e apaga tags, e a tag nova aprovada na Revisão entra nela. Renomear ou apagar uma tag muda a lista, que é o que o modelo pode sugerir daí em diante; os sidecars que já estão na Biblioteca não são regravados nesta entrega.
-- **Fotos rotuladas e medição:** as mídias da Biblioteca com sidecar rotulado são a verdade do Medir acerto e o índice das fotos parecidas, com a data lida do EXIF e guardada em cache. Sem nenhuma, o Medir acerto fica desligado com um aviso, e o que a Revisão aprova vira referência, como já acontece.
-- **Pastas:** a mídia aprovada vai para `Biblioteca/<ano>/<evento>` quando o grupo tem uma tag do ramo de eventos, e para `Biblioteca/<ano>` quando não tem; a tag vai no sidecar, como no fluxo com o digiKam.
-- **Duplicatas:** a Biblioteca é varrida a cada inventário, com o cache de hashes por tamanho e data de modificação que já existe.
-- **Revisão:** neste modo voltam acrescentar e tirar tags num grupo, já que não há o digiKam para isso (D16).
-
-A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
 
 ---
 
@@ -343,6 +329,7 @@ A forma das telas (a lista em fichas e o fio vermelho da variante) fica a da Mes
 | **F14** | Feature | Vídeo: quadros-chave, classificação e sidecar | N1, N2 | D1, D3, D5 | M3 |
 | **F15** | Feature | Inventário do HD | N2 | D1 | M4 |
 | **F20** | Feature | Executável para Windows | N1 | D6 | M2 |
+| **F21** | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | N3 | D2, D4, D16 | — |
 | **F22** | Feature | Mover duplicatas, com o diário e o desfazer | N1, N2 | D7, D9 | M2 |
 | **F23** | Feature | Identidade visual e design system | N1 | D6 | M2 |
 | **F24** | Melhoria | Redesenho das telas restantes | N1 | D6 | M2 |
@@ -434,6 +421,17 @@ O guia diz também o que mantém a entrada limpa com o Syncthing (pasta "Receber
 
 <a id="f20"></a>
 **F20 — Executável para Windows.** O PyInstaller empacota o app (o Python, as dependências e o build do `web/`) num executável que abre a janela da F1, e um workflow do GitHub Actions o gera num runner Windows a cada tag de versão e o publica nos Releases. O repositório usa releases imutáveis: depois de publicada, a release não aceita arquivo novo nem troca de tag, então o workflow anexa os arquivos à release ainda em rascunho e só então a publica (o `softprops/action-gh-release` já faz assim). O ExifTool e o FFmpeg vão junto, com as licenças deles numa pasta `licenses/`, e o Diagnóstico os procura primeiro ao lado do executável; o digiKam e o servidor do modelo continuam instalações à parte, que o Diagnóstico aponta quando faltam. O executável leva o nome do produto e a versão (arquivo de versão do PyInstaller, com o número do `pyproject.toml`). O executável sai sem assinatura de código: o SmartScreen avisa "O Windows protegeu o computador" em todo executável que ainda não juntou reputação de downloads, assinado ou não. O README mostra o caminho "Mais informações → Executar assim mesmo" e como conferir o arquivo baixado: a soma SHA-256 que o GitHub mostra ao lado de cada arquivo da release, ou a atestação que a release imutável ganha (`gh release verify-asset`). **Aceite:** a release de teste sai imutável, com o executável anexado, e o executável baixado abre a janela numa máquina sem Python. Gatilho: depois da F13, com o fluxo inteiro rodando e documentado.
+
+<a id="f21"></a>
+**F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Limpeza, Duplicatas, Classificação, Revisão e Aplicar para quem não usa o digiKam, que pela D16 deixa o app cuidar das tags inteiras. O modo é escolhido no assistente inicial ("Você usa o digiKam?") e fica na Configuração (`library.mode`: `digikam` ou `folders`); no modo `folders` a etapa do banco do digiKam, a conferência no digiKam e os diagnósticos dele saem. No lugar do banco, um leitor de sidecars monta o mesmo catálogo que o resto do app já consome:
+
+- **Lista de tags:** o app cuida dela. Ela começa com as tags lidas dos sidecars XMP que já estão na Biblioteca e é guardada no estado; uma tela de tags cria, renomeia e apaga tags, e a tag nova aprovada na Revisão entra nela. Renomear ou apagar uma tag muda a lista, que é o que o modelo pode sugerir daí em diante; os sidecars que já estão na Biblioteca não são regravados nesta entrega.
+- **Fotos rotuladas e medição:** as mídias da Biblioteca com sidecar rotulado são a verdade do Medir acerto e o índice das fotos parecidas, com a data lida do EXIF e guardada em cache. Sem nenhuma, o Medir acerto fica desligado com um aviso, e o que a Revisão aprova vira referência, como já acontece.
+- **Pastas:** a mídia aprovada vai para `Biblioteca/<ano>/<evento>` quando o grupo tem uma tag do ramo de eventos, e para `Biblioteca/<ano>` quando não tem; a tag vai no sidecar, como no fluxo com o digiKam.
+- **Duplicatas:** a Biblioteca é varrida a cada inventário, com o cache de hashes por tamanho e data de modificação que já existe.
+- **Revisão:** neste modo voltam acrescentar e tirar tags num grupo, já que não há o digiKam para isso (D16).
+
+A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
 
 <a id="f22"></a>
 **F22 — Mover duplicatas.** Tira da entrada as duplicatas que a F6 marcou, antes de qualquer classificação, para a pasta de duplicatas escolhida na configuração, fora da coleção. A prévia lista cada duplicata ao lado do original (exata ou perceptual) e deixa desmarcar uma por uma; só as exatas vêm marcadas, e a perceptual entra quando você marca. A que fica desmarcada perde a marca e segue o fluxo comum, da classificação em diante. Com a confirmação, o trabalho roda em segundo plano (D7) e move cada arquivo mantendo o caminho relativo dele dentro da entrada; entre discos diferentes, copia, confere o hash e só então remove a origem (D9). O diário nasce aqui: `journal.py`, SQLite no estado, registra cada operação antes de ela acontecer, e a tela Histórico lista as execuções e desfaz uma inteira a partir só do diário. Um nome que já existe na pasta de duplicatas nunca é sobrescrito: o arquivo fica na entrada e aparece no relatório. Não toca sidecar nem a Biblioteca, então não espera o teste do digiKam numa cópia (F12). **Aceite:** num lote sintético com duplicatas exatas, a execução as leva para a pasta de duplicatas, e desfazer devolve cada uma ao caminho original com o mesmo hash. Gatilho: depois da F6.
