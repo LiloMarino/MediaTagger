@@ -134,16 +134,11 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 **Consequências:** Se nenhum dos dois agrupar bem as descrições em português, a descoberta volta a ser o modelo de visão sugerindo um nome livre por mídia, com o agrupamento feito na revisão.
 
 ### D11 — Re-rotular mídia que o digiKam já conhece
-**Status:** 🔍 Em aberto
+**Status:** ✅ Decidida
 
-**Decisão:** Em aberto. Mídia que já está no banco não recebe tag só pelo sidecar (D2). As rotas candidatas:
-
-- Escrever o sidecar e rodar "Reler metadados dos arquivos" no digiKam, só nos itens afetados. Só acrescenta tags e relê também as regiões de rosto, com risco de duplicá-las.
-- Escrever no banco com o digiKam fechado e depois rodar "Gravar metadados nos arquivos". Depende do esquema interno do banco.
-
-A F17 testa as duas numa cópia.
-**Por quê:** O caminho do item novo (D2) não cobre o acervo antigo, e cada rota que cobre tem um risco próprio.
-**Consequências:** Até a F17 fechar, tag nova só chega em mídia nova.
+**Decisão:** Re-rotular mídia que já está no banco do digiKam fica com o digiKam. O MediaTagger só rotula mídia nova, pelo caminho da D2, e a F17, que testaria uma rota para o acervo antigo, foi descartada.
+**Por quê:** Mídia que já está no banco não recebe tag só pelo sidecar (D2), e as duas rotas que cobriam o acervo antigo esbarram em regras do projeto: escrever no banco com o digiKam fechado contraria a D2, que só lê o banco, e escrever o sidecar e pedir "Reler metadados dos arquivos" seria o app aplicando tag em mídia antiga, que é edição de tags, e com o digiKam o app só sugere (D16). O digiKam já aplica uma tag a muitas mídias de uma vez, por busca e seleção.
+**Consequências:** Tag nova só chega pelo app em mídia nova. A mídia do HD não precisa de rota própria: ela entra no digiKam como mídia nova, pelo fluxo do M2. Uma tag nova que valha para o acervo antigo, como uma categoria descoberta na F16, é aplicada no digiKam por quem usa.
 
 ### D12 — Arquivos: mover, e o que sai do fluxo vai para a lixeira do app
 **Status:** ✅ Decidida
@@ -216,4 +211,4 @@ Os embeddings deixam de ser só do HD: no celular, eles dão as fotos parecidas 
 - **Sem o digiKam (F21):** a pessoa não tem o digiKam para isso, então o app faz o processo de tags inteiro: criar e editar tags, além de sugerir, e organizar as fotos de outra forma, por pastas, por exemplo.
 
 **Por quê:** Quem usa o digiKam já tem nele a edição completa de tags, e o app repetir isso seria trabalhar com as tags em dois lugares. A tarefa que o digiKam não faz é sugerir. Quem não usa o digiKam não tem onde fazer o resto, e sem o app a mídia ficaria só com a sugestão, sem como corrigir ou organizar.
-**Consequências:** No pipeline com o digiKam, nenhuma etapa nova cria tela de edição de tags nem escreve no banco do digiKam, o que reforça a D2 e a D15 e restringe as rotas da D11 (F17). No modo sem digiKam, a F21 traz a gestão das tags e a organização das pastas para dentro do app.
+**Consequências:** No pipeline com o digiKam, nenhuma etapa nova cria tela de edição de tags nem escreve no banco do digiKam, o que reforça a D2 e a D15 e fecha a D11: re-rotular o acervo antigo fica com o digiKam. No modo sem digiKam, a F21 traz a gestão das tags e a organização das pastas para dentro do app.

@@ -8,7 +8,7 @@
 >
 > **Regra de sincronização:** os dois documentos usam os mesmos IDs (`N#`, `D#`) e devem sempre concordar sobre a decisão vigente de cada item.
 >
-> **Última mudança (2026-12-22):** Registrada a D16 (com o digiKam o app só sugere; sem ele, cuida das tags e das pastas) e descartada a F48, o GPS como evidência.
+> **Última mudança (2026-12-22):** Registrada a D16 (com o digiKam o app só sugere; sem ele, cuida das tags e das pastas), fechada a D11 (re-rotular o acervo antigo fica com o digiKam) e descartadas a F17 e a F48.
 
 ## Glossário
 
@@ -19,11 +19,9 @@
 | **N1** | — | Mídia nova do celular entra na Biblioteca já rotulada | — | [F1](#f1), [F2](#f2), [F3](#f3), [F4](#f4), [F5](#f5), [F6](#f6), [F7](#f7), [F8](#f8), [F9](#f9), [F10](#f10), [F11](#f11), [F12](#f12), [F13](#f13), [F14](#f14), [F20](#f20), [F22](#f22), [F23](#f23), [F24](#f24), [F25](#f25), [F28](#f28), [F29](#f29), [F30](#f30), [F31](#f31), [F32](#f32), [F33](#f33), [F34](#f34), [F35](#f35), [F36](#f36), [F37](#f37), [F39](#f39), [F40](#f40), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F49](#f49), [F50](#f50), [F51](#f51), [F52](#f52), [F53](#f53), [F54](#f54), [F55](#f55), [F56](#f56), [F57](#f57), [F58](#f58), [F59](#f59), [F60](#f60), [F61](#f61), [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F66](#f66), [F67](#f67), [F68](#f68) | — | — | — |
 | **N2** | — | Organizar o HD bagunçado | — | [F6](#f6), [F14](#f14), [F15](#f15), [F16](#f16), [F18](#f18), [F22](#f22), [F33](#f33) | — | — | — |
 | **N3** | — | Usar sem o digiKam | — | [F21](#f21) | — | — | — |
-| **D11** | — | Re-rotular mídia que o digiKam já conhece | — | [F17](#f17) | — | — | 🔍 |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 | — | Médio | Bom | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
-| [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
@@ -32,7 +30,7 @@
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | — | — | — | 🔍 |
 
 <details>
-<summary><strong>Concluído / decidido / descartado (73 itens — clique pra expandir)</strong></summary>
+<summary><strong>Concluído / decidido / descartado (75 itens — clique pra expandir)</strong></summary>
 
 | ID | Tipo | Resumo | Marco | Condiciona (F#) | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -46,11 +44,12 @@
 | **D8** | — | Modelo de visão: servidor local e modelo à escolha de quem usa | — | [F1](#f1), [F3](#f3), [F4](#f4), [F29](#f29), [F35](#f35), [F39](#f39), [F42](#f42), [F44](#f44), [F67](#f67) | — | — | ✅ |
 | **D9** | — | Arquivos: mover, nunca editar nem apagar | — | [F10](#f10), [F11](#f11), [F22](#f22) | — | — | 🔁 |
 | **D10** | — | Embeddings só na descoberta de categorias do HD | — | — | — | — | 🔁 |
+| **D11** | — | Re-rotular mídia que o digiKam já conhece fica com o digiKam | — | — | — | — | ✅ |
 | **D12** | — | Arquivos: mover, e o que sai do fluxo vai para a lixeira do app | — | [F32](#f32), [F33](#f33), [F34](#f34), [F39](#f39), [F57](#f57), [F61](#f61) | — | — | ✅ |
 | **D13** | — | Sugestão por evidências, com raciocínio do modelo e índice que aprende com a Revisão | — | [F16](#f16), [F41](#f41), [F42](#f42), [F43](#f43), [F44](#f44), [F45](#f45), [F47](#f47), [F49](#f49), [F62](#f62), [F63](#f63), [F65](#f65) | — | — | ✅ |
 | **D14** | — | Classificação em cascata: do sinal barato ao modelo caro | — | [F62](#f62), [F63](#f63), [F64](#f64), [F65](#f65), [F67](#f67), [F68](#f68) | — | — | ✅ |
 | **D15** | — | Revisão: uma decisão por grupo, sem ação destrutiva | — | [F66](#f66), [F67](#f67), [F68](#f68) | — | — | ✅ |
-| **D16** | — | Papel do app: com o digiKam, só sugere; sem o digiKam, cuida das tags inteiras | — | [F17](#f17), [F21](#f21) | — | — | ✅ |
+| **D16** | — | Papel do app: com o digiKam, só sugere; sem o digiKam, cuida das tags inteiras | — | [F21](#f21) | — | — | ✅ |
 | [**F1**](#f1) | Feature | Esqueleto do app, configuração e diagnóstico | M1 | — | — | — | ✅ |
 | [**F2**](#f2) | Feature | Leitor do banco do digiKam | M1 | — | — | — | ✅ |
 | [**F3**](#f3) | Feature | Classificar uma mídia | M1 | — | — | — | ✅ |
@@ -64,6 +63,7 @@
 | [**F11**](#f11) | Feature | Levar para a Biblioteca e conferir | M2 | — | — | — | ✅ |
 | [**F13**](#f13) | Docs | Guia de uso: da mídia sem organização à Biblioteca | M2 | — | — | — | ✅ |
 | [**F14**](#f14) | Feature | Vídeo: quadros-chave, classificação e sidecar | M3 | — | — | — | ✅ |
+| [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | — | — | — | 🚫 |
 | [**F19**](#f19) | Spike | Classificador por vizinhança com embedding de imagem | — | — | — | — | 🚫 |
 | [**F20**](#f20) | Feature | Executável para Windows | M2 | — | — | — | ✅ |
 | [**F22**](#f22) | Feature | Mover duplicatas, com o diário e o desfazer | M2 | — | — | — | ✅ |
@@ -120,7 +120,7 @@
 
 | ID | Tipo | Resumo | Marco | Destrava | Esforço | Custo-benefício | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 1 | Baixo | Excelente | ⏳ |
+| [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 0 | Baixo | Excelente | ⏳ |
 | [**F15**](#f15) | Feature | Inventário do HD | M4 · 1º | 2 | Médio | Bom | ⏳ |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
@@ -250,7 +250,6 @@
 
 | ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [**F17**](#f17) | Spike | Re-rotular mídia que o digiKam já conhece | — | [F12](#f12) | 0 | 🔍 Em avaliação |
 | [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | [F11](#f11) | 0 | 🔍 Em avaliação |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | N1 | [F41](#f41), [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
@@ -278,7 +277,6 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
-| **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — | D11, D16 | — | [F12](#f12) | Testar as duas rotas no perfil de teste da F12 e escolher uma; vale quando houver tag nova para o acervo antigo |
 | **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4, D16 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
@@ -286,9 +284,6 @@
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
-
-<a id="f17"></a>
-**F17 — Re-rotular mídia que o digiKam já conhece.** Pergunta: qual rota aplica uma tag nova a mídia que já está no banco sem perder nada (D11)? Candidatos: (a) sidecar e "Reler metadados dos arquivos" só nos itens afetados; (b) escrita no banco com o digiKam fechado e "Gravar metadados nos arquivos". Critério, no perfil de teste da F12: a tag nova aparece no banco e no sidecar, as tags antigas continuam, as regiões de rosto não se duplicam, e uma gravação posterior do digiKam (uma estrela) mantém tudo. Gatilho: quando aparecer uma tag nova que valha aplicar ao acervo antigo, como uma categoria descoberta na F16.
 
 <a id="f21"></a>
 **F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
@@ -875,9 +870,13 @@ No `docs/flow.md`, as linhas da Classificação e da Revisão acompanham.
 
 | ID | Tipo | Resumo | Serve |
 | --- | --- | --- | --- |
+| **F17** | Spike | Re-rotular mídia que o digiKam já conhece | — |
 | **F19** | Spike | Classificador por vizinhança com embedding de imagem | N1 |
 | **F46** | Spike | Grupos e lugares por semelhança | N1 |
 | **F48** | Feature | Lugar como evidência: GPS e nome da cidade | N1 |
+
+<a id="f17"></a>
+**F17 — Descartado.** 🚫 Descartada por quem usa em 22/12: re-rotular mídia que o digiKam já conhece fica com o digiKam (D11, D16). A rota pelo banco contraria a D2, e a rota pelo sidecar seria o app editando tags do acervo antigo.
 
 <a id="f19"></a>
 **F19 — Descartado.** 🚫 Virou o nível 0 da cascata (F63, D14): a medição da F44 já mostrou as fotos parecidas acertando mais que o modelo de visão, e o nível 0 mede o corte por cobertura e precisão.
