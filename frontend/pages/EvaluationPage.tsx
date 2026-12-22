@@ -1,4 +1,5 @@
 import { useEvaluationReadiness, useRuns } from '@/features/evaluation/api'
+import { DiscoveryCard } from '@/features/evaluation/DiscoveryCard'
 import { GroupingCutoffsCard } from '@/features/evaluation/GroupingCutoffsCard'
 import { RunsTable } from '@/features/evaluation/RunsTable'
 import { StartRunCard } from '@/features/evaluation/StartRunCard'
@@ -21,7 +22,7 @@ export function EvaluationPage() {
       </p>
 
       {/* Progresso do trabalho em curso */}
-      <StageJobCard kinds={['evaluation']} />
+      <StageJobCard kinds={['evaluation', 'discovery_eval']} />
 
       {/* Início de uma rodada: sem fotos rotuladas, um aviso no lugar */}
       {readiness?.ready === false ? (
@@ -45,6 +46,9 @@ export function EvaluationPage() {
 
       {/* Corte do agrupamento pela imagem */}
       <GroupingCutoffsCard />
+
+      {/* Descoberta de categorias pelos nomes dos grupos sem tag */}
+      <DiscoveryCard job={job} />
     </div>
   )
 }

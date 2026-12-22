@@ -57,3 +57,59 @@ export function useGroupingCutoffs() {
     queryFn: () => apiFetch<GroupingCutoffs>('/evaluation/grouping-cutoffs'),
   })
 }
+
+export type DiscoveryOverview = components['schemas']['DiscoveryOverview']
+export type DiscoveryExport = components['schemas']['DiscoveryExport']
+export type DiscoveryRunInfo = components['schemas']['DiscoveryRunInfo']
+export type DiscoveryReport = components['schemas']['DiscoveryReport']
+export type DiscoveryCombination = components['schemas']['DiscoveryCombination']
+export type StartDiscoveryRequest = components['schemas']['StartDiscoveryRequest']
+
+// Quantos grupos o exportar levaria e os modelos de embedding sugeridos.
+export function useDiscoveryOverview() {
+  return useQuery({
+    queryKey: ['evaluation', 'discovery', 'overview'],
+    queryFn: () => apiFetch<DiscoveryOverview>('/evaluation/discovery'),
+    retry: false,
+  })
+}
+
+export function useExportDiscovery() {
+  return useMutation({
+    mutationFn: (folder: string) =>
+      apiFetch<DiscoveryExport>('/evaluation/discovery/export', {
+        method: 'POST',
+        body: JSON.stringify({ folder }),
+      }),
+  })
+}
+
+export function useDiscoveryRuns() {
+  return useQuery({
+    queryKey: ['evaluation', 'discovery', 'runs'],
+    queryFn: () => apiFetch<DiscoveryRunInfo[]>('/evaluation/discovery/runs'),
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => run.status === 'running') ? 1000 : false,
+  })
+}
+
+export function useDiscoveryReport(runId: number | null) {
+  return useQuery({
+    queryKey: ['evaluation', 'discovery', 'report', runId],
+    queryFn: () => apiFetch<DiscoveryReport>(`/evaluation/discovery/runs/${runId}`),
+    enabled: runId !== null,
+    refetchInterval: (query) => (query.state.data?.run.status === 'running' ? 1000 : false),
+  })
+}
+
+export function useStartDiscovery() {
+  const onSuccess = useInvalidateAfterJobStart()
+  return useMutation({
+    mutationFn: (request: StartDiscoveryRequest) =>
+      apiFetch<DiscoveryRunInfo>('/evaluation/discovery/runs', {
+        method: 'POST',
+        body: JSON.stringify(request),
+      }),
+    onSuccess,
+  })
+}

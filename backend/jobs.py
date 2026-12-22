@@ -24,6 +24,7 @@ JobKind = Literal[
     "level_two",
     "level_zero_tag",
     "evaluation",
+    "discovery_eval",
     "inventory",
     "hd_inventory",
     "find_duplicates",

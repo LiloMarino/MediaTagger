@@ -110,3 +110,47 @@ class EvalItem(Base):
     true_tags: Mapped[list[str]] = mapped_column(JSON)
     # A tag do que a foto mostra, quando o modelo a viu destoar do grupo.
     content_tag: Mapped[str | None]
+
+
+class DiscoveryRun(Base):
+    """Uma medição da descoberta de categorias: as linhas do CSV com o grupo à mão, congeladas
+    para a medição se explicar sozinha, e os modelos de embedding medidos."""
+
+    __tablename__ = "discovery_run"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UtcDateTime)
+    # O CSV preenchido de onde vieram as linhas, como a pessoa o escolheu.
+    csv_path: Mapped[str]
+    base_url: Mapped[str]
+    models: Mapped[list[str]] = mapped_column(JSON)
+    # As linhas com o grupo à mão: uma lista de `{group_id, description, ideal_tag, manual_group}`.
+    rows: Mapped[list[dict[str, str]]] = mapped_column(JSON)
+
+
+class DiscoveryResult(Base):
+    """O resultado de um modelo, um texto e um corte; quando o servidor falhou naquele modelo e
+    texto, uma linha só, sem corte, com o motivo."""
+
+    __tablename__ = "discovery_result"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("discovery_run.id", ondelete="CASCADE"), index=True
+    )
+    model: Mapped[str]
+    # `description`, `ideal_tag` ou `both` (as duas juntas).
+    text: Mapped[str]
+    cutoff: Mapped[float | None]
+    # As linhas que tinham esse texto e os grupos à mão entre elas.
+    rows: Mapped[int]
+    manual_groups: Mapped[int]
+    # Os grupos que o agrupamento formou e os grupos à mão que saíram com as mesmas linhas.
+    groups: Mapped[int]
+    exact: Mapped[int]
+    # Os pares de linhas no mesmo grupo: os que o agrupamento formou, os que estão à mão e os que
+    # estão nos dois.
+    predicted_pairs: Mapped[int]
+    manual_pairs: Mapped[int]
+    pair_hits: Mapped[int]
+    error: Mapped[str | None]
