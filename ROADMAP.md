@@ -22,7 +22,7 @@
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 | — | Baixo | Excelente | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 | — | — | — | 🔍 |
 | [**F18**](#f18) | Feature | Documentos do HD | — | — | Alto | Incerto | 💤 |
-| [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | — | — | — | 🔍 |
+| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | — | — | Alto | Médio | ⏳ |
 | [**F40**](#f40) | Melhoria | Tema alternativo Fichário | — | — | Baixo | Médio | 💤 |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | — | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | — | — | — | 🔍 |
@@ -122,7 +122,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | [**F12**](#f12) | Spike | Teste do digiKam numa cópia | M2 · 7º | 0 | Baixo | Excelente | ⏳ |
 | [**F16**](#f16) | Spike | Descoberta de categorias por embeddings | M4 · 2º | 0 | — | — | 🔍 |
-| [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | — | 0 | — | — | 🔍 |
+| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | — | 0 | Alto | Médio | ⏳ |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | — | 0 | — | — | 🔍 |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | — | 0 | — | — | 🔍 |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | — | 0 | — | — | 🔍 |
@@ -250,7 +250,7 @@
 
 | ID | Tipo | Resumo | Serve | Depende de | Destrava | Status |
 | --- | --- | --- | --- | --- | --- | --- |
-| [**F21**](#f21) | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | [F11](#f11) | 0 | 🔍 Em avaliação |
+| [**F21**](#f21) | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | N3 | [F11](#f11) | 0 | ⏳ Pendente |
 | [**F45**](#f45) | Spike | Meta-classificador da confiança | N1 | [F41](#f41), [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F47**](#f47) | Spike | Dono do evento pelos rostos | N1 | [F42](#f42) | 0 | 🔍 Em avaliação |
 | [**F49**](#f49) | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | [F44](#f44) | 0 | 🔍 Em avaliação |
@@ -262,9 +262,21 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Esforço | Risco | Valor | Custo-benefício |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F12** | Spike | Teste do digiKam numa cópia | N1 | D2, D3 | M2 | — | Baixo | Baixo | Alto | Excelente |
+| **F21** | Feature | Modo sem digiKam: o app cuida das tags e organiza por ano e evento | N3 | D2, D4, D16 | — | [F11](#f11) | Alto | Médio | Médio | Médio |
 
 <a id="f12"></a>
 **F12 — Teste do digiKam numa cópia.** Pergunta: o caminho da D2 funciona como a leitura do código-fonte indica? Montagem: uma cópia de um pedaço pequeno da Biblioteca e um perfil separado do digiKam (outra configuração e outro banco), com as mesmas opções de metadados. Os casos: (1) mídia nova chega com o sidecar no formato da D3, escrito à mão com o exiftool, e as tags aparecem no digiKam com o caminho exato, sem tag repetida por diferença de grafia; (2) depois disso, uma estrela dada no digiKam regrava o sidecar, e as tags continuam lá; (3) o sidecar chega antes da mídia, com um scan no meio, e nada quebra; (4) uma tag que não existe na árvore é criada no lugar certo. Critério: os quatro casos passam; o que falhar volta para a D2 ou a D3 antes da F10. Gatilho: antes da F10.
+
+<a id="f21"></a>
+**F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Limpeza, Duplicatas, Classificação, Revisão e Aplicar para quem não usa o digiKam, que pela D16 deixa o app cuidar das tags inteiras. O modo é escolhido no assistente inicial ("Você usa o digiKam?") e fica na Configuração (`library.mode`: `digikam` ou `folders`); no modo `folders` a etapa do banco do digiKam, a conferência no digiKam e os diagnósticos dele saem. No lugar do banco, um leitor de sidecars monta o mesmo catálogo que o resto do app já consome:
+
+- **Lista de tags:** o app cuida dela. Ela começa com as tags lidas dos sidecars XMP que já estão na Biblioteca e é guardada no estado; uma tela de tags cria, renomeia e apaga tags, e a tag nova aprovada na Revisão entra nela. Renomear ou apagar uma tag muda a lista, que é o que o modelo pode sugerir daí em diante; os sidecars que já estão na Biblioteca não são regravados nesta entrega.
+- **Fotos rotuladas e medição:** as mídias da Biblioteca com sidecar rotulado são a verdade do Medir acerto e o índice das fotos parecidas, com a data lida do EXIF e guardada em cache. Sem nenhuma, o Medir acerto fica desligado com um aviso, e o que a Revisão aprova vira referência, como já acontece.
+- **Pastas:** a mídia aprovada vai para `Biblioteca/<ano>/<evento>` quando o grupo tem uma tag do ramo de eventos, e para `Biblioteca/<ano>` quando não tem; a tag vai no sidecar, como no fluxo com o digiKam.
+- **Duplicatas:** a Biblioteca é varrida a cada inventário, com o cache de hashes por tamanho e data de modificação que já existe.
+- **Revisão:** neste modo voltam acrescentar e tirar tags num grupo, já que não há o digiKam para isso (D16).
+
+A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
 
 ---
 
@@ -273,16 +285,12 @@
 | ID | Tipo | Resumo | Serve | D# | Marco | Depende de | Falta |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | **F16** | Spike | Descoberta de categorias por embeddings | N2 | D13, D4 | M4 | [F7](#f7), [F15](#f15) | Escolher o modelo de embedding e o limite do agrupamento, medindo numa amostra do HD agrupada à mão |
-| **F21** | Feature | Modo sem digiKam: tags no XMP e mídia em pastas por ano | N3 | D2, D4, D16 | — | [F11](#f11) | De onde vem a lista de tags (editada na Configuração ou lida dos sidecars que já estão na Biblioteca); como medir o modelo sem fotos rotuladas (sem Avaliação, ou com uma amostra rotulada à mão); se o evento vira subpasta do ano (`2024/Natal`) além de tag; e como a Biblioteca sem catálogo entra na busca de duplicatas (varrida a cada execução ou indexada pelo inventário da F5). |
 | **F45** | Spike | Meta-classificador da confiança | N1 | D13 | — | [F41](#f41), [F42](#f42) | Se a confiança dada pelo próprio modelo, sem combinação, já basta para separar o que precisa de atenção. |
 | **F47** | Spike | Dono do evento pelos rostos | N1 | D13 | — | [F42](#f42) | Como ler os rostos já marcados no digiKam (regiões e pessoas no banco) e se a marcação de rostos das mídias novas pode acontecer antes da sugestão, já que hoje ela vem depois do MediaTagger. |
 | **F49** | Spike | Medir com repetição: autoconsistência e exemplos visuais | N1 | D13 | — | [F44](#f44) | Quantas repetições ou que tamanho de amostra separam duas variantes, e se 3× o tempo do lote cabe no uso (uma noite para o acervo novo). |
 
 <a id="f16"></a>
 **F16 — Descoberta de categorias por embeddings.** Pergunta: as mídias do HD que caem em "nenhuma destas" formam grupos que valem virar tag nova? Mecanismo candidato: a descrição curta que a F3 já devolve vira embedding no servidor local do modelo; os embeddings são agrupados por similaridade de cosseno (de 0, nada a ver, a 1, mesmo sentido), num agrupamento hierárquico com um limite de distância; o modelo de visão sugere um nome para cada grupo; e a revisão (F9) aprova as tags novas (D4). Candidatos de embedding: `nomic-embed-text` v1.5 e `bge-m3` (D10). Critério: numa amostra de umas 100 descrições agrupadas à mão, ganha o candidato que reproduz mais desses grupos; no empate, o menor.
-
-<a id="f21"></a>
-**F21 — Modo sem digiKam.** O mesmo caminho de Entrada, Classificação, Revisão e Aplicar para quem não usa o digiKam: a mídia aprovada vai para `Biblioteca/<ano>` com as tags no sidecar XMP, que outros programas de foto também leem, e as rejeitadas e as duplicatas vão para as pastas próprias. No fluxo principal, o digiKam fornece três coisas que este modo precisa tirar de outro lugar: a lista de tags que o modelo pode escolher (D4), as fotos já rotuladas que medem o modelo na Avaliação (F4) e o catálogo da Biblioteca contra o qual a Entrada procura duplicatas (F6, que neste modo leria as pastas direto). A escrita do sidecar (D3) e a mudança com o diário (F10, F11) servem igual.
 
 <a id="f45"></a>
 **F45 — Meta-classificador da confiança.** Pergunta: combinar os sinais num classificador pequeno deixa a confiança mais honesta do que a que o modelo de visão declara? Entra uma linha por grupo: o modelo escolheu este candidato?, a confiança dele, a fração dos vizinhos com essa tag, o calendário bateu?, a distância do GPS e a frequência da tag; sai a probabilidade de a sugestão estar certa. Candidatos: regressão logística, árvore de decisão (dá regras legíveis para o "precisa de atenção"), random forest, gradient boosting e combinação bayesiana dos sinais. Também uma sonda linear (regressão logística sobre o embedding de imagem, treinada em segundos no acervo) como segundo voto ao lado dos vizinhos. Treino e teste no acervo, deixando o evento testado de fora. Critério: a confiança alta passa a acertar mais vezes do que a declarada pelo modelo, na mesma amostra.
