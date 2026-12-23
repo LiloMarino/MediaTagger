@@ -113,26 +113,6 @@ Quem não usa o digiKam quer o mesmo da N1: a mídia nova organizada em pastas p
 **Por quê:** O modelo que cabe depende da memória de vídeo de cada máquina, e a escolha certa depende também do acervo: um modelo pequeno e rápido pode bastar para um acervo, e outro pode pedir um maior, rodando de madrugada. Só a medição no próprio acervo diz se um modelo serve. Os modelos de visão desse porte reduzem a imagem a um número fixo de pedaços (os tokens visuais), que fica perto de 1024 px no lado maior: mandar a foto inteira só pesa a chamada. Um mosaico por chamada mantém o contexto pequeno, e os três servidores aceitam structured output por JSON Schema, que é o que a D4 precisa. O endereço padrão é local, então as fotos não saem da máquina.
 **Consequências:** Trocar de modelo é carregar outro no servidor, e cada avaliação fica guardada com o nome do modelo, para comparar candidatos lado a lado. O Diagnóstico (F1) confere que o modelo escolhido aceita imagem e responde no esquema.
 
-### D9 — Arquivos: mover, nunca editar nem apagar
-**Status:** 🔁 Revista (ver D12)
-
-**Decisão:**
-
-- A mídia original nunca é editada nem renomeada.
-- A mídia aprovada é movida (não copiada), com o sidecar, para a pasta do ano dela na Biblioteca (`Biblioteca/2024`), pela data da mídia. Rejeitadas e duplicatas vão para pastas próprias, fora da coleção.
-- Nenhum arquivo é apagado. Entre discos diferentes, mover é copiar, conferir o hash da cópia e só então remover a origem.
-- Toda operação que muda arquivo entra num diário antes de acontecer, e o Histórico desfaz uma execução inteira a partir dele.
-
-**Por quê:** O acervo é pessoal e não tem substituto. Mover no mesmo disco é instantâneo e reversível; copiar dobraria o espaço e deixaria duas versões divergirem; apagar é a única operação sem volta. O diário escrito antes de cada operação deixa uma execução interrompida ser retomada ou desfeita.
-**Consequências:** Liberar o espaço das duplicatas é decisão sua, fora do MediaTagger.
-
-### D10 — Embeddings só na descoberta de categorias do HD
-**Status:** 🔁 Revista (ver D13)
-
-**Decisão:** O fluxo do celular não usa embeddings: a lista de tags já existe (D4), os eventos se acham pelo tempo (D5) e a tag nova nasce da saída "novo" do grupo (D4). Os embeddings entram no HD, para agrupar as descrições das mídias que caíram em "nenhuma destas" e sugerir tags novas. Em aberto: qual modelo. Os dois candidatos rodam no servidor local do modelo (D8): o `nomic-embed-text` v1.5, treinado quase só em inglês, e o `bge-m3`, multilíngue. A F16 mede os dois.
-**Por quê:** Um modelo de embedding transforma um texto numa lista de números, de modo que textos de sentido parecido ficam com listas parecidas. Ele não conversa nem raciocina, só mede semelhança, e é pequeno e rápido. Isso serve para achar o que se repete num monte de descrições soltas, que é o problema do HD, e não para escolher de uma lista que já existe.
-**Consequências:** Se nenhum dos dois agrupar bem as descrições em português, a descoberta volta a ser o modelo de visão sugerindo um nome livre por mídia, com o agrupamento feito na revisão.
-
 ### D11 — Re-rotular mídia que o digiKam já conhece
 **Status:** ✅ Decidida
 
